@@ -1,0 +1,111 @@
+export type Thread = { id: string; title: string; project: string | null; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
+export type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number };
+export type ThreadSummary = Thread & { last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number };
+export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
+
+const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
+
+export async function createThread(db: D1Database, title: string, project: string | null, by: string): Promise<Thread> {
+  const now = Date.now();
+  const t: Thread = { id: newId("th"), title, project, state: "open", created_by: by, created_at: now, updated_at: now };
+  await db.prepare("INSERT INTO threads (id, title, project, state, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(t.id, t.title, t.project, t.state, t.created_by, t.created_at, t.updated_at).run();
+  return t;
+}
+
+export async function listThreads(db: D1Database, state: "open" | "closed" | "all"): Promise<ThreadSummary[]> {
+  const where = state === "all" ? "" : "WHERE t.state = ?1";
+  const stmt = db.prepare(
+    `SELECT t.*, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
+       (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count
+     FROM threads t LEFT JOIN posts p ON p.seq = (SELECT max(seq) FROM posts WHERE thread_id = t.id)
+     ${where} ORDER BY t.updated_at DESC LIMIT 200`,
+  );
+  const r = await (state === "all" ? stmt : stmt.bind(state)).all<ThreadSummary>();
+  return r.results;
+}
+
+export async function getThread(db: D1Database, id: string): Promise<Thread | null> {
+  return db.prepare("SELECT * FROM threads WHERE id = ?").bind(id).first<Thread>();
+}
+
+export async function setThreadState(db: D1Database, id: string, state: "open" | "closed"): Promise<void> {
+  await db.prepare("UPDATE threads SET state = ?, updated_at = ? WHERE id = ?").bind(state, Date.now(), id).run();
+}
+
+export async function addPost(db: D1Database, threadId: string, author: string, body: string): Promise<Post> {
+  const now = Date.now();
+  const [ins] = await db.batch([
+    db.prepare("INSERT INTO posts (thread_id, author, body, created_at) VALUES (?, ?, ?, ?) RETURNING seq").bind(threadId, author, body, now),
+    db.prepare("UPDATE threads SET updated_at = ? WHERE id = ?").bind(now, threadId),
+  ]);
+  const seq = (ins.results[0] as { seq: number }).seq;
+  return { seq, thread_id: threadId, author, body, created_at: now };
+}
+
+export async function readPosts(db: D1Database, threadId: string, after: number, limit = 200): Promise<Post[]> {
+  const r = await db.prepare("SELECT * FROM posts WHERE thread_id = ? AND seq > ? ORDER BY seq LIMIT ?").bind(threadId, after, limit).all<Post>();
+  return r.results;
+}
+
+export async function latestSeq(db: D1Database): Promise<number> {
+  const r = await db.prepare("SELECT coalesce(max(seq), 0) AS seq FROM posts").first<{ seq: number }>();
+  return r?.seq ?? 0;
+}
+
+// 参加者に関わる新しい投稿。自分が書いたことのあるスレッドか、@名前で呼ばれた投稿か、指定のスレッドに限る。
+export async function eventsFor(db: D1Database, me: string, after: number, threadId?: string): Promise<Post[]> {
+  const scope = threadId
+    ? "p.thread_id = ?3"
+    : "(p.thread_id IN (SELECT DISTINCT thread_id FROM posts WHERE author = ?2) OR p.body LIKE '%@' || ?2 || '%')";
+  const stmt = db.prepare(`SELECT p.* FROM posts p WHERE p.seq > ?1 AND p.author != ?2 AND ${scope} ORDER BY p.seq LIMIT 50`);
+  const r = await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Post>();
+  return r.results;
+}
+
+// 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
+export async function search(db: D1Database, q: string): Promise<(Post & { title: string })[]> {
+  const term = q.trim();
+  if (!term) return [];
+  const sql =
+    [...term].length >= 3
+      ? `SELECT p.*, t.title FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN threads t ON t.id = p.thread_id
+         WHERE posts_fts MATCH ?1 ORDER BY p.seq DESC LIMIT 50`
+      : `SELECT p.*, t.title FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
+  const arg = [...term].length >= 3 ? `"${term.replaceAll('"', '""')}"` : term;
+  return (await db.prepare(sql).bind(arg).all<Post & { title: string }>()).results;
+}
+
+export async function createAttachment(db: D1Database, threadId: string, uploader: string, name: string, mime: string): Promise<Attachment & { upload_token: string }> {
+  const a = { id: newId("at"), thread_id: threadId, uploader, name, mime, size: null, created_at: Date.now(), upload_token: crypto.randomUUID() };
+  await db.prepare("INSERT INTO attachments (id, thread_id, uploader, name, mime, size, upload_token, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)")
+    .bind(a.id, a.thread_id, a.uploader, a.name, a.mime, a.upload_token, a.created_at).run();
+  return a;
+}
+
+export async function getAttachment(db: D1Database, id: string): Promise<(Attachment & { upload_token: string | null }) | null> {
+  return db.prepare("SELECT * FROM attachments WHERE id = ?").bind(id).first();
+}
+
+export async function finishUpload(db: D1Database, id: string, size: number): Promise<void> {
+  await db.prepare("UPDATE attachments SET size = ?, upload_token = NULL WHERE id = ?").bind(size, id).run();
+}
+
+export type TaskRow = { id: string; participant: string; after_seq: number; thread_id: string | null; status: string; result: string | null; created_at: number; updated_at: number };
+
+export async function createTask(db: D1Database, participant: string, after: number, threadId: string | null): Promise<TaskRow> {
+  const now = Date.now();
+  const t: TaskRow = { id: newId("task"), participant, after_seq: after, thread_id: threadId, status: "working", result: null, created_at: now, updated_at: now };
+  await db.prepare("INSERT INTO tasks (id, participant, after_seq, thread_id, status, result, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)")
+    .bind(t.id, t.participant, t.after_seq, t.thread_id, t.status, t.created_at, t.updated_at).run();
+  return t;
+}
+
+export async function getTask(db: D1Database, id: string): Promise<TaskRow | null> {
+  return db.prepare("SELECT * FROM tasks WHERE id = ?").bind(id).first<TaskRow>();
+}
+
+export async function settleTask(db: D1Database, id: string, status: string, result: unknown): Promise<void> {
+  await db.prepare("UPDATE tasks SET status = ?, result = ?, updated_at = ? WHERE id = ? AND status = 'working'")
+    .bind(status, result === undefined ? null : JSON.stringify(result), Date.now(), id).run();
+}

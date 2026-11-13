@@ -1,0 +1,3 @@
+# 手元の wrangler dev 用。.dev.vars に写して使う。キーは試作用の値で、本番では使わない。
+API_KEYS={"key-owner":"owner","key-agent-a":"agent-a","key-agent-b":"agent-b","key-claude-code":"claude-code","key-codex":"codex"}
+PROFILES={"owner":{"display_name":"Ratete","kind":"human"},"claude-code":{"display_name":"Claude Code"},"codex":{"display_name":"Codex"}}

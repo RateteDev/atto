@@ -1,0 +1,25 @@
+@layer structure {
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  .icon-button svg {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@layer design {
+  .icon-button {
+    border-radius: 999px;
+  }
+}

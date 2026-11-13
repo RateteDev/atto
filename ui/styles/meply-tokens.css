@@ -1,0 +1,53 @@
+@layer tokens, structure, design;
+
+/*
+ * 暗い配色のみ。値の正本はこのファイルで、Kotlin側の色は `just theme-sync` で生成する。
+ * 生成の対象は tools/sync-theme.ts の一覧にある名前だけである。
+ */
+@layer tokens {
+  :root {
+    --color-background: #000;
+    --color-text: #f5f5f5;
+    --color-muted: #b3b3b3;
+    --color-composer: #303030;
+    --color-border: #575757;
+    --color-button: #303030;
+    --color-accent: #3563f3;
+    --color-focus: #8ab4f8;
+    --color-user-message: #08045c;
+    --color-inline-code: #2a2a2a;
+    --color-quote-bar: #1e1e1e;
+    --color-table-rule: #191919;
+    --color-rule: #262626;
+    --color-backdrop: rgb(0 0 0 / 60%);
+    --color-sidebar: #212121;
+    --color-segment: #414141;
+    --color-thinking-accent: #b0c9fe;
+    --color-danger: #ff6565;
+    --color-danger-button: #ba2623;
+    --color-dialog: #393939;
+    --color-accent-secondary: #c6a4fa;
+    --color-context-cache: var(--color-thinking-accent);
+    --color-context-other: var(--color-accent-secondary);
+    --color-context-track: #4a4a4a;
+    --color-context-card: #2f2f2f;
+    --color-context-shadow: rgb(0 0 0 / 55%);
+    --color-context-active: rgb(255 255 255 / 8%);
+    --color-note: #b0c9fe;
+    --color-warning: #e6db74;
+    --color-code-block: #303030;
+    --color-code-block-border: #454545;
+    --color-syntax-text: #f8f8f2;
+    --color-syntax-keyword: #66d9ef;
+    --color-syntax-function: #e6db74;
+    --color-syntax-string: #a6e22e;
+    --color-syntax-comment: #8292a2;
+    --color-media-button: rgb(0 0 0 / 35%);
+    --color-media-button-border: rgb(255 255 255 / 12%);
+    --color-text-secondary: #cdcdcd;
+    /* ここから3つは、OSのホームに置くウィジェットの色。画面のCSSでは使わず、just theme-sync でKotlinへ渡す。 */
+    --color-text-tertiary: #8c8c8c;
+    --color-widget-card: #161616;
+    --color-widget-border: #2e2e2e;
+  }
+}

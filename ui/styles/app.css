@@ -1,0 +1,107 @@
+/* 画面の大枠。1つの画面に、上のバー・中身・下の入力欄が縦に並ぶ。 */
+@layer structure {
+  .screen {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh;
+    max-width: 760px;
+    margin-inline: auto;
+  }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid;
+  }
+
+  .bar-title {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bar-sub {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .bar[data-root="true"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .icon-button {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .icon-button svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .text-button {
+    min-height: 36px;
+    padding: 0 0.875rem;
+    border: 1px solid;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .empty {
+    padding: 3rem 1rem;
+    text-align: center;
+    font-size: 0.9375rem;
+  }
+}
+
+@layer design {
+  .bar {
+    border-color: var(--color-rule);
+    background: var(--color-background);
+  }
+
+  .bar-sub,
+  .empty {
+    color: var(--color-muted);
+  }
+
+  .icon-button {
+    border-radius: 50%;
+    color: var(--color-text);
+  }
+
+  .icon-button:active {
+    background: var(--color-segment);
+  }
+
+  .text-button {
+    border-color: var(--color-border);
+    border-radius: 999px;
+    background: var(--color-button);
+  }
+
+  .text-button[data-tone="primary"] {
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-background);
+  }
+}

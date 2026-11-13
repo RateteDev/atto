@@ -1,0 +1,27 @@
+const { chromium, devices } = require("playwright");
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices["Pixel 7"], locale: "ja-JP", timezoneId: "Asia/Tokyo" });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(String(e)));
+  p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const html = require("fs").readFileSync(require("path").join(__dirname, "../../demo/threads.html"), "utf8");
+  await p.setContent(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>${html}</body></html>`, { waitUntil: "networkidle" });
+  await p.waitForSelector(".thread-item");
+  await p.screenshot({ path: require("path").join(__dirname, "out/check-list.png") });
+  await p.click("text=ADR規約をやめて");
+  await p.waitForTimeout(800);
+  await p.evaluate(() => { document.querySelector("main.scroll").scrollTop = 0; });
+  await p.screenshot({ path: require("path").join(__dirname, "out/check-top.png") });
+  await p.click("button[aria-label='一覧へ戻る']");
+  await p.click("text=添付をR2へ置く順番");
+  await p.waitForSelector(".post pre");
+  await p.fill("#reply", "@codex このまま進めてください。");
+  await p.click("button[aria-label='送信']");
+  await p.waitForFunction(() => [...document.querySelectorAll(".post-author")].some((e) => e.textContent === "Codex"), null, { timeout: 8000 });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: require("path").join(__dirname, "out/check.png") });
+  console.log("errors:", JSON.stringify(errors));
+  await b.close();
+})();

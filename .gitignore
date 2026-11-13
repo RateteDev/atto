@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+dist/
+dist-demo/
+public/main.js
+public/main.css
+.dev.vars
+AGENTS.md.local
+ui/demo/yomilo/wasm-gz.ts
+tools/*/out/
+tools/manual/claude-code-mcp.json
+worker-configuration.d.ts

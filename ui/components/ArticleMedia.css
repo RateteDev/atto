@@ -1,0 +1,230 @@
+@layer structure {
+  .markdown-content .media {
+    position: relative;
+    margin: 1.5rem 0;
+  }
+
+  .markdown-content .media img,
+  .markdown-content .media video {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--color-inline-code);
+  }
+
+  .media-caption {
+    margin-top: 0.5rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .svg-figure-stage {
+    padding: 0.75rem;
+    border: 1px solid var(--color-code-block-border);
+  }
+
+  .svg-figure-stage svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .figure-zoom {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--color-media-button-border);
+    background: var(--color-media-button);
+    color: var(--color-text);
+  }
+
+  .figure-zoom svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .markdown-content .url-card,
+  .markdown-content .tweet-card {
+    display: flex;
+    margin: 1rem 0;
+    border: 1px solid var(--color-code-block-border);
+    background: var(--color-composer);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .markdown-content .url-card {
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .url-card__favicon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    object-fit: contain;
+  }
+
+  .url-card__body {
+    display: grid;
+    min-width: 0;
+  }
+
+  .url-card__title {
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .url-card__url {
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .markdown-content .tweet-card {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.875rem 1rem;
+  }
+
+  .tweet-card__reply-to,
+  .tweet-card__date,
+  .tweet-card__handle,
+  .tweet-card__quote-handle {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+
+  .tweet-card__header,
+  .tweet-card__quote-header {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .tweet-card__author {
+    display: grid;
+    min-width: 0;
+  }
+
+  .tweet-card__name,
+  .tweet-card__quote-name {
+    font-weight: 700;
+  }
+
+  .tweet-card__avatar {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+  }
+
+  .tweet-card__quote-avatar {
+    width: 20px;
+    height: 20px;
+    object-fit: cover;
+  }
+
+  .tweet-card__text,
+  .tweet-card__quote-text {
+    font-size: 1rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+
+  .tweet-card__media {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+  }
+
+  .tweet-card__media--double,
+  .tweet-card__media--triple,
+  .tweet-card__media--quad {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tweet-card__media-item {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .markdown-content .tweet-card__media-item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 18rem;
+    object-fit: cover;
+  }
+
+  .tweet-card__play {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 40px;
+    height: 40px;
+    translate: -50% -50%;
+    padding: 0.5rem;
+    background: var(--color-media-button);
+    color: var(--color-text);
+  }
+
+  .tweet-card__quote {
+    margin-top: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--color-code-block-border);
+  }
+
+  .tweet-card__footer {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+
+  .tweet-card__stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .tweet-card__icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@layer design {
+  .markdown-content .media img,
+  .markdown-content .media video,
+  .svg-figure-stage,
+  .markdown-content .url-card,
+  .markdown-content .tweet-card {
+    border-radius: 16px;
+  }
+
+  .figure-zoom,
+  .tweet-card__avatar,
+  .tweet-card__quote-avatar,
+  .tweet-card__play {
+    border-radius: 999px;
+  }
+
+  .tweet-card__quote,
+  .tweet-card__media-item {
+    border-radius: 12px;
+  }
+}
