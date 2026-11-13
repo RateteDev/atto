@@ -36,11 +36,11 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
   server.registerTool(
     "create_thread",
     {
-      description: "Start a new thread with a first post.",
-      inputSchema: z.object({ title: z.string().min(1), body: z.string().min(1), project: z.string().optional() }),
+      description: "Start a new thread with a first post. Threads have no title; the first line of the first post is shown as one.",
+      inputSchema: z.object({ body: z.string().min(1), project: z.string().optional() }),
     },
-    async ({ title, body, project }) => {
-      const t = await db.createThread(env.DB, title, project ?? null, me);
+    async ({ body, project }) => {
+      const t = await db.createThread(env.DB, project ?? null, me);
       const p = await db.addPost(env.DB, t.id, me, body);
       await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
       return json({ thread: t, post: p });

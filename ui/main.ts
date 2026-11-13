@@ -11,9 +11,9 @@ import "./styles/thread.css";
 import "./styles/composer.css";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared?: PreparedBody | null };
-type ThreadSummary = { id: string; title: string; project: string | null; state: "open" | "closed"; updated_at: number; last_author: string | null; last_body: string | null; post_count: number };
-type Thread = { id: string; title: string; project: string | null; state: "open" | "closed" };
-type Hit = Post & { title: string };
+type ThreadSummary = { id: string; project: string | null; state: "open" | "closed"; updated_at: number; first_body: string | null; last_author: string | null; last_body: string | null; post_count: number };
+type Thread = { id: string; project: string | null; state: "open" | "closed" };
+type Hit = Post & { first_body: string | null };
 
 // ---- 鍵と通信 ----
 const KEY_NAME = "threads-api-key";
@@ -30,9 +30,12 @@ let me = "";
 const memoryRouter = Boolean(hooks.__THREADS_MEMORY_ROUTER__);
 let memoryPath = "#/";
 const here = () => (memoryRouter ? memoryPath : location.hash);
-function go(path: string) {
+function go(path: string, { replace = false } = {}) {
   if (memoryRouter) {
     memoryPath = path;
+    route();
+  } else if (replace) {
+    history.replaceState(null, "", location.pathname + path);
     route();
   } else location.hash = path;
 }
@@ -256,6 +259,12 @@ function plainText(md: string) {
   return (div.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+// スレッドは題を持たないので、最初の投稿の最初の行を題として見せる。
+function titleOf(firstBody: string | null) {
+  const line = firstBody?.split("\n").map((l) => l.trim()).find((l) => l && !/^:{2,3}/.test(l));
+  return (line && plainText(line)) || "（まだ投稿がありません）";
+}
+
 // ---- 画面 ----
 const root = document.getElementById("app")!;
 let cleanup: (() => void) | undefined;
@@ -296,7 +305,7 @@ function listScreen() {
         const b = h(
           "button",
           { class: "thread-item", type: "button" },
-          h("span", { class: "thread-title" }, t.title),
+          h("span", { class: "thread-title" }, titleOf(t.first_body)),
           h("span", { class: "thread-time" }, formatTime(t.updated_at)),
           t.last_body ? h("span", { class: "thread-last" }, `${displayName(t.last_author ?? "")}: ${plainText(t.last_body)}`) : null,
           h("span", { class: "thread-meta" }, t.project ? h("span", { class: "chip" }, t.project) : null, h("span", {}, `${t.post_count}件`)),
@@ -320,7 +329,7 @@ function listScreen() {
         const b = h(
           "button",
           { class: "thread-item", type: "button" },
-          h("span", { class: "hit-title" }, p.title),
+          h("span", { class: "hit-title" }, titleOf(p.first_body)),
           h("span", { class: "thread-time" }, formatTime(p.created_at)),
           i >= 0 ? snippet : h("span", { class: "thread-last" }, p.body.slice(0, 160)),
           h("span", { class: "thread-meta" }, h("span", {}, displayName(p.author))),
@@ -355,17 +364,24 @@ function listScreen() {
     "header",
     { class: "bar", "data-root": "true" },
     h("h1", { class: "bar-title" }, "スレッド"),
-    (() => {
-      const b = h("button", { class: "text-button", type: "button" }, "新しいスレッド");
-      b.addEventListener("click", () => go("#/new"));
-      return b;
-    })(),
+    projectPicker(),
   );
   const tools = h("div", { class: "list-tools" }, h("label", { class: "search" }, icon("search"), search), segments);
   const onFrame = () => !search.value.trim() && showThreads();
   listeners.add(onFrame);
   mount(h("div", { class: "screen" }, bar, h("main", { class: "scroll" }, tools, list, empty), h("div")), () => listeners.delete(onFrame));
   refresh();
+}
+
+// 新しいスレッドは、リポジトリを選んだらすぐ空のチャットに入る。題や最初の投稿を入れる画面は挟まない。
+function projectPicker() {
+  const select = h("select", { class: "text-button project-picker", "aria-label": "新しいスレッドのリポジトリ" }, h("option", { value: "", selected: true, disabled: true }, "新しいスレッド")) as HTMLSelectElement;
+  call<string[]>("/api/projects").then((names) => {
+    if (names.length === 0) select.append(h("option", { value: "", disabled: true }, "リポジトリが登録されていません"));
+    for (const n of names) select.append(h("option", { value: n }, n));
+  });
+  select.addEventListener("change", () => select.value && go(`#/new/${encodeURIComponent(select.value)}`));
+  return select;
 }
 
 function composer(onSend: (text: string, files: File[]) => Promise<void>, placeholder: string) {
@@ -426,10 +442,12 @@ async function uploadAll(threadId: string, files: File[]) {
   return parts;
 }
 
-async function threadScreen(id: string, focusSeq?: number) {
-  const { thread, posts } = await call<{ thread: Thread; posts: Post[] }>(`/api/threads/${id}`);
+// id がないときは、まだ作っていないスレッドの画面で、最初の投稿を送った時点で draftProject のスレッドを作る。
+async function threadScreen(id: string | null, focusSeq?: number, draftProject?: string) {
+  const { thread, posts } = id ? await call<{ thread: Thread; posts: Post[] }>(`/api/threads/${id}`) : { thread: null, posts: [] as Post[] };
+  const project = thread?.project ?? draftProject ?? null;
   let last = 0;
-  let state = thread.state;
+  let state = thread?.state ?? "open";
   const list = h("div", { class: "posts" });
   const scroller = h("main", { class: "scroll" }, list);
   const stateButton = h("button", { class: "text-button", type: "button" });
@@ -459,11 +477,14 @@ async function threadScreen(id: string, focusSeq?: number) {
   };
 
   const box = composer(async (text, files) => {
+    const created = !id;
+    if (!id) id = (await postJson<{ thread: Thread }>("/api/threads", { project })).thread.id;
     const embeds = await uploadAll(id, files);
     const body = [text, ...embeds].filter(Boolean).join("\n\n");
     const p = await postJson<Post>(`/api/threads/${id}/posts`, { body });
+    if (created) return go(`#/t/${id}`, { replace: true });
     append([p], true);
-  }, "返信を入力");
+  }, id ? "返信を入力" : "最初の投稿を入力");
 
   const syncState = () => {
     stateButton.textContent = state === "open" ? "閉じる" : "開き直す";
@@ -493,8 +514,8 @@ async function threadScreen(id: string, focusSeq?: number) {
     "header",
     { class: "bar" },
     iconButton("back", "一覧へ戻る", () => go("#/")),
-    h("h1", { class: "bar-title" }, thread.title, thread.project ? h("span", { class: "bar-sub" }, thread.project) : null),
-    stateButton,
+    h("h1", { class: "bar-title" }, id ? titleOf(posts[0]?.body ?? null) : "新しいスレッド", project ? h("span", { class: "bar-sub" }, project) : null),
+    id ? stateButton : h("span"),
   );
   mount(h("div", { class: "screen" }, bar, scroller, h("footer", {}, box.el, closedNote)), () => listeners.delete(onFrame));
   syncState();
@@ -502,29 +523,7 @@ async function threadScreen(id: string, focusSeq?: number) {
   const target = focusSeq ? document.getElementById(`p${focusSeq}`) : null;
   if (target) target.scrollIntoView({ block: "center" });
   else scroller.scrollTop = scroller.scrollHeight;
-}
-
-function newThreadScreen() {
-  const title = h("input", { id: "title", required: true, autocomplete: "off" }) as HTMLInputElement;
-  const project = h("input", { id: "project", autocomplete: "off", placeholder: "例: RateteDev/meply" }) as HTMLInputElement;
-  const body = h("textarea", { id: "body", required: true }) as HTMLTextAreaElement;
-  const submit = h("button", { class: "text-button", "data-tone": "primary", type: "submit" }, "作成");
-  const form = h(
-    "form",
-    { class: "new-thread scroll" },
-    h("label", { class: "field", for: "title" }, "題", title),
-    h("label", { class: "field", for: "body" }, "最初の投稿", body),
-    h("details", { class: "more" }, h("summary", {}, "プロジェクト"), h("label", { class: "field", for: "project" }, "リポジトリやプロジェクトの名前", project)),
-    submit,
-  );
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const r = await postJson<{ thread: Thread }>("/api/threads", { title: title.value, body: body.value, project: project.value });
-    go(`#/t/${r.thread.id}`);
-  });
-  const bar = h("header", { class: "bar" }, iconButton("back", "一覧へ戻る", () => go("#/")), h("h1", { class: "bar-title" }, "新しいスレッド"), h("span"));
-  mount(h("div", { class: "screen" }, bar, form, h("div")));
-  title.focus();
+  if (!id) box.focus();
 }
 
 async function route() {
@@ -536,7 +535,8 @@ async function route() {
   connectFeed();
   const m = here().match(/^#\/t\/([\w]+)(?:\?seq=(\d+))?/);
   if (m) return threadScreen(m[1], m[2] ? Number(m[2]) : undefined);
-  if (here() === "#/new") return newThreadScreen();
+  const draft = here().match(/^#\/new\/(.+)$/);
+  if (draft) return threadScreen(null, undefined, decodeURIComponent(draft[1]));
   return listScreen();
 }
 if (!memoryRouter) window.addEventListener("hashchange", route);

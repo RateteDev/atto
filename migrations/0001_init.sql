@@ -1,12 +1,16 @@
--- スレッド。開閉と、どのプロジェクトの話かを持つ。
+-- スレッド。開閉と、どのプロジェクトの話かを持つ。題は持たず、最初の投稿から画面が作る。
 CREATE TABLE threads (
   id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
   project TEXT,
   state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'closed')),
   created_by TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
+);
+
+-- 新しいスレッドで選べるプロジェクト。Workerは手元のリポジトリを見られないため、手元の道具が一覧を登録する。
+CREATE TABLE projects (
+  name TEXT PRIMARY KEY
 );
 
 -- 投稿。通し番号（seq）が出来事のカーソルになる。後から変えない。

@@ -1,22 +1,25 @@
-export type Thread = { id: string; title: string; project: string | null; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
+export type Thread = { id: string; project: string | null; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
 export type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number };
-export type ThreadSummary = Thread & { last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number };
+export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number };
 export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 
-export async function createThread(db: D1Database, title: string, project: string | null, by: string): Promise<Thread> {
+export async function createThread(db: D1Database, project: string | null, by: string): Promise<Thread> {
   const now = Date.now();
-  const t: Thread = { id: newId("th"), title, project, state: "open", created_by: by, created_at: now, updated_at: now };
-  await db.prepare("INSERT INTO threads (id, title, project, state, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(t.id, t.title, t.project, t.state, t.created_by, t.created_at, t.updated_at).run();
+  const t: Thread = { id: newId("th"), project, state: "open", created_by: by, created_at: now, updated_at: now };
+  await db.prepare("INSERT INTO threads (id, project, state, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(t.id, t.project, t.state, t.created_by, t.created_at, t.updated_at).run();
   return t;
 }
+
+// 題の代わりに一覧や検索で見せる、スレッドの最初の投稿の冒頭。
+const FIRST_BODY = "(SELECT substr(body, 1, 300) FROM posts WHERE thread_id = t.id ORDER BY seq LIMIT 1)";
 
 export async function listThreads(db: D1Database, state: "open" | "closed" | "all"): Promise<ThreadSummary[]> {
   const where = state === "all" ? "" : "WHERE t.state = ?1";
   const stmt = db.prepare(
-    `SELECT t.*, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
+    `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
        (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count
      FROM threads t LEFT JOIN posts p ON p.seq = (SELECT max(seq) FROM posts WHERE thread_id = t.id)
      ${where} ORDER BY t.updated_at DESC LIMIT 200`,
@@ -64,16 +67,24 @@ export async function eventsFor(db: D1Database, me: string, after: number, threa
 }
 
 // 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
-export async function search(db: D1Database, q: string): Promise<(Post & { title: string })[]> {
+export async function search(db: D1Database, q: string): Promise<(Post & { first_body: string | null })[]> {
   const term = q.trim();
   if (!term) return [];
   const sql =
     [...term].length >= 3
-      ? `SELECT p.*, t.title FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN threads t ON t.id = p.thread_id
+      ? `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN threads t ON t.id = p.thread_id
          WHERE posts_fts MATCH ?1 ORDER BY p.seq DESC LIMIT 50`
-      : `SELECT p.*, t.title FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
+      : `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
   const arg = [...term].length >= 3 ? `"${term.replaceAll('"', '""')}"` : term;
-  return (await db.prepare(sql).bind(arg).all<Post & { title: string }>()).results;
+  return (await db.prepare(sql).bind(arg).all<Post & { first_body: string | null }>()).results;
+}
+
+export async function listProjects(db: D1Database): Promise<string[]> {
+  return (await db.prepare("SELECT name FROM projects ORDER BY name").all<{ name: string }>()).results.map((r) => r.name);
+}
+
+export async function replaceProjects(db: D1Database, names: string[]): Promise<void> {
+  await db.batch([db.prepare("DELETE FROM projects"), ...names.map((n) => db.prepare("INSERT INTO projects (name) VALUES (?)").bind(n))]);
 }
 
 export async function createAttachment(db: D1Database, threadId: string, uploader: string, name: string, mime: string): Promise<Attachment & { upload_token: string }> {

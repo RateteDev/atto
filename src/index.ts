@@ -31,15 +31,23 @@ async function api(request: Request, env: Env, me: string, url: URL): Promise<Re
   if (parts[0] === "me") return Response.json({ name: me });
   if (parts[0] === "participants") return Response.json(participants(env));
   if (parts[0] === "search") return Response.json(await db.search(env.DB, url.searchParams.get("q") ?? ""));
+  if (parts[0] === "projects" && parts.length === 1) {
+    if (m === "GET") return Response.json(await db.listProjects(env.DB));
+    if (m === "PUT") {
+      const { names } = (await request.json()) as { names?: unknown };
+      if (!Array.isArray(names) || names.some((n) => typeof n !== "string" || !n.trim())) return bad(400, "names must be an array of non-empty strings");
+      await db.replaceProjects(env.DB, [...new Set(names.map((n: string) => n.trim()))]);
+      return Response.json({ ok: true });
+    }
+  }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return Response.json(await db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
+    // 画面は最初の投稿の前に添付を上げるため、投稿のないスレッドを先に作れる。
     if (m === "POST") {
-      const { title, body, project } = (await request.json()) as { title: string; body: string; project?: string };
-      if (!title?.trim() || !body?.trim()) return bad(400, "title and body are required");
-      const t = await db.createThread(env.DB, title.trim(), project?.trim() || null, me);
-      const p = await db.addPost(env.DB, t.id, me, body);
-      await publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
-      return Response.json({ thread: t, post: p });
+      const { project } = (await request.json()) as { project?: string };
+      if (!project?.trim()) return bad(400, "project is required");
+      const t = await db.createThread(env.DB, project.trim(), me);
+      return Response.json({ thread: t });
     }
   }
   if (parts[0] === "threads" && parts[1]) {

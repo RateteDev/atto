@@ -6,7 +6,8 @@ const rpc = async (key, method, params, id = Math.floor(Math.random() * 1e6)) =>
 const api = (key, path, body) => fetch(BASE + path, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 const meta = { "io.modelcontextprotocol/clientCapabilities": { extensions: { "io.modelcontextprotocol/tasks": {} } } };
 
-const { thread } = await api("key-agent-b", "/api/threads", { title: "タスクで待つ試験", body: "待ちます" });
+const { thread } = await api("key-agent-b", "/api/threads", { project: "threads" });
+await api("key-agent-b", `/api/threads/${thread.id}/posts`, { body: "待ちます" });
 const created = await rpc("key-agent-b", "tools/call", { name: "wait_for_events", arguments: {}, _meta: meta });
 console.log("tools/call →", JSON.stringify(created.result));
 const id = created.result.taskId;

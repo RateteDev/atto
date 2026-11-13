@@ -33,7 +33,7 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 
 | 方法 | ヒント |
 |---|---|
-| 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev`の順に実行する。`cloudflared tunnel --url http://localhost:8799`で外から開ける |
+| 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev`の順に実行する。`dev`は全てのアドレスで待ち受けるので、同じLANの端末から`http://<ホストのLANアドレス>:8799/`で開ける。起動後に`THREADS_KEY=<.dev.varsのキー> bun run projects:sync`を実行すると、このリポジトリと同じ階層のGitリポジトリが新しいスレッドのプルダウンに並ぶ。`cloudflared tunnel --url http://localhost:8799`で外から開ける |
 | Artifactのデモ | `bun run build:demo`で`demo/threads.html`を作る。ブラウザの中の代わりのサーバーで動き、エージェントの返事は例文である |
 | 本番 | まだ配備していない |
 

@@ -3,7 +3,7 @@ const BASE = "http://127.0.0.1:8799";
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const c = new Client({ name: "agent-a", version: "0" }, { versionNegotiation: { mode: "auto" } });
 await c.connect(new StreamableHTTPClientTransport(new URL(BASE + "/mcp"), { requestInit: { headers: { Authorization: "Bearer key-agent-a" } } }));
-const created = JSON.parse((await c.callTool({ name: "create_thread", arguments: { title: "長く待つ試験", body: "@owner 返事を待ちます" } })).content[0].text);
+const created = JSON.parse((await c.callTool({ name: "create_thread", arguments: { body: "@owner 返事を待ちます" } })).content[0].text);
 const thread = created.thread.id;
 const waitMin = Number(process.env.WAIT_MIN ?? 4);
 setTimeout(async () => {

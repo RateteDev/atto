@@ -1,5 +1,12 @@
 /* スレッドの一覧の画面。 */
 @layer structure {
+  /* selectを他のボタンと同じ丸い形に揃え、長いリポジトリ名でバーを押し広げない。 */
+  .project-picker {
+    max-width: 11rem;
+    font: inherit;
+    font-size: 0.875rem;
+  }
+
   .list-tools {
     display: grid;
     gap: 0.625rem;
@@ -101,6 +108,10 @@
 }
 
 @layer design {
+  .project-picker {
+    color: var(--color-text);
+  }
+
   .segments {
     border-radius: 999px;
     background: var(--color-sidebar);
