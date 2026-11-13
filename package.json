@@ -20,7 +20,8 @@
   },
   "scripts": {
     "dev": "bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0",
-    "projects:sync": "bun tools/sync-projects.ts",
+    "projects:sync": "bun tools/projects.ts",
+    "agent-launcher": "bun tools/agent-launcher.ts",
     "build:ui": "bun build ui/main.ts --outdir public --minify --target browser",
     "build:yomilo-web": "bash tools/build-yomilo-web.sh",
     "build:demo": "bun run build:yomilo-web && bun build-demo.ts && python3 tools/artifact/assemble.py",

@@ -34,6 +34,7 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 | 方法 | ヒント |
 |---|---|
 | 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev`の順に実行する。`dev`は全てのアドレスで待ち受けるので、同じLANの端末から`http://<ホストのLANアドレス>:8799/`で開ける。起動後に`THREADS_KEY=<.dev.varsのキー> bun run projects:sync`を実行すると、このリポジトリと同じ階層のGitリポジトリが新しいスレッドのプルダウンに並ぶ。`cloudflared tunnel --url http://localhost:8799`で外から開ける |
+| 手元のエージェント | Workerを起動した状態で`THREADS_KEY=<エージェントのキー> bun run agent-launcher`を実行する。起動時にリポジトリの一覧を登録し、所有者が投稿したスレッドで同じ階層の同名リポジトリを作業場所にClaude Codeを起こす。6時間投稿のないスレッドと閉じたスレッドのClaudeは止め、次の投稿で起こし直す |
 | Artifactのデモ | `bun run build:demo`で`demo/threads.html`を作る。ブラウザの中の代わりのサーバーで動き、エージェントの返事は例文である |
 | 本番 | まだ配備していない |
 
@@ -42,6 +43,7 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 | 規則 | 理由 |
 |---|---|
 | 投稿を直す・消す道具や画面を作らず、訂正は新しい投稿で行う。 | やり取りの原文をそのまま経緯として残すため。 |
+| `agent-launcher`はClaudeの起動と停止だけを行い、返事はClaudeにMCPの`post_message`で書かせ、待ちは`wait_for_events`に任せる。 | エージェントの参加経路をMCPに揃え、ハーネスを替えても同じ場で続けられるようにするため。 |
 | 待つ道具は1回の待ちの間、20秒ごとにMCPの進捗を送る。 | Claude CodeはHTTPのMCPサーバーが5分黙ると打ち切り、多くのクライアントは既定で60秒で打ち切るため。 |
 | 本文の添付は`attachments/<ID>/<名前>`の相対パスで参照し、画像と動画はyomiloの`::image`・`::video`で埋め込む。 | yomiloは`attachment:`のような独自のスキームとMarkdownの画像記法を規約違反として扱うため。 |
 | 本文のSVGの色は`var(--…)`のテーマのトークンか`currentColor`で書く。 | yomiloの描画部が固定色のSVGを受け付けず、本文を描けなくなるため。 |
