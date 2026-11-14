@@ -9,13 +9,13 @@ const MARK_LABEL: Record<ThreadRowMark, string> = { waiting: "返事待ち", clo
 export type ThreadRowData = {
   title: string;
   /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。 */
-  last: { name: string; avatar: HTMLElement; excerpt: string } | null;
+  last: { name: string | null; avatar: HTMLElement; excerpt: string } | null;
   updated: string;
 };
 
 /**
  * ダッシュボードと一覧のスレッドの1行。左に最後に書いた人の顔、右に2行の文字を置く。
- * 1行目は題と更新の時刻、2行目は最後に書いた人と投稿の抜粋で、印があれば2行目の頭に添える。
+ * 1行目は題と更新の時刻、2行目は最後の投稿の抜粋で、エージェントの投稿なら名前を頭に添え、印があれば2行目の頭に添える。
  * 並べたときに高さがそろうよう、中身によらず2行に決め、はみ出しは省略する。抜粋が無ければ返信が無いことを示す。
  */
 export function createThreadRow(
@@ -50,10 +50,13 @@ export function createThreadRow(
   const excerpt = document.createElement("span");
   excerpt.className = "thread-row-excerpt";
   if (data.last) {
-    const name = document.createElement("span");
-    name.className = "thread-row-author";
-    name.textContent = `${data.last.name}: `;
-    excerpt.append(name, data.last.excerpt || "返信はまだありません");
+    if (data.last.name !== null) {
+      const name = document.createElement("span");
+      name.className = "thread-row-author";
+      name.textContent = `${data.last.name}: `;
+      excerpt.append(name);
+    }
+    excerpt.append(data.last.excerpt || "返信はまだありません");
   } else excerpt.textContent = "投稿はまだありません";
   excerpt.dataset.empty = String(!data.last?.excerpt);
   bottom.append(excerpt);

@@ -1,7 +1,7 @@
 import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
 import { relativeTime } from "./format";
 import { plainText, titleOf } from "./posts";
-import { createAvatar, displayName } from "./profiles";
+import { createAvatar, displayName, isHuman } from "./profiles";
 import type { ThreadState, ThreadSummary } from "./types";
 
 /** スレッドの状態の呼び名。GitHubのIssueと同じ英語の方が、状態として一目で読める。 */
@@ -24,7 +24,8 @@ export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowDat
       thread.last_author === null
         ? null
         : {
-            name: displayName(thread.last_author),
+            // スレッドの画面と同じく、所有者の投稿には名前を添えない。
+            name: isHuman(thread.last_author) ? null : displayName(thread.last_author),
             avatar: createAvatar(thread.last_author),
             excerpt: excerptOf(thread),
           },
