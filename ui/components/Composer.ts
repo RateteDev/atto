@@ -18,18 +18,17 @@ export type Composer = {
 };
 
 /**
- * 添付の入口。カメラ・ギャラリー・ファイルは、選ぶ画面を1回で開けるように＋の右に並べる。
+ * 添付の入口。カメラ・ギャラリー・ファイルを並べ、選ぶ画面を1回で開けるようにする。
  * どの画面を開くかは accept と capture で端末に伝え、Androidのアプリはそれを見て撮影・写真の選択・ファイルの選択を開き分ける。
  */
 const PICKERS: { icon: IconName; label: string; className: string; accept?: string; capture?: boolean; multiple: boolean }[] = [
-  { icon: "plus", label: "ファイルを添付", className: "composer-add", multiple: true },
   { icon: "camera", label: "写真を撮って添付", className: "composer-camera", accept: "image/*", capture: true, multiple: false },
   { icon: "photo", label: "写真や動画を添付", className: "composer-gallery", accept: "image/*,video/*", multiple: true },
-  { icon: "fileGeneric", label: "ファイルを選んで添付", className: "composer-file", accept: "*/*", multiple: true },
+  { icon: "folder", label: "ファイルを選んで添付", className: "composer-file", accept: "*/*", multiple: true },
 ];
 
 /**
- * Meplyと同じ位置に＋と送信を置いた入力欄。入力か添付があるときだけ送信が押せる。
+ * 左下に添付のボタン、右下に送信を置いた入力欄。入力か添付があるときだけ送信が押せる。
  * 選んだファイルや貼り付けた画像は、送るまで入力欄の上に並べる。
  * 送信が失敗したら、書いた文と添付を残して送り直せるようにする。
  * @を打つと、呼びかける相手の候補を同じ上の段に並べる。recentAuthorsは、開いているスレッドで最近書いた参加者のID。

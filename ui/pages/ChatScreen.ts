@@ -102,6 +102,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const list = createThreadListPage(me.id, {
     onOpenThread: (id) => go({ view: "thread", id }),
     onSelectState: (state) => go({ view: "list", state }, { replace: true }),
+    onNewThread: () => go({ view: "new" }),
   });
   /** ダッシュボードと一覧を描く欄。見出しの下からスクロールする。 */
   const board = document.createElement("div");
@@ -155,6 +156,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (next === view) return;
     view = next;
     header.setView(next);
+    sidebar.setCurrent(next === "dashboard" ? "home" : next === "list" ? "list" : null);
     const onBoard = next === "dashboard" || next === "list";
     board.hidden = !onBoard;
     if (onBoard) board.replaceChildren(next === "dashboard" ? dashboard.element : list.element);

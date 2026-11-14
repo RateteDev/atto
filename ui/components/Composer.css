@@ -72,16 +72,6 @@
     display: none;
   }
 
-  .composer-add {
-    /* ChatGPTの実機の＋は、ほかのアイコンより一回り大きく、わずかに左へ寄る。 */
-    margin-left: -1px;
-  }
-
-  .composer .composer-add svg {
-    width: 27px;
-    height: 27px;
-  }
-
   .composer-submit {
     grid-column: 3;
     grid-row: 1;
@@ -145,12 +135,4 @@
     box-shadow: 0 6px 20px var(--color-card-shadow);
   }
 
-  /* 大きくした分だけ線を細くし、線の太さはほかのアイコンと揃える。 */
-  .composer .composer-add svg {
-    stroke-width: 1.75;
-  }
-
-  .composer-add:disabled {
-    color: var(--color-muted);
-  }
 }

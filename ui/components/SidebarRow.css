@@ -53,6 +53,10 @@
     transition: background-color 120ms ease-out;
   }
 
+  .sidebar-row-main[aria-current="page"] {
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
   .sidebar-row-main:active {
     background: color-mix(in srgb, var(--color-text) 10%, transparent);
   }
