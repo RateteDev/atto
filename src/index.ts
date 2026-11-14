@@ -4,6 +4,8 @@ import * as auth from "./auth";
 import * as db from "./db";
 import { Hub, hubOf } from "./hub";
 import { buildMcpServer, eventsResult, TASKS_EXT } from "./mcp";
+import { embedMarkdown } from "../ui/article/markdown";
+import { withPrepared } from "./prepare";
 
 export { Hub };
 
@@ -133,7 +135,8 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     const thread = await db.getThread(env.DB, parts[1]);
     if (!thread) return bad(404, "no such thread");
     if (parts.length === 2 && m === "GET") {
-      return Response.json({ thread, posts: await db.readPosts(env.DB, thread.id, Number(url.searchParams.get("after") ?? 0)) });
+      const posts = await db.readPosts(env.DB, thread.id, Number(url.searchParams.get("after") ?? 0));
+      return Response.json({ thread, posts: await withPrepared(env, posts) });
     }
     if (parts[2] === "posts" && m === "POST") {
       const { body } = (await request.json()) as { body: string };
@@ -154,7 +157,7 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       const a = await db.createAttachment(env.DB, thread.id, me, name, mime);
       const obj = await env.FILES.put(a.id, request.body, { httpMetadata: { contentType: mime } });
       await db.finishUpload(env.DB, a.id, obj?.size ?? 0);
-      return Response.json({ id: a.id, name, mime, markdown: mime.startsWith("image/") ? `![${name}](attachment:${a.id})` : `[${name}](attachment:${a.id})` });
+      return Response.json({ id: a.id, name, mime, markdown: embedMarkdown(a.id, name, mime) });
     }
   }
   // 画面がカードやプレビューを描くための情報。中身を取らずに、名前・種類・大きさだけを返す。

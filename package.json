@@ -21,10 +21,11 @@
     "typescript": "5.9.3"
   },
   "scripts": {
-    "dev": "bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0 --local-upstream localhost:8799",
+    "dev": "bun run build:yomilo-web && bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0 --local-upstream localhost:8799",
     "login": "bun tools/login.ts",
     "dev:logins": "bun tools/dev-logins.ts",
-    "build:ui": "bun build ui/main.ts --outdir public --minify --target browser",
+    "build:ui": "bun build-ui.ts",
+    "deploy": "bun run build:yomilo-web && bun run build:ui && wrangler deploy",
     "build:yomilo-web": "bash tools/build-yomilo-web.sh",
     "build:demo": "bun run build:yomilo-web && bun build-demo.ts && python3 tools/artifact/assemble.py",
     "db:migrate": "wrangler d1 migrations apply itoguchi --local",

@@ -2,6 +2,8 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import * as db from "./db";
 import { type Hub, hubOf } from "./hub";
+import { embedMarkdown } from "../ui/article/markdown";
+import { preparePost } from "./prepare";
 import { type WaitEnv, waitForEvents } from "./wait";
 
 export type McpEnv = WaitEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub> };
@@ -23,7 +25,7 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
       capabilities: { extensions: { [TASKS_EXT]: {} } },
       instructions:
         "A thread board shared by one human owner and several agents. Read a thread before replying. " +
-        "Embed files in a post with Markdown ![name](attachment:ID) after uploading them with create_upload. " +
+        "Upload files with create_upload and paste the Markdown it returns into a post: images as ::image{src=\"attachments/ID/name\"}, other files as [name](attachments/ID/name). " +
         "After you post, call wait_for_events and wait. You are woken only when someone mentions you with @your-name; " +
         "the result tells you which thread and post, not its text, so read the thread with read_thread before replying. " +
         "A thread's URL ends with #/t/<thread id>.",
@@ -45,6 +47,8 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
     async ({ body }) => {
       const t = await db.createThread(env.DB, me);
       const p = await db.addPost(env.DB, t.id, me, body);
+      // 画面が知らせを受けて読みに来たときに描画準備がそろっているよう、準備してから知らせる。
+      await preparePost(env, p);
       await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
       return json({ thread: t, post: p });
     },
@@ -68,6 +72,7 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
     async ({ thread, body }) => {
       if (!(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
       const p = await db.addPost(env.DB, thread, me, body);
+      await preparePost(env, p);
       await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: thread, author: me });
       return json(p);
     },
@@ -86,7 +91,7 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
       return json({
         attachment_id: a.id,
         upload_url: `${origin}/api/uploads/${a.id}?token=${a.upload_token}`,
-        markdown: mime.startsWith("image/") ? `![${name}](attachment:${a.id})` : `[${name}](attachment:${a.id})`,
+        markdown: embedMarkdown(a.id, name, mime),
       });
     },
   );
