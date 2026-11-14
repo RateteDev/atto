@@ -1,4 +1,4 @@
-package dev.ratete.threads
+package dev.ratete.itoguchi
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
@@ -30,7 +30,7 @@ import androidx.webkit.WebViewFeature
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
-    private val origin = Uri.parse(BuildConfig.THREADS_URL)
+    private val origin = Uri.parse(BuildConfig.APP_URL)
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         pendingFiles?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
@@ -40,7 +40,6 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        check(BuildConfig.THREADS_URL.isNotEmpty()) { "THREADS_URL was not embedded at build time" }
         enableEdgeToEdge()
 
         web = WebView(this).apply {
@@ -48,8 +47,8 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             // 画面はこの印でアプリだと知り、パスキーのログインを出す。
-            settings.userAgentString = "${settings.userAgentString} ThreadsAndroid"
-            webViewClient = ThreadsClient()
+            settings.userAgentString = "${settings.userAgentString} ItoguchiAndroid"
+            webViewClient = AppClient()
             webChromeClient = FilePicker()
         }
         enableWebAuthentication(web)
@@ -70,7 +69,7 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.THREADS_URL)
+        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.APP_URL)
     }
 
     private fun enableWebAuthentication(view: WebView) {
@@ -99,7 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private inner class ThreadsClient : WebViewClient() {
+    private inner class AppClient : WebViewClient() {
         // 場の中の移動はWebViewで、外へのリンクはブラウザなど他のアプリで開く。
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
@@ -128,6 +127,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val TAG = "Threads"
+        const val TAG = "Itoguchi"
     }
 }

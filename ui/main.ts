@@ -21,13 +21,13 @@ type Hit = Post & { first_body: string | null };
 // ---- ログイン状態と通信 ----
 // ログイン状態はサーバーが置くHttpOnlyのCookieにあり、画面は持たない。
 type Me = { id: string; name: string; session: "client" | "browser" | "agent" | "api_key" };
-const hooks = window as unknown as { __THREADS_MEMORY_ROUTER__?: boolean };
+const hooks = window as unknown as { __ITOGUCHI_MEMORY_ROUTER__?: boolean };
 let me: Me | null = null;
 // Androidのアプリは、WebViewの名乗りにこの印を足す。パスキーでログインできるのはアプリだけである。
-const inApp = navigator.userAgent.includes("ThreadsAndroid");
+const inApp = navigator.userAgent.includes("ItoguchiAndroid");
 
 // 画面の遷移。普段はURLの#で、Artifactのように#を使えない場所ではメモリ上で持つ。
-const memoryRouter = Boolean(hooks.__THREADS_MEMORY_ROUTER__);
+const memoryRouter = Boolean(hooks.__ITOGUCHI_MEMORY_ROUTER__);
 let memoryPath = "#/";
 const here = () => (memoryRouter ? memoryPath : location.hash);
 function go(path: string, { replace = false } = {}) {

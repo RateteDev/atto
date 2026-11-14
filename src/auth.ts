@@ -19,8 +19,8 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const REQUEST_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_REQUESTS = 5;
 const MAX_CODE_ATTEMPTS = 5;
-export const COOKIE = "threads_session";
-export const APP_NAME = "Threads";
+export const COOKIE = "itoguchi_session";
+export const APP_NAME = "Itoguchi";
 
 export class AuthError extends Error {
   constructor(

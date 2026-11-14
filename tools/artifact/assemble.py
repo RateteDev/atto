@@ -48,5 +48,5 @@ html = f"""<title>スレッド試作</title>
 {js}
 </script>
 """
-(root / 'demo' / 'threads.html').write_text(html)
+(root / 'demo' / 'itoguchi.html').write_text(html)
 print(len(html))

@@ -1,4 +1,5 @@
 import groovy.json.JsonOutput
+import groovy.json.JsonParserType
 import groovy.json.JsonSlurper
 import java.net.URI
 
@@ -10,20 +11,14 @@ plugins {
 // アプリのパッケージ名。Workerが配る assetlinks.json と共有する正本から読む。パスキーは、この名前と署名の組にだけ使わせる。
 val androidPackage = (JsonSlurper().parseText(providers.fileContents(rootProject.layout.projectDirectory.file("../shared/android-app.json")).asText.get()) as Map<*, *>)["packageName"] as String
 
-// 開く場のURL。試作のURLをリポジトリに置かないため、ビルドの時に環境変数で渡し、APKに埋め込む。
-val threadsUrl = providers.environmentVariable("THREADS_URL").orNull?.let { raw ->
-    val url = URI(raw)
-    require(url.scheme == "https" && !url.host.isNullOrBlank() && url.path.orEmpty().let { it.isEmpty() || it == "/" } && url.query == null) {
-        "THREADS_URL must be an HTTPS origin such as https://threads.example.workers.dev"
-    }
-    "https://${url.host}${if (url.port == -1) "" else ":${url.port}"}"
-}
-if (threadsUrl == null && gradle.startParameter.taskNames.any { it.contains("assemble", ignoreCase = true) || it.contains("install", ignoreCase = true) }) {
-    throw GradleException("Set THREADS_URL to the HTTPS origin of the Worker to build the app")
-}
+// 開く場のURL。正本はWorkerのカスタムドメイン（wrangler.jsonc の routes）で、ここで読んでAPKに埋め込む。
+// wrangler.jsonc はコメントを含みうるため、コメントを読み飛ばす LAX で読む。
+val appUrl = (JsonSlurper().setType(JsonParserType.LAX).parseText(providers.fileContents(rootProject.layout.projectDirectory.file("../wrangler.jsonc")).asText.get()) as Map<*, *>)
+    .let { config -> ((config["routes"] as List<*>).first() as Map<*, *>)["pattern"] as String }
+    .let { host -> URI("https://$host").let { require(!it.host.isNullOrBlank() && it.path.isNullOrEmpty()) { "routes[0].pattern in wrangler.jsonc must be a bare host" }; "https://${it.host}" } }
 
 android {
-    namespace = "dev.ratete.threads"
+    namespace = "dev.ratete.itoguchi"
     compileSdk = 36
 
     defaultConfig {
@@ -32,7 +27,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "THREADS_URL", JsonOutput.toJson(threadsUrl.orEmpty()))
+        buildConfigField("String", "APP_URL", JsonOutput.toJson(appUrl))
     }
 
     buildFeatures { buildConfig = true }
