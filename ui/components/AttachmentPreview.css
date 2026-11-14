@@ -108,8 +108,8 @@
   }
 
   .attachment-card-icon > svg {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
   }
 
   .attachment-card-name {
@@ -150,8 +150,6 @@
   }
 
   .attachment-card-icon {
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
     color: var(--color-accent);
   }
 }

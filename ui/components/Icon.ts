@@ -18,7 +18,6 @@ import copy from "../assets/icons/copy.svg" with { type: "text" };
 import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
 import deviceDesktop from "../assets/icons/device-desktop.svg" with { type: "text" };
 import download from "../assets/icons/download.svg" with { type: "text" };
-import edit from "../assets/icons/edit.svg" with { type: "text" };
 import fileGeneric from "../assets/icons/file.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import fileZip from "../assets/icons/file-zip.svg" with { type: "text" };
@@ -39,6 +38,7 @@ import plus from "../assets/icons/plus.svg" with { type: "text" };
 import refresh from "../assets/icons/refresh.svg" with { type: "text" };
 import robot from "../assets/icons/robot.svg" with { type: "text" };
 import search from "../assets/icons/search.svg" with { type: "text" };
+import settings from "../assets/icons/settings.svg" with { type: "text" };
 import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
 import person from "../assets/icons/user.svg" with { type: "text" };
 import userCircle from "../assets/icons/user-circle.svg" with { type: "text" };
@@ -67,7 +67,6 @@ const sources = {
   chevron: chevronDown,
   plus,
   moreVertical: dotsVertical,
-  newChat: edit,
   search,
   clear: circleXFilled,
   chat: messageCircle,
@@ -91,6 +90,7 @@ const sources = {
   key,
   shield: shieldLock,
   logout,
+  settings,
 } as const;
 
 export type IconName = keyof typeof sources;

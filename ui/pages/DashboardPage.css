@@ -21,18 +21,16 @@
     font-weight: 700;
   }
 
+  /* 見出しや枠の中のアイコンは、丸や地で囲まずに置く。枠の中で更に囲むと二重の囲みになる。 */
   .dashboard-heading-icon {
     display: inline-grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
     color: var(--color-accent);
   }
 
   .dashboard-heading-icon > svg {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
   }
 
   .dashboard-heading-side {
@@ -89,7 +87,7 @@
     align-items: center;
     gap: 0.75rem;
     min-height: 60px;
-    padding: 0.625rem 1rem 0.625rem 0.625rem;
+    padding: 0.625rem 1rem;
     border: 1px solid var(--color-border);
     background: var(--color-composer);
     color: var(--color-text);
@@ -100,9 +98,6 @@
     display: inline-grid;
     flex-shrink: 0;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    background: color-mix(in srgb, var(--tile-tone) 22%, transparent);
     color: var(--tile-tone);
   }
 
@@ -115,8 +110,8 @@
   }
 
   .dashboard-count-icon > svg {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
 
   .dashboard-count-chevron {
@@ -137,11 +132,6 @@
 }
 
 @layer design {
-  .dashboard-heading-icon,
-  .dashboard-count-icon {
-    border-radius: 999px;
-  }
-
   .dashboard-card,
   .dashboard-count {
     border-radius: 24px;

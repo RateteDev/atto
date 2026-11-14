@@ -53,13 +53,6 @@
     font-weight: 700;
   }
 
-  .sidebar-header-button {
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--color-border);
-    background: var(--color-button);
-  }
-
   .sidebar-scroll {
     flex: 1;
     min-height: 0;

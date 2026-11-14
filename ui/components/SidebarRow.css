@@ -53,7 +53,7 @@
     transition: background-color 120ms ease-out;
   }
 
-  .sidebar-row-main[data-pressing="true"] {
+  .sidebar-row-main:active {
     background: color-mix(in srgb, var(--color-text) 10%, transparent);
   }
 }
