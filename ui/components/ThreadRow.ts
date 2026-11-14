@@ -1,10 +1,13 @@
 import { STATE_LABEL } from "../client/overview";
-import type { ThreadState } from "../client/types";
 import "./ThreadRow.css";
+
+/** 行の2行目の頭に添える印。返事待ちは所有者の番であること、closedは閉じていることを示す。 */
+export type ThreadRowMark = "waiting" | "closed";
+
+const MARK_LABEL: Record<ThreadRowMark, string> = { waiting: "返事待ち", closed: STATE_LABEL.closed };
 
 export type ThreadRowData = {
   title: string;
-  state: ThreadState;
   /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。 */
   last: { name: string; avatar: HTMLElement; excerpt: string } | null;
   updated: string;
@@ -12,12 +15,12 @@ export type ThreadRowData = {
 
 /**
  * ダッシュボードと一覧のスレッドの1行。左に最後に書いた人の顔、右に2行の文字を置く。
- * 1行目は題と更新の時刻、2行目は最後に書いた人と投稿の抜粋で、閉じたスレッドが混ざる場所だけ頭に状態を添える。
+ * 1行目は題と更新の時刻、2行目は最後に書いた人と投稿の抜粋で、印があれば2行目の頭に添える。
  * 並べたときに高さがそろうよう、中身によらず2行に決め、はみ出しは省略する。抜粋が無ければ返信が無いことを示す。
  */
 export function createThreadRow(
   data: ThreadRowData,
-  options: { showState?: boolean; onSelect: () => void },
+  options: { mark: ThreadRowMark | null; onSelect: () => void },
 ): HTMLElement {
   const row = document.createElement("button");
   row.type = "button";
@@ -37,10 +40,11 @@ export function createThreadRow(
 
   const bottom = document.createElement("span");
   bottom.className = "thread-row-line";
-  if (options.showState && data.state === "closed") {
+  if (options.mark) {
     const chip = document.createElement("span");
     chip.className = "thread-row-chip";
-    chip.textContent = STATE_LABEL.closed;
+    chip.dataset.mark = options.mark;
+    chip.textContent = MARK_LABEL[options.mark];
     bottom.append(chip);
   }
   const excerpt = document.createElement("span");

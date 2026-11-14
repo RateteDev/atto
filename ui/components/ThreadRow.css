@@ -58,6 +58,12 @@
     line-height: 1.125rem;
   }
 
+  .thread-row-chip[data-mark="waiting"] {
+    background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
   .thread-row-excerpt {
     flex: 1;
     min-width: 0;

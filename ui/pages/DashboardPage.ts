@@ -1,11 +1,11 @@
-import { awaitsReply, byUpdated, rowDataOf, STATE_LABEL } from "../client/overview";
+import { byUpdated, markOf, rowDataOf, STATE_LABEL } from "../client/overview";
 import type { ThreadState, ThreadSummary } from "../client/types";
 import { createIcon, type IconName } from "../components/Icon";
 import { createThreadRow } from "../components/ThreadRow";
 import "./DashboardPage.css";
 
 /** 最近のスレッドに並べる数。全部は一覧で見る。 */
-const RECENT_COUNT = 3;
+const RECENT_COUNT = 10;
 
 export type DashboardPage = {
   element: HTMLElement;
@@ -41,7 +41,10 @@ function createNote(text: string): HTMLElement {
   return note;
 }
 
-/** 起動して最初に開く画面。所有者が次にすることを上から順に並べる。ログインの承認待ちは見出しの通知から開く。 */
+/**
+ * 起動して最初に開く画面。上にOpen・Closedの一覧への入口、その下に更新の新しい順のスレッドを並べる。
+ * 返事待ちは別の節に分けず、行の印で示す。ログインの承認待ちは見出しの通知から開く。
+ */
 export function createDashboardPage(
   me: string,
   callbacks: {
@@ -52,13 +55,9 @@ export function createDashboardPage(
   const page = document.createElement("div");
   page.className = "dashboard";
 
-  const waiting = document.createElement("section");
-  const waitingHeading = createHeading("hourglass", "返事待ち");
-  const waitingBody = document.createElement("div");
-  waiting.append(waitingHeading.element, waitingBody);
-
-  const counts = document.createElement("div");
-  counts.className = "dashboard-counts";
+  const entries = document.createElement("div");
+  entries.className = "dashboard-counts";
+  entries.append(stateTile("open", "chat"), stateTile("closed", "archive"));
 
   const recent = document.createElement("section");
   const recentHeading = createHeading("clock", "最近のスレッド");
@@ -71,7 +70,7 @@ export function createDashboardPage(
   const recentBody = document.createElement("div");
   recent.append(recentHeading.element, recentBody);
 
-  page.append(waiting, counts, recent);
+  page.append(entries, recent);
 
   /** Open・Closedの一覧への入口。件数は増えると読むのが煩わしいので出さない。 */
   function stateTile(state: ThreadState, icon: IconName): HTMLElement {
@@ -93,25 +92,19 @@ export function createDashboardPage(
     return tile;
   }
 
-  function cardOf(threads: readonly ThreadSummary[], showState: boolean, now: number): HTMLElement {
-    const card = createCard();
-    card.append(...threads.map((t) => createThreadRow(rowDataOf(t, now), { showState, onSelect: () => callbacks.onOpenThread(t.id) })));
-    return card;
-  }
-
   return {
     element: page,
     render(threads) {
       const now = Date.now();
-      const sorted = [...threads].sort(byUpdated);
-      const waits = sorted.filter((t) => awaitsReply(t, me));
-      waitingBody.replaceChildren(waits.length > 0 ? cardOf(waits, false, now) : createNote("返事を待っているスレッドはありません。"));
-      counts.replaceChildren(
-        stateTile("open", "chat"),
-        stateTile("closed", "archive"),
-      );
-      all.hidden = sorted.length === 0;
-      recentBody.replaceChildren(sorted.length > 0 ? cardOf(sorted.slice(0, RECENT_COUNT), true, now) : createNote("スレッドはまだありません。"));
+      const recentThreads = [...threads].sort(byUpdated).slice(0, RECENT_COUNT);
+      all.hidden = recentThreads.length === 0;
+      if (recentThreads.length === 0) {
+        recentBody.replaceChildren(createNote("スレッドはまだありません。"));
+        return;
+      }
+      const card = createCard();
+      card.append(...recentThreads.map((t) => createThreadRow(rowDataOf(t, now), { mark: markOf(t, me), onSelect: () => callbacks.onOpenThread(t.id) })));
+      recentBody.replaceChildren(card);
     },
   };
 }

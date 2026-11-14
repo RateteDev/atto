@@ -99,7 +99,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onOpenThread: (id) => go({ view: "thread", id }),
     onOpenList: (state) => go({ view: "list", state }),
   });
-  const list = createThreadListPage({
+  const list = createThreadListPage(me.id, {
     onOpenThread: (id) => go({ view: "thread", id }),
     onSelectState: (state) => go({ view: "list", state }, { replace: true }),
   });

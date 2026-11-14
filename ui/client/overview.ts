@@ -1,4 +1,4 @@
-import type { ThreadRowData } from "../components/ThreadRow";
+import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
 import { relativeTime } from "./format";
 import { plainText, titleOf } from "./posts";
 import { createAvatar, displayName } from "./profiles";
@@ -20,7 +20,6 @@ function excerptOf(thread: ThreadSummary): string {
 export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowData {
   return {
     title: titleOf(thread.first_body),
-    state: thread.state,
     last:
       thread.last_author === null
         ? null
@@ -39,5 +38,9 @@ export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowDat
  */
 export const awaitsReply = (thread: ThreadSummary, me: string) =>
   thread.state === "open" && thread.last_author !== null && thread.last_author !== me;
+
+/** 行に添える印。閉じていればClosed、所有者の返事を待っていれば返事待ち。 */
+export const markOf = (thread: ThreadSummary, me: string): ThreadRowMark | null =>
+  thread.state === "closed" ? "closed" : awaitsReply(thread, me) ? "waiting" : null;
 
 export const byUpdated = (a: ThreadSummary, b: ThreadSummary) => b.updated_at - a.updated_at;
