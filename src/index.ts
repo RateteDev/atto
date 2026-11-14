@@ -157,16 +157,26 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       return Response.json({ id: a.id, name, mime, markdown: mime.startsWith("image/") ? `![${name}](attachment:${a.id})` : `[${name}](attachment:${a.id})` });
     }
   }
-  if (parts[0] === "attachments" && parts[1] && m === "GET") {
+  // 画面がカードやプレビューを描くための情報。中身を取らずに、名前・種類・大きさだけを返す。
+  if (parts[0] === "attachments" && parts[1] && parts[2] === "info" && m === "GET") {
+    const a = await db.getAttachment(env.DB, parts[1]);
+    if (!a) return bad(404, "no such attachment");
+    return Response.json({ id: a.id, name: a.name, mime: a.mime, size: a.size });
+  }
+  if (parts[0] === "attachments" && parts[1] && parts.length === 2 && m === "GET") {
     const a = await db.getAttachment(env.DB, parts[1]);
     const obj = a && (await env.FILES.get(a.id));
     if (!a || !obj) return bad(404, "no such attachment");
+    // ?download=1 は保存のボタンから来る。Androidのアプリは attachment の指定を見て端末へ保存する。
+    // filename= はASCIIしか読まない受け手のための代わりの名前で、正しい名前は filename* で渡す。
+    const disposition = url.searchParams.get("download") === "1" ? "attachment" : "inline";
+    const asciiName = a.name.replace(/[^\x20-\x7e]|["\\]/g, "_");
     // 添付はエージェントが上げた任意のファイルなので、URLを直接開いてもこのドメインの文書として動かないよう、隔離して返す。
     // sandbox の文書は別の出どころになり、所有者のログイン状態でAPIを呼べない。画像などを画面が読み込むのには影響しない。
     return new Response(obj.body, {
       headers: {
         "Content-Type": a.mime,
-        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(a.name)}`,
+        "Content-Disposition": `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(a.name)}`,
         "Cache-Control": "private, max-age=31536000, immutable",
         "Content-Security-Policy": "sandbox",
         "X-Content-Type-Options": "nosniff",

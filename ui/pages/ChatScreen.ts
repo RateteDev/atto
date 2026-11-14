@@ -1,7 +1,8 @@
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, postJson } from "../client/api";
 import { onFrame } from "../client/feed";
-import { setDocumentOpener, titleOf, uploadAll } from "../client/posts";
+import { setAttachmentOpeners } from "../client/attachments";
+import { titleOf, uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import type { LoginRequest, Me, Post, Thread, ThreadState, ThreadSummary } from "../client/types";
@@ -53,7 +54,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   const viewer = createFigureViewer(() => {});
   const documentViewer = createDocumentViewer();
-  setDocumentOpener(documentViewer.open);
+  setAttachmentOpeners({ document: documentViewer.open, zoom: viewer.open });
   const confirm = createConfirmDialog(() => {});
   const notice = document.createElement("p");
   notice.className = "chat-notice";

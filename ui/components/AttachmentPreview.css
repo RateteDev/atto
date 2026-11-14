@@ -1,0 +1,157 @@
+@layer structure {
+  .attachment-preview-tile,
+  .attachment-card {
+    width: 100%;
+    max-width: 22rem;
+    margin: 0.75rem 0;
+  }
+
+  .attachment-preview-tile {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-composer);
+    cursor: pointer;
+  }
+
+  .attachment-preview-tile[data-kind="image"] {
+    background: var(--color-code-block);
+  }
+
+  .attachment-preview-tile[data-kind="html"] {
+    background: var(--color-document-paper);
+  }
+
+  /* 画像は切らずに全体を収める。図の端の要素が消えると意味が変わるため。 */
+  .attachment-preview-tile > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* 添付のHTMLはPCの幅で作られていることが多いので、その幅（枠の2.5倍）で描いてから縮め、何のページかを見分けやすくする。 */
+  .attachment-preview-tile > iframe {
+    position: absolute;
+    inset: 0;
+    width: 250%;
+    height: 250%;
+    border: 0;
+    transform: scale(0.4);
+    transform-origin: 0 0;
+    pointer-events: none;
+  }
+
+  .attachment-preview-tile > pre {
+    height: 100%;
+    margin: 0;
+    padding: 0.75rem 0.875rem;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font: 0.6875rem/1.5 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .attachment-preview-tile[data-kind="code"] > pre {
+    white-space: pre;
+    overflow-wrap: normal;
+  }
+
+  /* 文字は枠の下で途切れるので、下の端を地の色へ薄れさせ、ファイル名の札とぶつからないようにする。 */
+  .attachment-preview-tile:is([data-kind="markdown"], [data-kind="prose"], [data-kind="code"])::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3rem;
+    background: linear-gradient(transparent, var(--color-composer));
+    pointer-events: none;
+  }
+
+  .attachment-preview-name {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    z-index: 1;
+    max-width: calc(100% - 1rem);
+    padding: 0.125rem 0.5rem;
+    overflow: hidden;
+    background: var(--color-preview-label);
+    color: var(--color-preview-label-text);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .attachment-card {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    height: 3.5rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-composer);
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .attachment-card-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  .attachment-card-icon > svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .attachment-card-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .attachment-card-meta {
+    flex: none;
+    color: var(--color-text-tertiary);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .attachment-card-save {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--color-text-secondary);
+  }
+}
+
+@layer design {
+  .attachment-preview-tile,
+  .attachment-card {
+    border-radius: 14px;
+    box-shadow: 0 2px 8px var(--color-card-shadow);
+  }
+
+  .attachment-preview-name {
+    border-radius: 6px;
+    backdrop-filter: blur(4px);
+  }
+
+  .attachment-card-icon {
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    color: var(--color-accent);
+  }
+}

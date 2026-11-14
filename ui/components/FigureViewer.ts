@@ -1,5 +1,5 @@
 import type { ZoomTarget } from "../article/figures";
-import { createIconButton } from "./IconButton";
+import { createPageHeader } from "./PageHeader";
 import "./FigureViewer.css";
 
 const MAX_SCALE = 6;
@@ -27,9 +27,10 @@ export function createFigureViewer(
   const content = document.createElement("div");
   content.className = "figure-viewer-content";
   stage.append(content);
-  const close = createIconButton("close", "閉じる", "figure-viewer-close");
-  close.addEventListener("click", () => dialog.close());
-  dialog.append(stage, close);
+  // 添付を開くほかの画面と同じく、左に戻る・中央に名前・右に保存の見出しを置く。
+  const header = createPageHeader("", () => dialog.close(), { icon: "download", label: "保存" });
+  header.element.classList.add("figure-viewer-header");
+  dialog.append(stage, header.element);
 
   let scale = 1;
   let x = 0;
@@ -98,6 +99,8 @@ export function createFigureViewer(
   return {
     element: dialog,
     open(target) {
+      header.setTitle(target.kind === "image" ? target.alt : "");
+      header.setAction(target.kind === "image" ? (target.download ?? null) : null);
       if (target.kind === "image") {
         const image = document.createElement("img");
         image.src = target.source;

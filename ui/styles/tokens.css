@@ -6,52 +6,53 @@
 @layer tokens {
   :root {
     /*
-     * 真っ黒と原色を避け、温かみのある灰色の暗い配色にする。面は背景より少し明るい同じ色味で重ね、
-     * 境目は線を立てずに、明るい色を薄く透かした縁と柔らかい影で示す。
+     * 真っ黒と原色を避け、ほんの少し青みのある灰色の暗い配色にする。茶色に寄ると、くすんで見えるため避ける。
+     * 面は背景より少し明るい同じ色味で重ね、境目は線を立てずに、明るい色を薄く透かした縁と柔らかい影で示す。
+     * 差し色の杏色は、青みの灰色の上で浮かないので、そのまま残す。
      */
-    --color-background: #23201e;
-    --color-text: #f1ebe4;
-    --color-muted: #b2a89e;
-    --color-composer: #302c29;
-    --color-border: rgb(255 240 225 / 9%);
-    --color-button: #34302c;
+    --color-background: #1a1e24;
+    --color-text: #eceff2;
+    --color-muted: #a9aeb6;
+    --color-composer: #262a30;
+    --color-border: rgb(243 249 255 / 9%);
+    --color-button: #2a2e34;
     --color-accent: #e3a072;
-    /* 杏色の上に載せる文字。白では淡い地に沈むので、地と同じ色味の濃い茶にする。 */
+    /* 杏色の上に載せる文字。白では淡い地に沈むので、差し色と同じ色味の濃い茶にする。 */
     --color-on-accent: #2e1d12;
     --color-focus: #f3c7a2;
-    --color-user-message: #4a3a2f;
-    --color-inline-code: #3a3530;
-    --color-quote-bar: #534a42;
-    --color-table-rule: #3a3531;
-    --color-rule: rgb(255 240 225 / 7%);
-    --color-backdrop: rgb(20 15 12 / 55%);
-    --color-sidebar: #2a2724;
-    --color-segment: #4a433d;
-    --color-card-shadow: rgb(10 6 3 / 28%);
+    --color-user-message: #39404a;
+    --color-inline-code: #2f3339;
+    --color-quote-bar: #494d54;
+    --color-table-rule: #2f3339;
+    --color-rule: rgb(243 249 255 / 7%);
+    --color-backdrop: rgb(4 6 10 / 55%);
+    --color-sidebar: #20242a;
+    --color-segment: #3e4349;
+    --color-card-shadow: rgb(1 2 4 / 30%);
     --color-thinking-accent: #c9bbe8;
     --color-danger: #f0907f;
     --color-danger-button: #b4503f;
-    --color-dialog: #37322e;
+    --color-dialog: #2c3136;
     --color-accent-secondary: #e9bc8f;
     --color-context-cache: var(--color-thinking-accent);
     --color-context-other: var(--color-accent-secondary);
-    --color-context-track: #4b443e;
-    --color-context-card: #34302c;
-    --color-context-shadow: rgb(10 6 3 / 45%);
-    --color-context-active: rgb(255 240 225 / 8%);
+    --color-context-track: #3e4349;
+    --color-context-card: #2a2e34;
+    --color-context-shadow: rgb(1 2 4 / 45%);
+    --color-context-active: rgb(243 249 255 / 8%);
     --color-note: #a9c6da;
     --color-warning: #e8cf7f;
-    --color-code-block: #2c2825;
-    --color-code-block-border: rgb(255 240 225 / 9%);
-    --color-syntax-text: #f4eee6;
+    --color-code-block: #21262b;
+    --color-code-block-border: rgb(243 249 255 / 9%);
+    --color-syntax-text: #eceff2;
     --color-syntax-keyword: #8fc9d6;
     --color-syntax-function: #e8cf7f;
     --color-syntax-string: #b5cf8a;
-    --color-syntax-comment: #9a9086;
-    --color-media-button: rgb(30 24 20 / 45%);
-    --color-media-button-border: rgb(255 240 225 / 12%);
-    --color-text-secondary: #d9d1c7;
-    --color-text-tertiary: #978d83;
+    --color-syntax-comment: #8a9097;
+    --color-media-button: rgb(8 11 16 / 45%);
+    --color-media-button-border: rgb(243 249 255 / 12%);
+    --color-text-secondary: #d2d4d8;
+    --color-text-tertiary: #8d939a;
     /* 顔の画像を持たない参加者の地の色。名前から1つを選び、同じ人はいつも同じ色にする。 */
     --color-avatar-0: #8a5a44;
     --color-avatar-1: #5f7254;
@@ -60,6 +61,9 @@
     --color-avatar-4: #74546a;
     --color-avatar-5: #4c6f6a;
     --color-avatar-owner: #a8714d;
+    /* 添付のプレビューの右下に重ねるファイル名の札。白いページの上でも暗い画像の上でも読めるよう、半透明の暗い色にする。 */
+    --color-preview-label: rgb(16 19 24 / 55%);
+    --color-preview-label-text: rgb(255 255 255 / 85%);
     /* 添付のHTMLを開く枠の地。HTMLの既定に合わせて白にする。 */
     --color-document-paper: #fff;
   }

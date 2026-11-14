@@ -18,12 +18,47 @@
     flex-direction: column;
   }
 
-  .document-viewer-frame {
+  .document-viewer-frame,
+  .document-viewer-scroll {
     flex: 1;
     width: 100%;
     min-height: 0;
+  }
+
+  .document-viewer:not([data-kind="html"]) .document-viewer-frame,
+  .document-viewer[data-kind="html"] .document-viewer-scroll {
+    display: none;
+  }
+
+  .document-viewer-frame {
     border: 0;
     /* HTMLの既定の地は白で、地を決めていない添付は黒い文字で書かれるので、読めるよう枠の地を紙の色にする。 */
     background: var(--color-document-paper);
+  }
+
+  .document-viewer-scroll {
+    padding: 0.5rem 1.125rem 2rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .document-viewer-scroll > .markdown-content {
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+
+  .document-viewer-text {
+    margin: 0;
+    font: 0.875rem/1.6 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* ログ・データ・コードは行の頭が揃っていることに意味があるので、折り返さずに横へ送る。 */
+  .document-viewer[data-kind="code"] .document-viewer-text {
+    width: max-content;
+    min-width: 100%;
+    white-space: pre;
+    overflow-wrap: normal;
   }
 }
