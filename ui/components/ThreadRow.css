@@ -1,10 +1,10 @@
 @layer structure {
   .thread-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 0.875rem;
     width: 100%;
-    padding: 0.875rem 1rem;
+    padding: 0.75rem 1rem;
     border: 0;
     background: transparent;
     color: var(--color-text);
@@ -12,10 +12,8 @@
   }
 
   .thread-row > .thread-row-face {
-    width: 36px;
-    height: 36px;
-    margin-top: 0.125rem;
-    font-size: 0.9375rem;
+    width: 40px;
+    height: 40px;
   }
 
   .thread-row-text {
@@ -26,24 +24,27 @@
     min-width: 0;
   }
 
-  /* 行の高さを中身によらずそろえるため、3行それぞれの高さを決めて、はみ出しは省略する。 */
-  .thread-row-title {
-    height: 1.5rem;
-    overflow: hidden;
-    font-size: 1.0625rem;
-    line-height: 1.5rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .thread-row-meta {
+  /* 行の高さを中身によらずそろえるため、2行それぞれの高さを決めて、はみ出しは省略する。 */
+  .thread-row-line {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    height: 1.25rem;
-    overflow: hidden;
+    min-width: 0;
+    height: 1.5rem;
     white-space: nowrap;
+  }
+
+  .thread-row-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  .thread-row-time {
+    flex-shrink: 0;
     color: var(--color-text-tertiary);
     font-size: 0.8125rem;
   }
@@ -58,13 +59,16 @@
   }
 
   .thread-row-excerpt {
-    height: 1.375rem;
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
-    line-height: 1.375rem;
     color: var(--color-muted);
     font-size: 0.9375rem;
     text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+
+  .thread-row-author {
+    color: var(--color-text-secondary);
   }
 
   .thread-row-excerpt[data-empty="true"] {

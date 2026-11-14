@@ -11,9 +11,9 @@ export type ThreadRowData = {
 };
 
 /**
- * ダッシュボードと一覧のスレッドの1行。左に最後に書いた人の顔、右に題・誰がいつ書いたか・最後の投稿の1行目を置く。
- * 閉じたスレッドが混ざる場所だけ、閉じていることを添える。
- * 並べたときに行の高さがそろうよう、抜粋が無いスレッドでも3行目を置き、返信が無いことを示す。
+ * ダッシュボードと一覧のスレッドの1行。左に最後に書いた人の顔、右に2行の文字を置く。
+ * 1行目は題と更新の時刻、2行目は最後に書いた人と投稿の抜粋で、閉じたスレッドが混ざる場所だけ頭に状態を添える。
+ * 並べたときに高さがそろうよう、中身によらず2行に決め、はみ出しは省略する。抜粋が無ければ返信が無いことを示す。
  */
 export function createThreadRow(
   data: ThreadRowData,
@@ -24,26 +24,39 @@ export function createThreadRow(
   row.className = "thread-row";
   const face = data.last?.avatar ?? Object.assign(document.createElement("span"), { className: "avatar" });
   face.classList.add("thread-row-face");
-  const text = document.createElement("span");
-  text.className = "thread-row-text";
+
+  const top = document.createElement("span");
+  top.className = "thread-row-line";
   const title = document.createElement("span");
   title.className = "thread-row-title";
   title.textContent = data.title;
-  const meta = document.createElement("span");
-  meta.className = "thread-row-meta";
-  const parts = [data.last?.name, data.updated].filter(Boolean);
-  meta.textContent = parts.join(" · ");
+  const time = document.createElement("span");
+  time.className = "thread-row-time";
+  time.textContent = data.updated;
+  top.append(title, time);
+
+  const bottom = document.createElement("span");
+  bottom.className = "thread-row-line";
   if (options.showState && data.state === "closed") {
     const chip = document.createElement("span");
     chip.className = "thread-row-chip";
     chip.textContent = STATE_LABEL.closed;
-    meta.prepend(chip);
+    bottom.append(chip);
   }
   const excerpt = document.createElement("span");
   excerpt.className = "thread-row-excerpt";
-  excerpt.textContent = data.last?.excerpt || (data.last ? "返信はまだありません" : "投稿はまだありません");
+  if (data.last) {
+    const name = document.createElement("span");
+    name.className = "thread-row-author";
+    name.textContent = `${data.last.name}: `;
+    excerpt.append(name, data.last.excerpt || "返信はまだありません");
+  } else excerpt.textContent = "投稿はまだありません";
   excerpt.dataset.empty = String(!data.last?.excerpt);
-  text.append(title, meta, excerpt);
+  bottom.append(excerpt);
+
+  const text = document.createElement("span");
+  text.className = "thread-row-text";
+  text.append(top, bottom);
   row.append(face, text);
   row.addEventListener("click", options.onSelect);
   return row;
