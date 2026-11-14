@@ -10,11 +10,12 @@ import { createComposer, type Draft } from "../components/Composer";
 import { createConfirmDialog } from "../components/ConfirmDialog";
 import { createConversation } from "../components/Conversation";
 import { createFigureViewer } from "../components/FigureViewer";
-import { createNotificationMenu } from "../components/NotificationMenu";
-import { closeOpenMenus, hasOpenMenu } from "../components/PopupMenu";
+import { createNotificationButton } from "../components/NotificationButton";
+import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar, type SidebarThread } from "../components/Sidebar";
 import { createDashboardPage } from "./DashboardPage";
+import { createNotificationsPage, type NotificationsPage } from "./NotificationsPage";
 import { createSearchPage, type SearchPage } from "./SearchPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
 import { createThreadListPage } from "./ThreadListPage";
@@ -46,7 +47,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   let threads: SidebarThread[] = [];
   /** 開いているスレッド。スレッドの画面のほかではnull。 */
   let open: { id: string; state: ThreadState } | null = null;
-  let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage } | null = null;
+  let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage; notifications?: NotificationsPage; leave?: () => void } | null = null;
+  let requests: LoginRequest[] = [];
 
   const viewer = createFigureViewer(() => {});
   const confirm = createConfirmDialog(() => {});
@@ -91,7 +93,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (open) void setState(open.id, state);
     },
     onSearch: openSearch,
-    notifications: client ? createNotificationMenu((id) => openSettings(id)) : null,
+    notifications: client ? createNotificationButton(openNotifications) : null,
   });
   const dashboard = createDashboardPage(me.id, {
     onOpenThread: (id) => go({ view: "thread", id }),
@@ -242,15 +244,25 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     else search.focus();
   }
 
-  /** requestを渡すと、そのログインの要求の承認の画面まで進めて開く。 */
+  function openNotifications(): void {
+    const notifications = createNotificationsPage({
+      onBack: closePage,
+      onOpenRequest: (id) => openSettings(id),
+    });
+    notifications.setRequests(requests);
+    openPage({ element: notifications.element, notifications });
+  }
+
+  /** requestを渡すと、そのログインの要求の承認の画面まで進めて開く。通知から来たときは、設定を閉じると通知へ戻る。 */
   function openSettings(request?: string): void {
+    const leave = request ? openNotifications : closePage;
     const settings = createSettingsPage({
       ...(request ? { initialRequest: request } : {}),
-      onBack: closePage,
+      onBack: leave,
       onLogout: callbacks.onLogout,
       confirm: (request) => confirm.open(request),
     });
-    openPage({ element: settings.element, settings });
+    openPage({ element: settings.element, settings, leave });
   }
 
   /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
@@ -270,11 +282,12 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   async function refreshPending(): Promise<void> {
     if (!client) return;
-    const requests = await call<LoginRequest[]>("/api/auth/requests");
+    requests = await call<LoginRequest[]>("/api/auth/requests");
     const pending = requests.filter((r) => !r.approved).length;
     sidebar.setPending(pending);
     header.setPending(pending > 0);
     header.setRequests(requests);
+    page?.notifications?.setRequests(requests);
   }
 
   const stop = onFrame(async (f) => {
@@ -292,7 +305,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
   });
 
-  sidebar.bindSwipe(screen, () => !page && !hasOpenMenu() && !confirm.isOpen() && !viewer.isOpen());
+  sidebar.bindSwipe(screen, () => !page && !hasOpenSheet() && !confirm.isOpen() && !viewer.isOpen());
   onRouteChange(() => void show(currentRoute()));
   void show(currentRoute());
   void refreshThreads().catch(showError);
@@ -302,11 +315,11 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     element: screen,
     back() {
       // メニューはその下のサイドバーなどより先に閉じる。
-      if (closeOpenMenus()) return true;
+      if (closeOpenSheets()) return true;
       if (confirm.isOpen()) confirm.close();
       else if (viewer.isOpen()) viewer.close();
       else if (page?.settings?.goBack()) return true;
-      else if (page) closePage();
+      else if (page) (page.leave ?? closePage)();
       else if (sidebar.isOpen()) sidebar.close();
       else return false;
       return true;

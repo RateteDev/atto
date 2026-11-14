@@ -1,14 +1,16 @@
 import type { ThreadState } from "../client/types";
+import { createBottomSheet } from "./BottomSheet";
 import { createMenuItem } from "./MenuItem";
-import { createPopupMenu } from "./PopupMenu";
 
 export type ConversationMenu = {
   element: HTMLElement;
   /** 開いているスレッドの状態。閉じる・開き直すの文言を合わせる。 */
   setState: (state: ThreadState) => void;
+  /** シートの上に示すスレッドの題。 */
+  setTitle: (title: string) => void;
 };
 
-/** 開いているスレッドの操作。投稿を直す・消す操作は持たない。 */
+/** 開いているスレッドの操作。ボタンを押すと下から上がるシートで開く。投稿を直す・消す操作は持たない。 */
 export function createConversationMenu(
   anchor: HTMLButtonElement,
   callbacks: {
@@ -17,31 +19,33 @@ export function createConversationMenu(
     onSetState: (state: ThreadState) => void;
   },
 ): ConversationMenu {
-  const popup = createPopupMenu(anchor, {
-    label: "スレッドの操作",
-    placement: "below-end",
-  });
+  const sheet = createBottomSheet("スレッドの操作");
   let state: ThreadState = "open";
-  const copy = createMenuItem({
-    icon: "copy",
-    label: "リンクをコピー",
-    onSelect: () => void callbacks.onCopyLink(copy).then(popup.close),
+  let title = "";
+  anchor.setAttribute("aria-haspopup", "dialog");
+  anchor.addEventListener("click", () => {
+    const copy = createMenuItem({
+      icon: "copy",
+      label: "リンクをコピー",
+      onSelect: () => void callbacks.onCopyLink(copy).then(sheet.close),
+    });
+    const stateAction = createMenuItem({
+      icon: "archive",
+      label: state === "closed" ? "開き直す" : "閉じる",
+      onSelect: () => {
+        sheet.close();
+        callbacks.onSetState(state === "closed" ? "open" : "closed");
+      },
+    });
+    sheet.open(title, [copy, stateAction]);
   });
-  const stateAction = createMenuItem({
-    icon: "archive",
-    label: "閉じる",
-    onSelect: () => {
-      popup.close();
-      callbacks.onSetState(state === "closed" ? "open" : "closed");
-    },
-  });
-  popup.element.append(copy, stateAction);
   return {
-    element: popup.element,
+    element: sheet.element,
     setState(next) {
       state = next;
-      const label = stateAction.querySelector(".menu-item-label");
-      if (label) label.textContent = state === "closed" ? "開き直す" : "閉じる";
+    },
+    setTitle(next) {
+      title = next;
     },
   };
 }

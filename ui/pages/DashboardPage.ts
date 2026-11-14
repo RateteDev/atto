@@ -88,7 +88,7 @@ export function createDashboardPage(
     const caption = document.createElement("span");
     caption.className = "dashboard-count-label";
     caption.textContent = label;
-    tile.append(mark, number, caption);
+    tile.append(mark, caption, number);
     tile.addEventListener("click", () => callbacks.onOpenList(state));
     return tile;
   }

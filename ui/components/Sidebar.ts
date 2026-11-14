@@ -1,7 +1,8 @@
 import type { ThreadState } from "../client/types";
 import { createMenuItem } from "./MenuItem";
 import { createIconButton } from "./IconButton";
-import { createPopupMenu, hasOpenMenu } from "./PopupMenu";
+import { createBottomSheet, hasOpenSheet } from "./BottomSheet";
+import { bindLongPress } from "./LongPress";
 import { createSidebarProfile } from "./SidebarProfile";
 import { createSidebarRow } from "./SidebarRow";
 import { createSidebarSection } from "./SidebarSection";
@@ -77,7 +78,7 @@ function foldStore(): {
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
   if (
     target.closest(
-      "input, textarea, select, [contenteditable], [role=slider], .popup-menu",
+      "input, textarea, select, [contenteditable], [role=slider]",
     )
   )
     return true;
@@ -170,7 +171,8 @@ export function createSidebar(callbacks: {
       : null,
   );
   drawer.append(header, scroll, profile.element);
-  dialog.append(scrim, drawer);
+  const sheet = createBottomSheet("スレッドの操作");
+  dialog.append(scrim, drawer, sheet.element);
 
   const folds = foldStore();
 
@@ -205,35 +207,28 @@ export function createSidebar(callbacks: {
     ];
   }
 
-  /** 投稿を直す・消す操作は持たないので、MeplyのメニューのうちItoguchiにある操作だけを置く。 */
+  /**
+   * 行を長押しすると、そのスレッドの操作を下から上がるシートで開く。
+   * 投稿を直す・消す操作は持たないので、MeplyのメニューのうちItoguchiにある操作だけを置く。
+   */
   function contextMenu(thread: SidebarThread): (anchor: HTMLElement) => void {
-    return (anchor) => {
-      const popup = createPopupMenu(anchor, {
-        label: thread.title,
-        placement: "pointer",
-        context: true,
-      });
-      const copy = createMenuItem({
-        icon: "copy",
-        label: "リンクをコピー",
-        onSelect: () => void callbacks.onCopyLink(thread.id, copy).then(popup.close),
-      });
-      popup.element.append(
-        copy,
-        createMenuItem({
+    return (anchor) =>
+      bindLongPress(anchor, () => {
+        const copy = createMenuItem({
+          icon: "copy",
+          label: "リンクをコピー",
+          onSelect: () => void callbacks.onCopyLink(thread.id, copy).then(sheet.close),
+        });
+        const stateAction = createMenuItem({
           icon: "archive",
           label: thread.state === "closed" ? "開き直す" : "閉じる",
           onSelect: () => {
-            popup.close();
-            callbacks.onSetState(
-              thread.id,
-              thread.state === "closed" ? "open" : "closed",
-            );
+            sheet.close();
+            callbacks.onSetState(thread.id, thread.state === "closed" ? "open" : "closed");
           },
-        }),
-      );
-      anchor.parentElement?.append(popup.element);
-    };
+        });
+        sheet.open(thread.title, [copy, stateAction]);
+      });
   }
 
   /** 開いている割合。0で閉じ、1で開く。 */
@@ -293,7 +288,7 @@ export function createSidebar(callbacks: {
       const touch = event.touches[0];
       const target = event.target;
       if (!touch || event.touches.length !== 1) return;
-      if (!(target instanceof Element) || hasOpenMenu()) return;
+      if (!(target instanceof Element) || hasOpenSheet()) return;
       let from: 0 | 1;
       if (dialog.open) {
         if (closing !== undefined || !dialog.contains(target)) return;

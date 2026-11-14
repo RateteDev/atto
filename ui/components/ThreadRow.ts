@@ -13,6 +13,7 @@ export type ThreadRowData = {
 /**
  * ダッシュボードと一覧のスレッドの1行。左に最後に書いた人の顔、右に題・誰がいつ書いたか・最後の投稿の1行目を置く。
  * 閉じたスレッドが混ざる場所だけ、閉じていることを添える。
+ * 並べたときに行の高さがそろうよう、抜粋が無いスレッドでも3行目を置き、返信が無いことを示す。
  */
 export function createThreadRow(
   data: ThreadRowData,
@@ -38,13 +39,11 @@ export function createThreadRow(
     chip.textContent = "閉じた";
     meta.prepend(chip);
   }
-  text.append(title, meta);
-  if (data.last?.excerpt) {
-    const excerpt = document.createElement("span");
-    excerpt.className = "thread-row-excerpt";
-    excerpt.textContent = data.last.excerpt;
-    text.append(excerpt);
-  }
+  const excerpt = document.createElement("span");
+  excerpt.className = "thread-row-excerpt";
+  excerpt.textContent = data.last?.excerpt || (data.last ? "返信はまだありません" : "投稿はまだありません");
+  excerpt.dataset.empty = String(!data.last?.excerpt);
+  text.append(title, meta, excerpt);
   row.append(face, text);
   row.addEventListener("click", options.onSelect);
   return row;

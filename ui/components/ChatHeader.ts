@@ -1,7 +1,7 @@
 import type { LoginRequest, ThreadState } from "../client/types";
 import { createConversationMenu } from "./ConversationMenu";
 import { createIconButton } from "./IconButton";
-import type { NotificationMenu } from "./NotificationMenu";
+import type { NotificationButton } from "./NotificationButton";
 import "./ChatHeader.css";
 
 export type ChatHeaderView = "dashboard" | "list" | "new" | "thread";
@@ -27,7 +27,7 @@ export function createChatHeader(options: {
   onSetState: (state: ThreadState) => void;
   onSearch: () => void;
   /** 所有者のアプリでないときは、承認できないので通知を置かない。 */
-  notifications: NotificationMenu | null;
+  notifications: NotificationButton | null;
 }): ChatHeader {
   const header = document.createElement("header");
   header.className = "chat-header";
@@ -66,17 +66,18 @@ export function createChatHeader(options: {
         menu,
         ...(view === "new" ? [] : view === "thread" ? [title, more, conversationMenu.element] : [title, actions]),
       );
-      actions.replaceChildren(search, ...(view === "dashboard" && notifications ? [notifications.button, notifications.element] : []));
+      actions.replaceChildren(search, ...(view === "dashboard" && notifications ? [notifications.element] : []));
     },
     setTitle(text) {
       title.textContent = text;
+      conversationMenu.setTitle(text);
     },
     setState: conversationMenu.setState,
     setPending(pending) {
       dot.hidden = !pending;
     },
     setRequests(requests) {
-      notifications?.setRequests(requests);
+      notifications?.setCount(requests.filter((r) => !r.approved).length);
     },
   };
 }
