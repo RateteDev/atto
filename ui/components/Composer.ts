@@ -1,5 +1,7 @@
+import { mentionPattern, onProfilesChange } from "../client/profiles";
 import { type Attachment, createAttachmentTray } from "./AttachmentTray";
 import { createAutoGrowingTextarea } from "./AutoGrowingTextarea";
+import type { IconName } from "./Icon";
 import { createIconButton } from "./IconButton";
 import { createMentionSuggestions } from "./MentionSuggestions";
 import "./Composer.css";
@@ -16,8 +18,19 @@ export type Composer = {
 };
 
 /**
+ * 添付の入口。カメラ・ギャラリー・ファイルは、選ぶ画面を1回で開けるように＋の右に並べる。
+ * どの画面を開くかは accept と capture で端末に伝え、Androidのアプリはそれを見て撮影・写真の選択・ファイルの選択を開き分ける。
+ */
+const PICKERS: { icon: IconName; label: string; className: string; accept?: string; capture?: boolean; multiple: boolean }[] = [
+  { icon: "plus", label: "ファイルを添付", className: "composer-add", multiple: true },
+  { icon: "camera", label: "写真を撮って添付", className: "composer-camera", accept: "image/*", capture: true, multiple: false },
+  { icon: "photo", label: "写真や動画を添付", className: "composer-gallery", accept: "image/*,video/*", multiple: true },
+  { icon: "fileGeneric", label: "ファイルを選んで添付", className: "composer-file", accept: "*/*", multiple: true },
+];
+
+/**
  * Meplyと同じ位置に＋と送信を置いた入力欄。入力か添付があるときだけ送信が押せる。
- * ＋は端末のファイルの選択を開き、選んだファイルは送るまで入力欄の上に並べる。
+ * 選んだファイルや貼り付けた画像は、送るまで入力欄の上に並べる。
  * 送信が失敗したら、書いた文と添付を残して送り直せるようにする。
  * @を打つと、呼びかける相手の候補を同じ上の段に並べる。recentAuthorsは、開いているスレッドで最近書いた参加者のID。
  */
@@ -47,10 +60,40 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   const top = document.createElement("div");
   top.className = "composer-top";
   top.append(mentions.element, tray.element);
-  const picker = document.createElement("input");
-  picker.type = "file";
-  picker.multiple = true;
-  picker.hidden = true;
+
+  /**
+   * 文字の欄は一部の文字だけに色を付けられないので、欄の文字を透明にし、裏に同じ文字を並べた層で@呼びかけに色を付ける。
+   * カーソルと選択は文字の欄のものがそのまま見える。
+   */
+  const highlight = document.createElement("div");
+  highlight.className = "composer-highlight";
+  highlight.setAttribute("aria-hidden", "true");
+  const field = document.createElement("div");
+  field.className = "composer-field";
+  field.append(highlight, input.element);
+
+  function renderHighlight(): void {
+    const text = input.element.value;
+    const pattern = mentionPattern();
+    const parts: (string | Node)[] = [];
+    let last = 0;
+    if (pattern) {
+      for (const m of text.matchAll(pattern)) {
+        parts.push(text.slice(last, m.index));
+        const mention = document.createElement("span");
+        mention.className = "composer-mention";
+        mention.textContent = m[0];
+        parts.push(mention);
+        last = m.index + m[0].length;
+      }
+    }
+    // 末尾の改行は、後ろに文字が無いと行として描かれず、文字の欄と行の数がずれる。
+    parts.push(`${text.slice(last)} `);
+    highlight.replaceChildren(...parts);
+    highlight.scrollTop = input.element.scrollTop;
+  }
+  input.element.addEventListener("scroll", () => (highlight.scrollTop = input.element.scrollTop), { passive: true });
+  onProfilesChange(renderHighlight);
 
   /** 上の段に候補か添付の列を持つ間は、入力中と同じ縦に積んだ形にする。 */
   function updateLayout(): void {
@@ -63,14 +106,27 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     return input.element.value.trim().length > 0 || files.length > 0;
   }
 
+  /** 文字の欄の中身が変わるたびに呼ぶ。打ったときも、書きかけを入れ替えたときも、送って空にしたときもここを通る。 */
   function updateSubmit(): void {
     submit.disabled = sending || !hasContent();
+    renderHighlight();
   }
 
   function syncFiles(): void {
     tray.set(files.map((item) => item.attachment));
     updateLayout();
     updateSubmit();
+  }
+
+  function addFiles(list: Iterable<File>): void {
+    for (const file of list) {
+      const image = file.type.startsWith("image/");
+      files.push({
+        file,
+        attachment: { id: String(++nextId), name: file.name, kind: image ? "image" : "file", previewUrl: image ? URL.createObjectURL(file) : null },
+      });
+    }
+    syncFiles();
   }
 
   async function send(): Promise<void> {
@@ -110,24 +166,37 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
       void send();
     }
   });
-  const add = createIconButton("plus", "ファイルを添付", "composer-button composer-add");
-  add.addEventListener("click", () => picker.click());
-  picker.addEventListener("change", () => {
-    for (const file of Array.from(picker.files ?? [])) {
-      const image = file.type.startsWith("image/");
-      files.push({
-        file,
-        attachment: { id: String(++nextId), name: file.name, kind: image ? "image" : "file", previewUrl: image ? URL.createObjectURL(file) : null },
-      });
-    }
-    picker.value = "";
-    syncFiles();
+  // 画像だけを写したときは添付にする。文字も一緒に写っているとき（文書から写したときなど）は、文字として貼る。
+  input.element.addEventListener("paste", (event) => {
+    const data = event.clipboardData;
+    if (!data || data.files.length === 0 || data.types.includes("text/plain")) return;
+    event.preventDefault();
+    addFiles(Array.from(data.files));
+  });
+
+  const tools = document.createElement("div");
+  tools.className = "composer-tools";
+  const pickers = PICKERS.map((spec) => {
+    const button = createIconButton(spec.icon, spec.label, `composer-button ${spec.className}`);
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.hidden = true;
+    picker.multiple = spec.multiple;
+    if (spec.accept) picker.accept = spec.accept;
+    if (spec.capture) picker.setAttribute("capture", "environment");
+    button.addEventListener("click", () => picker.click());
+    picker.addEventListener("change", () => {
+      addFiles(Array.from(picker.files ?? []));
+      picker.value = "";
+    });
+    tools.append(button);
+    return picker;
   });
   // 押下で入力欄のフォーカスが外れると、操作列が畳まれて位置が動き、clickが届かないため、フォーカスを動かさない。
-  for (const button of [add, submit]) {
+  for (const button of [...tools.querySelectorAll("button"), submit]) {
     button.addEventListener("pointerdown", (event) => event.preventDefault());
   }
-  composer.append(top, input.element, add, submit, picker);
+  composer.append(top, field, tools, submit, ...pickers);
   updateSubmit();
   return {
     element: composer,

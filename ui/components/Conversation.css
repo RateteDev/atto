@@ -133,21 +133,20 @@
 @layer structure {
   /* 本文の@呼びかけ。自分（所有者）宛ては塗りで目立たせ、ほかの参加者宛ては淡い色で誰を呼んだかだけを示す。 */
   .mention {
-    padding: 0 0.3em;
-    font-weight: 600;
     white-space: nowrap;
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
-    color: var(--color-accent);
+    color: var(--color-mention);
   }
 
   .mention[data-me="true"] {
+    padding: 0 0.3em;
+    font-weight: 600;
     background: var(--color-accent);
     color: var(--color-on-accent);
   }
 }
 
 @layer design {
-  .mention {
+  .mention[data-me="true"] {
     border-radius: 6px;
   }
 }

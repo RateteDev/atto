@@ -38,6 +38,18 @@ export function mentionNames(): { name: string; owner: boolean }[] {
   );
 }
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * 本文の@呼びかけを見つける式。参加者の今の名前と一致するものだけを拾い、色の付いた呼びかけは必ず相手に届くようにする。
+ * サーバーは英字の大小を区別せずに名前を探すので、ここでも区別しない。長い名前を先に試し、「Claude Code」を「Claude」と取り違えない。
+ */
+export function mentionPattern(): RegExp | null {
+  const names = mentionNames().sort((a, b) => b.name.length - a.name.length);
+  if (names.length === 0) return null;
+  return new RegExp(`@(${names.map((n) => escapeRegExp(n.name)).join("|")})(?![\\w-])`, "gi");
+}
+
 /** 顔の画像を持たない参加者は、所有者なら人、エージェントならロボットのアイコンで示す。地の色はCSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */
 const AVATAR_TONES = 6;
 function toneOf(id: string): number {

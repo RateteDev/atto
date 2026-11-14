@@ -1,7 +1,7 @@
 @layer structure {
   .composer {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    grid-template-columns: auto minmax(0, 1fr) 36px;
     align-items: center;
     gap: 0.5rem;
     min-height: 48px;
@@ -10,10 +10,53 @@
     background: var(--color-composer);
   }
 
-  .composer > textarea {
+  .composer-field {
+    position: relative;
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
+  }
+
+  /* 文字の欄の文字は透明にし、裏の層が同じ位置に同じ文字を描く。折り返しの位置がずれないよう、字の形と余白をそろえる。 */
+  .composer-field > textarea.composer-input {
+    position: relative;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--color-text);
+    scrollbar-width: none;
+  }
+
+  .composer-highlight {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    padding: 0;
+    color: var(--color-text);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    pointer-events: none;
+  }
+
+  .composer-field:has(> textarea[data-expanded="true"]) > .composer-highlight {
+    padding-inline: 0.625rem;
+  }
+
+  .composer-field:has(> textarea[readonly]) > .composer-highlight {
+    color: var(--color-muted);
+  }
+
+  .composer-mention {
+    color: var(--color-mention);
+  }
+
+  .composer-tools {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .composer-top {
@@ -30,8 +73,6 @@
   }
 
   .composer-add {
-    grid-column: 1;
-    grid-row: 1;
     /* ChatGPTの実機の＋は、ほかのアイコンより一回り大きく、わずかに左へ寄る。 */
     margin-left: -1px;
   }
@@ -68,11 +109,16 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .composer[data-expanded="true"] > textarea {
+  .composer[data-expanded="true"] > .composer-field {
     grid-column: 1 / -1;
     height: 100%;
   }
 
+  .composer[data-expanded="true"] > .composer-field > textarea {
+    height: 100%;
+  }
+
+  .composer[data-expanded="true"] > .composer-tools,
   .composer[data-expanded="true"] > button {
     grid-row: 2;
   }
@@ -83,10 +129,11 @@
     padding-top: 0.4375rem;
   }
 
-  .composer[data-top="true"] > textarea {
+  .composer[data-top="true"] > .composer-field {
     grid-row: 2;
   }
 
+  .composer[data-top="true"] > .composer-tools,
   .composer[data-top="true"] > button {
     grid-row: 3;
   }

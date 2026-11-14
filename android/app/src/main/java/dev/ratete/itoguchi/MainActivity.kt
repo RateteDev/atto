@@ -21,13 +21,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import java.io.File
 import java.net.URLDecoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 場の画面をWebViewでそのまま開くだけの殻。画面・ログイン状態・パスキーはWeb側が持ち、ここは持たない。
@@ -41,7 +47,20 @@ class MainActivity : ComponentActivity() {
     private val origin = Uri.parse(BuildConfig.APP_URL)
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        pendingFiles?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        deliver(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+    }
+    private val pickMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        deliver(uris.toTypedArray().takeIf { it.isNotEmpty() })
+    }
+    private var photoUri: Uri? = null
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        deliver(photoUri?.takeIf { saved }?.let { arrayOf(it) })
+        photoUri = null
+    }
+
+    /** 選ばなかったときもnullを返す。返さないとWebViewは次の選択を開かない。 */
+    private fun deliver(uris: Array<Uri>?) {
+        pendingFiles?.onReceiveValue(uris)
         pendingFiles = null
     }
 
@@ -174,18 +193,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * 画面の添付のボタンは、accept と capture で開く先を伝える。撮影を求められたらカメラを、写真と動画だけなら写真の選択を、
+     * それ以外は端末のファイルの選択を開く。WebViewの createIntent は capture を見ずにファイルの選択を開くので、ここで開き分ける。
+     */
     private inner class FilePicker : WebChromeClient() {
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             pendingFiles?.onReceiveValue(null)
             pendingFiles = callback
+            val types = params.acceptTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+            val media = types.isNotEmpty() && types.all { it.startsWith("image/") || it.startsWith("video/") }
             return try {
-                pickFiles.launch(params.createIntent())
+                when {
+                    params.isCaptureEnabled && types.isNotEmpty() && types.all { it.startsWith("image/") } -> takePhoto.launch(newPhotoUri().also { photoUri = it })
+                    media -> {
+                        val kind = if (types.all { it.startsWith("image/") }) ActivityResultContracts.PickVisualMedia.ImageOnly else ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                        pickMedia.launch(PickVisualMediaRequest(kind))
+                    }
+                    else -> pickFiles.launch(params.createIntent())
+                }
                 true
             } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "No app can pick files for $types", e)
                 pendingFiles = null
                 false
             }
         }
+    }
+
+    /** 撮った写真を置く先。送ったら要らないので、端末が消してよいキャッシュに置く。名前は添付の名前としてそのまま画面に出る。 */
+    private fun newPhotoUri(): Uri {
+        val dir = File(cacheDir, "camera").apply { mkdirs() }
+        val name = "IMG_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
+        return FileProvider.getUriForFile(this, "${packageName}.files", File(dir, name))
     }
 
     private companion object {

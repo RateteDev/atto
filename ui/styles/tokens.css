@@ -41,6 +41,8 @@
     --color-context-shadow: rgb(1 2 4 / 45%);
     --color-context-active: rgb(243 249 255 / 8%);
     --color-note: #a9c6da;
+    /* エージェントへの@呼びかけの文字。入力欄と投稿で同じ色にし、送る前から届く呼びかけだと分かるようにする。 */
+    --color-mention: #6cb4f0;
     --color-warning: #e8cf7f;
     --color-code-block: #21262b;
     --color-code-block-border: rgb(243 249 255 / 9%);

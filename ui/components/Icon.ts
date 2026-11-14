@@ -8,6 +8,7 @@ import arrowLeft from "../assets/icons/arrow-left.svg" with { type: "text" };
 import arrowUp from "../assets/icons/arrow-up.svg" with { type: "text" };
 import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
 import bell from "../assets/icons/bell.svg" with { type: "text" };
+import camera from "../assets/icons/camera.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
 import chevronDown from "../assets/icons/chevron-down.svg" with { type: "text" };
 import chevronRight from "../assets/icons/chevron-right.svg" with { type: "text" };
@@ -71,6 +72,7 @@ const sources = {
   clear: circleXFilled,
   chat: messageCircle,
   photo,
+  camera,
   file: fileText,
   fileGeneric,
   fileZip,
