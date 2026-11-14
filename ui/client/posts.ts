@@ -7,7 +7,7 @@ import { createAttachmentPreview } from "../components/AttachmentPreview";
 import { createAttachmentTile } from "../components/AttachmentTray";
 import { call } from "./api";
 import { attachmentId, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
-import { mentionNames } from "./profiles";
+import { mentionNames, mentionPattern } from "./profiles";
 import type { Post } from "./types";
 
 /** 添付を上げ、本文に埋め込む行を返す。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
@@ -24,17 +24,11 @@ export async function uploadAll(threadId: string, files: File[]): Promise<string
   return lines;
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * 本文の@呼びかけを目立たせる。参加者の今の名前と一致するものだけを包み、ハイライトされた呼びかけは必ず相手に届くようにする。
- * サーバーは英字の大小を区別せずに名前を探すので、ここでも区別しない。コードとリンクの中は呼びかけとして扱わない。
- */
+/** 本文の@呼びかけを目立たせる。コードとリンクの中は呼びかけとして扱わない。所有者への呼びかけは、返事を求められている印として別の形にする。 */
 export function highlightMentions(root: HTMLElement): void {
-  const names = mentionNames().sort((a, b) => b.name.length - a.name.length);
-  if (names.length === 0) return;
-  const pattern = new RegExp(`@(${names.map((n) => escapeRegExp(n.name)).join("|")})(?![\\w-])`, "gi");
-  const owners = new Set(names.filter((n) => n.owner).map((n) => n.name.toLowerCase()));
+  const pattern = mentionPattern();
+  if (!pattern) return;
+  const owners = new Set(mentionNames().filter((n) => n.owner).map((n) => n.name.toLowerCase()));
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const targets: Text[] = [];
   while (walker.nextNode()) {
