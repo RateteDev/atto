@@ -16,10 +16,17 @@
     min-width: 0;
   }
 
-  .composer > .attachment-tray {
+  .composer-top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4375rem;
     grid-column: 1 / -1;
     grid-row: 1;
     min-width: 0;
+  }
+
+  .composer[data-top="false"] > .composer-top {
+    display: none;
   }
 
   .composer-add {
@@ -70,17 +77,17 @@
     grid-row: 2;
   }
 
-  /* 添付の列が1行目に入る。上の余白は列の分だけ詰める。 */
-  .composer[data-attachments="true"] {
+  /* 候補か添付の列が1行目に入る。上の余白は列の分だけ詰める。 */
+  .composer[data-top="true"] {
     grid-template-rows: auto minmax(0, 1fr) auto;
     padding-top: 0.4375rem;
   }
 
-  .composer[data-attachments="true"] > textarea {
+  .composer[data-top="true"] > textarea {
     grid-row: 2;
   }
 
-  .composer[data-attachments="true"] > button {
+  .composer[data-top="true"] > button {
     grid-row: 3;
   }
 }

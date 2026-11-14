@@ -1,6 +1,7 @@
 import { type Attachment, createAttachmentTray } from "./AttachmentTray";
 import { createAutoGrowingTextarea } from "./AutoGrowingTextarea";
 import { createIconButton } from "./IconButton";
+import { createMentionSuggestions } from "./MentionSuggestions";
 import "./Composer.css";
 
 /** 書きかけの文と、まだ送っていない添付。 */
@@ -18,8 +19,9 @@ export type Composer = {
  * Meplyと同じ位置に＋と送信を置いた入力欄。入力か添付があるときだけ送信が押せる。
  * ＋は端末のファイルの選択を開き、選んだファイルは送るまで入力欄の上に並べる。
  * 送信が失敗したら、書いた文と添付を残して送り直せるようにする。
+ * @を打つと、呼びかける相手の候補を同じ上の段に並べる。recentAuthorsは、開いているスレッドで最近書いた参加者のID。
  */
-export function createComposer(onSend: (text: string, files: File[]) => Promise<void>): Composer {
+export function createComposer(onSend: (text: string, files: File[]) => Promise<void>, recentAuthors: () => string[]): Composer {
   const composer = document.createElement("section");
   composer.className = "composer";
   composer.dataset.expanded = "false";
@@ -40,15 +42,21 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     files = files.filter((item) => item !== removed);
     syncFiles();
   });
+  const mentions = createMentionSuggestions(input.element, recentAuthors, updateLayout);
+  // 候補と添付の列は、文字の欄の上の同じ段に積む。
+  const top = document.createElement("div");
+  top.className = "composer-top";
+  top.append(mentions.element, tray.element);
   const picker = document.createElement("input");
   picker.type = "file";
   picker.multiple = true;
   picker.hidden = true;
 
-  /** 添付の列を持つ間は、入力中と同じ縦に積んだ形にする。 */
+  /** 上の段に候補か添付の列を持つ間は、入力中と同じ縦に積んだ形にする。 */
   function updateLayout(): void {
-    composer.dataset.expanded = String(textExpanded || files.length > 0);
-    composer.dataset.attachments = String(files.length > 0);
+    const hasTop = files.length > 0 || mentions.isOpen();
+    composer.dataset.expanded = String(textExpanded || hasTop);
+    composer.dataset.top = String(hasTop);
   }
 
   function hasContent(): boolean {
@@ -86,6 +94,17 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
 
   submit.addEventListener("click", () => void send());
   input.element.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+    if (plain && (event.key === "Enter" || event.key === "Tab") && mentions.acceptFirst()) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Escape" && mentions.isOpen()) {
+      event.preventDefault();
+      mentions.close();
+      return;
+    }
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       void send();
@@ -108,7 +127,7 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   for (const button of [add, submit]) {
     button.addEventListener("pointerdown", (event) => event.preventDefault());
   }
-  composer.append(tray.element, input.element, add, submit, picker);
+  composer.append(top, input.element, add, submit, picker);
   updateSubmit();
   return {
     element: composer,

@@ -135,7 +135,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       showError(e);
       throw e;
     }
-  });
+  }, () => conversation.authors());
   const closed = document.createElement("p");
   closed.className = "chat-closed";
   closed.textContent = "閉じたスレッドです";
