@@ -56,18 +56,16 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    background: var(--color-segment);
     color: var(--color-muted);
   }
 
   .thread-row-mark[data-mark="waiting"] {
-    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
     color: var(--color-accent);
   }
 
   .thread-row-mark > svg {
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
   }
 
   .thread-row-excerpt {
@@ -95,9 +93,5 @@
 
   .thread-row:active {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
-  }
-
-  .thread-row-mark {
-    border-radius: 999px;
   }
 }
