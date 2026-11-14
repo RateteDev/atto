@@ -9,8 +9,8 @@ const openSheets = new Set<BottomSheet>();
 
 export type BottomSheet = {
   element: HTMLDialogElement;
-  /** 題と中身を差し替えて開く。題は何についての操作かを示す。 */
-  open: (title: string, items: readonly HTMLElement[]) => void;
+  /** 中身を差し替えて開く。 */
+  open: (items: readonly HTMLElement[]) => void;
   close: () => void;
   isOpen: () => boolean;
 };
@@ -25,7 +25,7 @@ export function closeOpenSheets(): boolean {
 }
 
 /**
- * 画面の下から上がってくるメニュー。指が届きやすい下端に操作を並べ、幕を押すか、下へ払うか、戻る操作で閉じる。
+ * 画面の下から上がってくるメニュー。見出しには、中身の値ではなく何の操作か（labelの「スレッドの操作」など）を書く。指が届きやすい下端に操作を並べ、幕を押すか、下へ払うか、戻る操作で閉じる。
  * 要素の脇に浮かぶメニューは、指で隠れたり画面の端で位置がずれたりするので使わない。
  */
 export function createBottomSheet(label: string): BottomSheet {
@@ -39,6 +39,7 @@ export function createBottomSheet(label: string): BottomSheet {
   handle.setAttribute("aria-hidden", "true");
   const title = document.createElement("h2");
   title.className = "bottom-sheet-title";
+  title.textContent = label;
   const body = document.createElement("div");
   body.className = "bottom-sheet-body";
   body.setAttribute("role", "menu");
@@ -56,10 +57,8 @@ export function createBottomSheet(label: string): BottomSheet {
 
   const sheet: BottomSheet = {
     element: dialog,
-    open(text, items) {
+    open(items) {
       if (closeTimer) finish();
-      title.textContent = text;
-      title.hidden = text === "";
       body.replaceChildren(...items);
       dialog.showModal();
       openSheets.add(sheet);

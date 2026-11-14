@@ -1,7 +1,7 @@
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, postJson } from "../client/api";
 import { onFrame } from "../client/feed";
-import { titleOf, uploadAll } from "../client/posts";
+import { setDocumentOpener, titleOf, uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import type { LoginRequest, Me, Post, Thread, ThreadState, ThreadSummary } from "../client/types";
@@ -9,6 +9,7 @@ import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader"
 import { createComposer, type Draft } from "../components/Composer";
 import { createConfirmDialog } from "../components/ConfirmDialog";
 import { createConversation } from "../components/Conversation";
+import { createDocumentViewer } from "../components/DocumentViewer";
 import { createFigureViewer } from "../components/FigureViewer";
 import { createNotificationButton } from "../components/NotificationButton";
 import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
@@ -51,6 +52,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   let requests: LoginRequest[] = [];
 
   const viewer = createFigureViewer(() => {});
+  const documentViewer = createDocumentViewer();
+  setDocumentOpener(documentViewer.open);
   const confirm = createConfirmDialog(() => {});
   const notice = document.createElement("p");
   notice.className = "chat-notice";
@@ -141,7 +144,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const empty = document.createElement("div");
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
-  screen.append(header.element, board, conversation.element, empty, footer, sidebar.element, viewer.element, confirm.element);
+  screen.append(header.element, board, conversation.element, empty, footer, sidebar.element, viewer.element, documentViewer.element, confirm.element);
 
   function showState(state: ThreadState): void {
     if (open) open.state = state;
@@ -158,8 +161,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const onBoard = next === "dashboard" || next === "list";
     board.hidden = !onBoard;
     if (onBoard) board.replaceChildren(next === "dashboard" ? dashboard.element : list.element);
-    if (next === "dashboard") header.setTitle("ホーム");
-    if (next === "list") header.setTitle("スレッド一覧");
     conversation.element.hidden = next !== "thread";
     empty.hidden = next !== "new";
     footer.hidden = onBoard;
@@ -204,7 +205,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
       open = { id: thread.id, state: thread.state };
       setView("thread");
-      header.setTitle(titleOf(posts[0]?.body ?? null));
       showState(thread.state);
       conversation.clear();
       conversation.append(posts, false);
@@ -305,11 +305,16 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
   });
 
-  sidebar.bindSwipe(screen, () => !page && !hasOpenSheet() && !confirm.isOpen() && !viewer.isOpen());
+  sidebar.bindSwipe(screen, () => !page && !hasOpenSheet() && !confirm.isOpen() && !viewer.isOpen() && !documentViewer.isOpen());
   onRouteChange(() => void show(currentRoute()));
   void show(currentRoute());
   void refreshThreads().catch(showError);
   void refreshPending().catch(showError);
+  // 「n分前」は投稿が届かなくても古くなるので、開いている間は1分ごとに描き直す。
+  const clock = window.setInterval(() => {
+    renderBoard();
+    page?.notifications?.setRequests(requests);
+  }, 60_000);
 
   return {
     element: screen,
@@ -318,6 +323,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (closeOpenSheets()) return true;
       if (confirm.isOpen()) confirm.close();
       else if (viewer.isOpen()) viewer.close();
+      else if (documentViewer.isOpen()) documentViewer.close();
       else if (page?.settings?.goBack()) return true;
       else if (page) (page.leave ?? closePage)();
       else if (sidebar.isOpen()) sidebar.close();
@@ -328,6 +334,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       stop();
       closePage();
       window.clearTimeout(refreshTimer);
+      window.clearInterval(clock);
     },
   };
 }

@@ -34,19 +34,11 @@
     align-items: center;
     gap: 0.875rem;
     width: 100%;
-    min-height: 76px;
     padding: 0.875rem 1rem;
     border: 0;
     background: transparent;
     color: var(--color-text);
     text-align: left;
-  }
-
-  .notification-item > svg {
-    flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-    color: var(--color-muted);
   }
 
   .notification-item-icon {
@@ -72,40 +64,38 @@
     min-width: 0;
   }
 
-  /* 項目の高さをそろえるため、名前と中身をそれぞれ1行に収め、はみ出しは省略する。 */
-  .notification-item-label,
-  .notification-item-detail {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* 1行目に知らせの種類、2行目に誰がいつを置き、どちらも1行に収めて項目の高さをそろえる。 */
-  .notification-item-label {
-    font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 1.5rem;
-  }
-
-  .notification-item-detail {
+  /* 並べた項目の高さがそろうよう、2行それぞれを1行に収め、はみ出しは省く。 */
+  .notification-item-line {
     display: flex;
+    align-items: center;
     gap: 0.75rem;
-    color: var(--color-text-secondary);
-    font-size: 0.9375rem;
-    line-height: 1.375rem;
+    height: 1.5rem;
   }
 
-  .notification-item-name {
+  .notification-item-label {
     flex: 1;
     min-width: 0;
     overflow: hidden;
+    font-size: 1.0625rem;
+    font-weight: 600;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .notification-item-time {
     flex-shrink: 0;
     color: var(--color-text-tertiary);
     font-size: 0.8125rem;
+  }
+
+  .notification-item-name {
+    height: 1.375rem;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .notifications-empty {

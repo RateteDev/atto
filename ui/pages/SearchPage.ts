@@ -1,7 +1,7 @@
 import { call } from "../client/api";
 import { STATE_LABEL } from "../client/overview";
 import { plainText, titleOf } from "../client/posts";
-import { displayName } from "../client/profiles";
+import { displayName, isHuman } from "../client/profiles";
 import type { Hit } from "../client/types";
 import type { SidebarThread } from "../components/Sidebar";
 import { createSearchField } from "../components/SearchField";
@@ -21,13 +21,15 @@ const SEARCH_DELAY_MILLISECONDS = 250;
 function snippetOf(hit: Hit, query: string): Node {
   const text = plainText(hit.body);
   const fragment = document.createDocumentFragment();
-  fragment.append(`${displayName(hit.author)}: `);
+  // スレッドの一覧の行と同じく、所有者の投稿には名前を添えない。
+  if (!isHuman(hit.author)) fragment.append(`${displayName(hit.author)}: `);
   const i = text.toLowerCase().indexOf(query.toLowerCase());
   if (i < 0) {
     fragment.append(text.slice(0, 160));
     return fragment;
   }
-  const start = Math.max(0, i - 20);
+  // 抜粋は1行に収めるので、一致した語が行の外へ押し出されないよう、前に置く文脈を短くする。
+  const start = Math.max(0, i - 8);
   const mark = document.createElement("mark");
   mark.textContent = text.slice(i, i + query.length);
   fragment.append(start > 0 ? "…" : "", text.slice(start, i), mark, text.slice(i + query.length, i + query.length + 140));

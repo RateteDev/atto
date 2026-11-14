@@ -25,7 +25,7 @@
     display: flex;
     flex-direction: column;
     max-height: 80dvh;
-    padding: 0.5rem 0.75rem calc(1rem + var(--inset-bottom));
+    padding: 0.5rem 0.75rem calc(0.5rem + var(--inset-bottom));
     background: var(--color-dialog);
     touch-action: none;
   }
@@ -39,10 +39,10 @@
   }
 
   .bottom-sheet-title {
-    margin: 0 0.75rem 0.5rem;
+    margin: 0 0.75rem 0.25rem;
     overflow: hidden;
     color: var(--color-muted);
-    font-size: 0.9375rem;
+    font-size: 0.875rem;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -54,9 +54,17 @@
     touch-action: pan-y;
   }
 
+  /* 指で押せる大きさの下限を残しつつ、ほかの画面の行と同じ文字の大きさにそろえる。 */
   .bottom-sheet-body > .menu-item {
-    min-height: 56px;
-    padding: 0.75rem;
+    min-height: 48px;
+    padding: 0.5rem 0.75rem;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .bottom-sheet-body > .menu-item > svg {
+    width: 20px;
+    height: 20px;
   }
 
   /* PCの広い画面では、下端の中央に会話の幅で出す。 */

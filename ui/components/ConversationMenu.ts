@@ -6,8 +6,6 @@ export type ConversationMenu = {
   element: HTMLElement;
   /** 開いているスレッドの状態。閉じる・開き直すの文言を合わせる。 */
   setState: (state: ThreadState) => void;
-  /** シートの上に示すスレッドの題。 */
-  setTitle: (title: string) => void;
 };
 
 /** 開いているスレッドの操作。ボタンを押すと下から上がるシートで開く。投稿を直す・消す操作は持たない。 */
@@ -21,7 +19,6 @@ export function createConversationMenu(
 ): ConversationMenu {
   const sheet = createBottomSheet("スレッドの操作");
   let state: ThreadState = "open";
-  let title = "";
   anchor.setAttribute("aria-haspopup", "dialog");
   anchor.addEventListener("click", () => {
     const copy = createMenuItem({
@@ -37,15 +34,12 @@ export function createConversationMenu(
         callbacks.onSetState(state === "closed" ? "open" : "closed");
       },
     });
-    sheet.open(title, [copy, stateAction]);
+    sheet.open([copy, stateAction]);
   });
   return {
     element: sheet.element,
     setState(next) {
       state = next;
-    },
-    setTitle(next) {
-      title = next;
     },
   };
 }

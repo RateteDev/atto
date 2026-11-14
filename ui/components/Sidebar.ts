@@ -228,7 +228,7 @@ export function createSidebar(callbacks: {
             callbacks.onSetState(thread.id, thread.state === "closed" ? "open" : "closed");
           },
         });
-        sheet.open(thread.title, [copy, stateAction]);
+        sheet.open([copy, stateAction]);
       });
   }
 

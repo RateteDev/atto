@@ -57,3 +57,11 @@
     border-radius: 16px;
   }
 }
+
+@layer structure {
+  .user-message-bubble a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}

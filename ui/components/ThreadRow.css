@@ -47,21 +47,27 @@
     flex-shrink: 0;
     color: var(--color-text-tertiary);
     font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
   }
 
-  .thread-row-chip {
+  .thread-row-mark {
+    display: inline-grid;
     flex-shrink: 0;
-    padding: 0 0.5rem;
+    place-items: center;
+    width: 24px;
+    height: 24px;
     background: var(--color-segment);
-    color: var(--color-text-secondary);
-    font-size: 0.75rem;
-    line-height: 1.125rem;
+    color: var(--color-muted);
   }
 
-  .thread-row-chip[data-mark="waiting"] {
-    background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  .thread-row-mark[data-mark="waiting"] {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
     color: var(--color-accent);
-    font-weight: 600;
+  }
+
+  .thread-row-mark > svg {
+    width: 16px;
+    height: 16px;
   }
 
   .thread-row-excerpt {
@@ -91,7 +97,7 @@
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
   }
 
-  .thread-row-chip {
+  .thread-row-mark {
     border-radius: 999px;
   }
 }

@@ -9,7 +9,6 @@ export type ChatHeaderView = "dashboard" | "list" | "new" | "thread";
 export type ChatHeader = {
   element: HTMLElement;
   setView: (view: ChatHeaderView) => void;
-  setTitle: (title: string) => void;
   setState: (state: ThreadState) => void;
   /** 承認を待っているログインの要求があることを、サイドバーを開く前から示す。 */
   setPending: (pending: boolean) => void;
@@ -17,8 +16,8 @@ export type ChatHeader = {
 };
 
 /**
- * Meplyの見出しと同じく、左にサイドバーを開くボタン、右にスレッドの操作を置く。新しいスレッドの入口はサイドバーにだけ置く。
- * Meplyは中央に環境の選択を置くが、Itoguchiには環境の選択が無いので、画面やスレッドの題を置く。
+ * 画面の上に浮かぶボタンだけの見出し。高さを取らず、中身は画面の上端から描いてボタンの下を通す。
+ * 左にサイドバーを開くボタン、右にスレッドの操作を置き、間には何も書かない。新しいスレッドの入口はサイドバーにだけ置く。
  * ダッシュボードと一覧では、右にスレッドの操作の代わりに検索を置き、ダッシュボードには通知も置く。
  */
 export function createChatHeader(options: {
@@ -38,9 +37,6 @@ export function createChatHeader(options: {
   dot.className = "header-button-dot";
   dot.hidden = true;
   menu.append(dot);
-
-  const title = document.createElement("h1");
-  title.className = "chat-header-title";
 
   const more = createIconButton(
     "moreVertical",
@@ -64,13 +60,9 @@ export function createChatHeader(options: {
       header.dataset.view = view;
       header.replaceChildren(
         menu,
-        ...(view === "new" ? [] : view === "thread" ? [title, more, conversationMenu.element] : [title, actions]),
+        ...(view === "new" ? [] : view === "thread" ? [more, conversationMenu.element] : [actions]),
       );
       actions.replaceChildren(search, ...(view === "dashboard" && notifications ? [notifications.element] : []));
-    },
-    setTitle(text) {
-      title.textContent = text;
-      conversationMenu.setTitle(text);
     },
     setState: conversationMenu.setState,
     setPending(pending) {

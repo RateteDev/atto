@@ -11,6 +11,12 @@ import { createLoginPage } from "./pages/LoginPage";
 // ログイン状態はサーバーが置くHttpOnlyのCookieにあり、画面は持たない。
 // Androidのアプリは、WebViewの名乗りにこの印を足す。パスキーでログインできるのはアプリだけである。
 const inApp = navigator.userAgent.includes("ItoguchiAndroid");
+
+// ブラウザの上の帯を画面の地と同じ色にする。色の正本は画面の色の定義なので、HTMLに値を書かずにここで読んで渡す。
+const themeColor = document.createElement("meta");
+themeColor.name = "theme-color";
+themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim();
+document.head.append(themeColor);
 const app = document.getElementById("app");
 if (!app) throw new Error("Application root is missing");
 const root = app;

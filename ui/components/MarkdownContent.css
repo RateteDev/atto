@@ -13,16 +13,49 @@
     line-height: 1.4;
   }
 
+  /* スレッドの投稿は記事より短いので、見出しは本文から一回りずつ大きくするだけにとどめる。 */
+  .markdown-content h1 {
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.375rem;
+    line-height: 1.45;
+  }
+
   .markdown-content h2 {
-    margin: 2rem 0 1rem;
-    font-size: 1.5rem;
+    margin: 1.5rem 0 0.75rem;
+    font-size: 1.25rem;
     line-height: 1.45;
   }
 
   .markdown-content h3 {
-    margin: 1.5rem 0 0.875rem;
-    font-size: 1.375rem;
+    margin: 1.25rem 0 0.625rem;
+    font-size: 1.125rem;
     line-height: 1.5;
+  }
+
+  .markdown-content > :first-child {
+    margin-top: 0;
+  }
+
+  .markdown-content img,
+  .markdown-content video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-block: 0.75rem;
+  }
+
+  /* チェックの付く箇条書きは、行頭の記号の代わりにチェックの欄を置く。 */
+  .markdown-content li:has(> input[type="checkbox"]) {
+    margin-left: -1.5rem;
+    list-style: none;
+  }
+
+  .markdown-content li > input[type="checkbox"] {
+    width: 1.05em;
+    height: 1.05em;
+    margin: 0 0.5em 0 0;
+    vertical-align: -0.15em;
+    accent-color: var(--color-accent);
   }
 
   .markdown-content p {
@@ -95,6 +128,19 @@
     max-width: 100%;
     overflow-x: auto;
     margin-block: 1.5rem;
+  }
+
+  /* 横に送れる表は、続きがある側の端を薄くして、送れることを伝える。 */
+  .markdown-content .table-wrap[data-overflow="end"] {
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .markdown-content .table-wrap[data-overflow="start"] {
+    mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .markdown-content .table-wrap[data-overflow="start end"] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
   }
 
   .markdown-content table {

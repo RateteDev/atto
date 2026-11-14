@@ -26,6 +26,7 @@ import key from "../assets/icons/key.svg" with { type: "text" };
 import list from "../assets/icons/list.svg" with { type: "text" };
 import logout from "../assets/icons/logout.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
+import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
@@ -43,6 +44,7 @@ import x from "../assets/icons/x.svg" with { type: "text" };
 const sources = {
   bell,
   home,
+  waiting: messageDots,
   robot,
   person,
   desktop: deviceDesktop,

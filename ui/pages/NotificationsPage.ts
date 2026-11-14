@@ -47,20 +47,21 @@ export function createNotificationsPage(callbacks: {
     mark.setAttribute("aria-label", request.kind === "agent" ? "エージェント" : "ブラウザ");
     const text = document.createElement("span");
     text.className = "notification-item-text";
+    // スレッドの行と同じ組み方で、1行目に種類と時刻、2行目に誰かを置く。行全体を押して開くので矢印は付けない。
+    const top = document.createElement("span");
+    top.className = "notification-item-line";
     const label = document.createElement("span");
     label.className = "notification-item-label";
     label.textContent = "ログインの承認待ち";
-    const detail = document.createElement("span");
-    detail.className = "notification-item-detail";
-    const name = document.createElement("span");
-    name.className = "notification-item-name";
-    name.textContent = request.name;
     const time = document.createElement("span");
     time.className = "notification-item-time";
     time.textContent = relativeTime(request.created_at);
-    detail.append(name, time);
-    text.append(label, detail);
-    row.append(mark, text, createIcon("next"));
+    top.append(label, time);
+    const name = document.createElement("span");
+    name.className = "notification-item-name";
+    name.textContent = request.name;
+    text.append(top, name);
+    row.append(mark, text);
     row.addEventListener("click", () => callbacks.onOpenRequest(request.id));
     return row;
   }

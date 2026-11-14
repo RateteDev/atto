@@ -1,10 +1,15 @@
 import { STATE_LABEL } from "../client/overview";
+import { createIcon, type IconName } from "./Icon";
 import "./ThreadRow.css";
 
 /** 行の2行目の頭に添える印。返事待ちは所有者の番であること、closedは閉じていることを示す。 */
 export type ThreadRowMark = "waiting" | "closed";
 
-const MARK_LABEL: Record<ThreadRowMark, string> = { waiting: "返事待ち", closed: STATE_LABEL.closed };
+/** 印は文字でなくアイコンで示し、名前は画面の読み上げに渡す。Closedはダッシュボードの入口や閉じる操作と同じ箱にする。 */
+const MARKS: Record<ThreadRowMark, { icon: IconName; label: string }> = {
+  waiting: { icon: "waiting", label: "Waiting" },
+  closed: { icon: "archive", label: STATE_LABEL.closed },
+};
 
 export type ThreadRowData = {
   title: string;
@@ -15,7 +20,8 @@ export type ThreadRowData = {
 
 /**
  * ダッシュボードと一覧のスレッドの1行。左に最後に書いた人の顔、右に2行の文字を置く。
- * 1行目は題と更新の時刻、2行目は最後の投稿の抜粋で、エージェントの投稿なら名前を頭に添え、印があれば2行目の頭に添える。
+ * 1行目は題と更新の時刻、2行目は最後の投稿の抜粋で、エージェントの投稿なら名前を頭に添える。
+ * 印は2行目の右端に置き、1行目の時刻と縦にそろえる。2行目はどの行も抜粋から始まる。
  * 並べたときに高さがそろうよう、中身によらず2行に決め、はみ出しは省略する。抜粋が無ければ返信が無いことを示す。
  */
 export function createThreadRow(
@@ -40,13 +46,6 @@ export function createThreadRow(
 
   const bottom = document.createElement("span");
   bottom.className = "thread-row-line";
-  if (options.mark) {
-    const chip = document.createElement("span");
-    chip.className = "thread-row-chip";
-    chip.dataset.mark = options.mark;
-    chip.textContent = MARK_LABEL[options.mark];
-    bottom.append(chip);
-  }
   const excerpt = document.createElement("span");
   excerpt.className = "thread-row-excerpt";
   if (data.last) {
@@ -60,6 +59,15 @@ export function createThreadRow(
   } else excerpt.textContent = "投稿はまだありません";
   excerpt.dataset.empty = String(!data.last?.excerpt);
   bottom.append(excerpt);
+  if (options.mark) {
+    const mark = document.createElement("span");
+    mark.className = "thread-row-mark";
+    mark.dataset.mark = options.mark;
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", MARKS[options.mark].label);
+    mark.append(createIcon(MARKS[options.mark].icon));
+    bottom.append(mark);
+  }
 
   const text = document.createElement("span");
   text.className = "thread-row-text";

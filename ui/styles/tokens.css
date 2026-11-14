@@ -60,5 +60,7 @@
     --color-avatar-4: #74546a;
     --color-avatar-5: #4c6f6a;
     --color-avatar-owner: #a8714d;
+    /* 添付のHTMLを開く枠の地。HTMLの既定に合わせて白にする。 */
+    --color-document-paper: #fff;
   }
 }

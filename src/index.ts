@@ -161,8 +161,16 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     const a = await db.getAttachment(env.DB, parts[1]);
     const obj = a && (await env.FILES.get(a.id));
     if (!a || !obj) return bad(404, "no such attachment");
+    // 添付はエージェントが上げた任意のファイルなので、URLを直接開いてもこのドメインの文書として動かないよう、隔離して返す。
+    // sandbox の文書は別の出どころになり、所有者のログイン状態でAPIを呼べない。画像などを画面が読み込むのには影響しない。
     return new Response(obj.body, {
-      headers: { "Content-Type": a.mime, "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(a.name)}`, "Cache-Control": "private, max-age=31536000, immutable" },
+      headers: {
+        "Content-Type": a.mime,
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(a.name)}`,
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "Content-Security-Policy": "sandbox",
+        "X-Content-Type-Options": "nosniff",
+      },
     });
   }
   return bad(404, "not found");
