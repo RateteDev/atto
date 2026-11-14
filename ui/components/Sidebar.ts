@@ -1,12 +1,7 @@
-import { STATE_LABEL } from "../client/overview";
 import type { ThreadState } from "../client/types";
-import { createMenuItem } from "./MenuItem";
-import { createIconButton } from "./IconButton";
-import { createBottomSheet, hasOpenSheet } from "./BottomSheet";
-import { bindLongPress } from "./LongPress";
-import { createSidebarProfile } from "./SidebarProfile";
+import { hasOpenSheet } from "./BottomSheet";
+import type { IconName } from "./Icon";
 import { createSidebarRow } from "./SidebarRow";
-import { createSidebarSection } from "./SidebarSection";
 import "./Sidebar.css";
 
 export type SidebarThread = { id: string; title: string; state: ThreadState };
@@ -32,48 +27,7 @@ export type Sidebar = {
    * 横に送れる表やコード、入力欄、スライダー、文字を選んでいる間は、その操作を優先して開かない。
    */
   bindSwipe: (surface: HTMLElement, canOpen: () => boolean) => void;
-  /** スレッドの一覧。開いているものだけを並べ、閉じたものは一覧の画面で見る。 */
-  setThreads: (threads: readonly SidebarThread[]) => void;
-  /** 承認を待っているログインの要求の数。 */
-  setPending: (count: number) => void;
 };
-
-type SectionKey = "open";
-
-const FOLD_KEY = "itoguchi.sidebar.collapsed";
-
-/** 畳んだ節を端末に残す。localStorageが使えない文脈では、開いている間だけ覚える。 */
-function foldStore(): {
-  get: () => Set<string>;
-  set: (keys: Set<string>) => void;
-} {
-  let memory = new Set<string>();
-  try {
-    const storage = window.localStorage;
-    return {
-      get: () => {
-        try {
-          const saved: unknown = JSON.parse(storage.getItem(FOLD_KEY) ?? "[]");
-          return new Set(
-            Array.isArray(saved)
-              ? saved.filter((key) => typeof key === "string")
-              : [],
-          );
-        } catch {
-          return new Set();
-        }
-      },
-      set: (keys) => storage.setItem(FOLD_KEY, JSON.stringify([...keys])),
-    };
-  } catch {
-    return {
-      get: () => new Set(memory),
-      set: (keys) => {
-        memory = new Set(keys);
-      },
-    };
-  }
-}
 
 /** 指の下に、横へ送れる要素や、横の動きを自分で使う要素があるか。 */
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
@@ -99,21 +53,16 @@ function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
 }
 
 /**
- * 上にダッシュボードと一覧への行、その下に開いているスレッドを並べる。行を長押しすると、そのスレッドの操作を開く。
- * 閉じたスレッドまで並べると一覧の画面と同じものが2か所にできるので、ここには置かない。
+ * 画面を移る4つの行だけを置く。スレッドはホームと一覧で選び、サイドバーには並べない。
+ * 設定を開けない（アプリでない）ときは、設定の行を置かない。
  */
 export function createSidebar(callbacks: {
   onDashboard: () => void;
   onList: () => void;
-  onOpenThread: (id: string) => void;
-  onNewThread: () => void;
   onSearch: () => void;
   /** 設定を開けない（アプリでない）ときはnull。 */
   onSettings: (() => void) | null;
   onVisibilityChange: () => void;
-  onSetState: (id: string, state: ThreadState) => void;
-  /** リンクのコピーを選んだ。itemは選んだ項目で、結果をそこへ示す。 */
-  onCopyLink: (id: string, item: HTMLElement) => Promise<void>;
 }): Sidebar {
   const dialog = document.createElement("dialog");
   dialog.className = "sidebar-dialog";
@@ -131,22 +80,11 @@ export function createSidebar(callbacks: {
   const title = document.createElement("span");
   title.className = "sidebar-title";
   title.textContent = "Itoguchi";
-  const search = createIconButton(
-    "search",
-    "検索を開く",
-    "sidebar-header-button",
-  );
-  search.addEventListener("click", () => {
-    close();
-    callbacks.onSearch();
-  });
-  header.append(title, search);
-  const scroll = document.createElement("div");
-  scroll.className = "sidebar-scroll";
+  header.append(title);
   const places = document.createElement("nav");
   places.className = "sidebar-places";
   places.setAttribute("aria-label", "画面");
-  const place = (icon: "home" | "list", label: string, onSelect: () => void) =>
+  const place = (icon: IconName, label: string, onSelect: () => void) =>
     createSidebarRow(icon, label, {
       navigation: true,
       onSelect: () => {
@@ -154,83 +92,13 @@ export function createSidebar(callbacks: {
         onSelect();
       },
     });
-  places.append(place("home", "ホーム", callbacks.onDashboard), place("list", "スレッド一覧", callbacks.onList));
-  const threads = document.createElement("nav");
-  threads.setAttribute("aria-label", "開いているスレッド");
-  scroll.append(places, threads);
-  const { onSettings } = callbacks;
-  const profile = createSidebarProfile(
-    () => {
-      close();
-      callbacks.onNewThread();
-    },
-    onSettings
-      ? () => {
-          close();
-          onSettings();
-        }
-      : null,
-  );
-  drawer.append(header, scroll, profile.element);
-  const sheet = createBottomSheet("スレッドの操作");
-  dialog.append(scrim, drawer, sheet.element);
-
-  const folds = foldStore();
-
-  function section(
-    key: SectionKey,
-    title: string,
-    rows: readonly SidebarThread[],
-  ): HTMLElement[] {
-    if (rows.length === 0) return [];
-    return [
-      createSidebarSection(
-        title,
-        rows.map((row) => ({
-          title: row.title,
-          running: false,
-          onContext: contextMenu(row),
-          onSelect: () => {
-            close();
-            callbacks.onOpenThread(row.id);
-          },
-        })),
-        {
-          collapsed: folds.get().has(key),
-          onToggle: (collapsed) => {
-            const keys = folds.get();
-            if (collapsed) keys.add(key);
-            else keys.delete(key);
-            folds.set(keys);
-          },
-        },
-      ),
-    ];
-  }
-
-  /**
-   * 行を長押しすると、そのスレッドの操作を下から上がるシートで開く。
-   * 投稿を直す・消す操作は持たないので、MeplyのメニューのうちItoguchiにある操作だけを置く。
-   */
-  function contextMenu(thread: SidebarThread): (anchor: HTMLElement) => void {
-    return (anchor) =>
-      bindLongPress(anchor, () => {
-        const copy = createMenuItem({
-          icon: "copy",
-          label: "リンクをコピー",
-          onSelect: () => void callbacks.onCopyLink(thread.id, copy).then(sheet.close),
-        });
-        const stateAction = createMenuItem({
-          icon: "archive",
-          label: thread.state === "closed" ? "開き直す" : "閉じる",
-          onSelect: () => {
-            sheet.close();
-            callbacks.onSetState(thread.id, thread.state === "closed" ? "open" : "closed");
-          },
-        });
-        sheet.open([copy, stateAction]);
-      });
-  }
+  places.append(place("home", "ホーム", callbacks.onDashboard), place("list", "一覧", callbacks.onList), place("search", "検索", callbacks.onSearch));
+  if (callbacks.onSettings) places.append(place("settings", "設定", callbacks.onSettings));
+  const scroll = document.createElement("div");
+  scroll.className = "sidebar-scroll";
+  scroll.append(places);
+  drawer.append(header, scroll);
+  dialog.append(scrim, drawer);
 
   /** 開いている割合。0で閉じ、1で開く。 */
   function setProgress(progress: number, dragging: boolean): void {
@@ -408,25 +276,11 @@ export function createSidebar(callbacks: {
     }
   }
 
-  let rendered = "";
   return {
     element: dialog,
     open,
     close,
     isOpen: () => dialog.open,
     bindSwipe,
-    setThreads(all) {
-      const signature = JSON.stringify(all);
-      if (signature === rendered) return;
-      rendered = signature;
-      threads.replaceChildren(
-        ...section(
-          "open",
-          STATE_LABEL.open,
-          all.filter((thread) => thread.state === "open"),
-        ),
-      );
-    },
-    setPending: profile.setPending,
   };
 }

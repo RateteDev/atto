@@ -82,13 +82,9 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const sidebar = createSidebar({
     onDashboard: () => go({ view: "dashboard" }),
     onList: () => go({ view: "list", state: "open" }),
-    onOpenThread: (id) => go({ view: "thread", id }),
-    onNewThread: () => go({ view: "new" }),
     onSearch: openSearch,
-    onSettings: client ? openSettings : null,
+    onSettings: client ? () => openSettings() : null,
     onVisibilityChange: () => {},
-    onSetState: (id, state) => void setState(id, state),
-    onCopyLink: copyLink,
   });
   const header = createChatHeader({
     onOpenSidebar: () => sidebar.open(),
@@ -272,7 +268,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     summaries = await call<ThreadSummary[]>("/api/threads?state=all");
     if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();
     threads = summaries.map((t) => ({ id: t.id, title: titleOf(t.first_body), state: t.state }));
-    sidebar.setThreads(threads);
     page?.search?.setThreads(threads);
     renderBoard();
   }
@@ -285,7 +280,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (!client) return;
     requests = await call<LoginRequest[]>("/api/auth/requests");
     const pending = requests.filter((r) => !r.approved).length;
-    sidebar.setPending(pending);
     header.setPending(pending > 0);
     header.setRequests(requests);
     page?.notifications?.setRequests(requests);
