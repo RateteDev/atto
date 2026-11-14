@@ -119,8 +119,16 @@
   .avatar {
     border-radius: 50%;
     background: var(--color-sidebar);
-    color: var(--color-text-secondary);
+    color: var(--color-text);
   }
+
+  .avatar:not(:has(img))[data-tone="0"] { background: var(--color-avatar-0); }
+  .avatar:not(:has(img))[data-tone="1"] { background: var(--color-avatar-1); }
+  .avatar:not(:has(img))[data-tone="2"] { background: var(--color-avatar-2); }
+  .avatar:not(:has(img))[data-tone="3"] { background: var(--color-avatar-3); }
+  .avatar:not(:has(img))[data-tone="4"] { background: var(--color-avatar-4); }
+  .avatar:not(:has(img))[data-tone="5"] { background: var(--color-avatar-5); }
+  .avatar:not(:has(img))[data-kind="human"] { background: var(--color-avatar-owner); }
 
   .file-link {
     border-radius: 999px;

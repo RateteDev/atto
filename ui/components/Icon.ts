@@ -7,16 +7,19 @@ import arrowDown from "../assets/icons/arrow-down.svg" with { type: "text" };
 import arrowLeft from "../assets/icons/arrow-left.svg" with { type: "text" };
 import arrowUp from "../assets/icons/arrow-up.svg" with { type: "text" };
 import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
+import bell from "../assets/icons/bell.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
 import chevronDown from "../assets/icons/chevron-down.svg" with { type: "text" };
 import chevronRight from "../assets/icons/chevron-right.svg" with { type: "text" };
 import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "text" };
+import clock from "../assets/icons/clock.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
 import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
 import edit from "../assets/icons/edit.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
 import home from "../assets/icons/home.svg" with { type: "text" };
+import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
 import list from "../assets/icons/list.svg" with { type: "text" };
@@ -35,7 +38,10 @@ import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
 
 const sources = {
+  bell,
   home,
+  hourglass,
+  clock,
   list,
   menu: menu2,
   send: arrowUp,

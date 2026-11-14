@@ -10,6 +10,7 @@ import { createComposer, type Draft } from "../components/Composer";
 import { createConfirmDialog } from "../components/ConfirmDialog";
 import { createConversation } from "../components/Conversation";
 import { createFigureViewer } from "../components/FigureViewer";
+import { createNotificationMenu } from "../components/NotificationMenu";
 import { closeOpenMenus, hasOpenMenu } from "../components/PopupMenu";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar, type SidebarThread } from "../components/Sidebar";
@@ -43,7 +44,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   let summaries: ThreadSummary[] = [];
   let threads: SidebarThread[] = [];
-  let pending = 0;
   /** 開いているスレッド。スレッドの画面のほかではnull。 */
   let open: { id: string; state: ThreadState } | null = null;
   let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage } | null = null;
@@ -91,11 +91,11 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (open) void setState(open.id, state);
     },
     onSearch: openSearch,
+    notifications: client ? createNotificationMenu((id) => openSettings(id)) : null,
   });
   const dashboard = createDashboardPage(me.id, {
     onOpenThread: (id) => go({ view: "thread", id }),
     onOpenList: (state) => go({ view: "list", state }),
-    onOpenSettings: client ? openSettings : null,
   });
   const list = createThreadListPage({
     onOpenThread: (id) => go({ view: "thread", id }),
@@ -106,7 +106,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   board.className = "chat-board";
   let listState: ThreadState = "open";
   function renderBoard(): void {
-    if (view === "dashboard") dashboard.render({ threads: summaries, pending });
+    if (view === "dashboard") dashboard.render(summaries);
     if (view === "list") list.render(summaries, listState);
   }
   const conversation = createConversation((target) => viewer.open(target));
@@ -242,8 +242,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     else search.focus();
   }
 
-  function openSettings(): void {
+  /** requestを渡すと、そのログインの要求の承認の画面まで進めて開く。 */
+  function openSettings(request?: string): void {
     const settings = createSettingsPage({
+      ...(request ? { initialRequest: request } : {}),
       onBack: closePage,
       onLogout: callbacks.onLogout,
       confirm: (request) => confirm.open(request),
@@ -268,10 +270,11 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   async function refreshPending(): Promise<void> {
     if (!client) return;
-    pending = (await call<LoginRequest[]>("/api/auth/requests")).filter((r) => !r.approved).length;
+    const requests = await call<LoginRequest[]>("/api/auth/requests");
+    const pending = requests.filter((r) => !r.approved).length;
     sidebar.setPending(pending);
     header.setPending(pending > 0);
-    renderBoard();
+    header.setRequests(requests);
   }
 
   const stop = onFrame(async (f) => {

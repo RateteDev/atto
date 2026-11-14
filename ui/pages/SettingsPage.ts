@@ -26,6 +26,8 @@ export type SettingsPage = {
  * ログインの要求と環境は場の出来事で読み直し、開いたままでも最新にする。
  */
 export function createSettingsPage(callbacks: {
+  /** 開いてすぐ、このログインの要求の承認の画面へ進む。通知から開いたときに使う。 */
+  initialRequest?: string;
   onBack: () => void;
   onLogout: () => void;
   confirm: (request: ConfirmRequest) => void;
@@ -174,7 +176,11 @@ export function createSettingsPage(callbacks: {
     }),
   ];
   showProfiles();
-  void Promise.all([showRequests(), showEnvironments()]).catch(showError);
+  void Promise.all([showRequests(), showEnvironments()])
+    .then(() => {
+      if (callbacks.initialRequest) openRequest(callbacks.initialRequest);
+    })
+    .catch(showError);
 
   return {
     element: page,

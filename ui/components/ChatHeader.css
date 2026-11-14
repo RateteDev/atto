@@ -18,6 +18,18 @@
     pointer-events: auto;
   }
 
+  /* 右に2つ並べる画面でも題が画面の中央に来るよう、左右の欄の幅をそろえる。 */
+  .chat-header[data-view="dashboard"],
+  .chat-header[data-view="list"] {
+    grid-template-columns: 96px minmax(0, 1fr) 96px;
+  }
+
+  .chat-header-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
   .header-button {
     width: 44px;
     height: 44px;

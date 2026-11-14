@@ -1,53 +1,64 @@
 @layer tokens, structure, design;
 
 /*
- * 暗い配色のみ。値の正本はこのファイルで、Kotlin側の色は `just theme-sync` で生成する。
- * 生成の対象は tools/sync-theme.ts の一覧にある名前だけである。
+ * 暗い配色のみ。値の正本はこのファイルで、Androidのアプリは --color-background をGradleで読んで、読み込み前の地とシステムバーに使う。
  */
 @layer tokens {
   :root {
-    --color-background: #000;
-    --color-text: #f5f5f5;
-    --color-muted: #b3b3b3;
-    --color-composer: #303030;
-    --color-border: #575757;
-    --color-button: #303030;
-    --color-accent: #3563f3;
-    --color-focus: #8ab4f8;
-    --color-user-message: #08045c;
-    --color-inline-code: #2a2a2a;
-    --color-quote-bar: #1e1e1e;
-    --color-table-rule: #191919;
-    --color-rule: #262626;
-    --color-backdrop: rgb(0 0 0 / 60%);
-    --color-sidebar: #212121;
-    --color-segment: #414141;
-    --color-thinking-accent: #b0c9fe;
-    --color-danger: #ff6565;
-    --color-danger-button: #ba2623;
-    --color-dialog: #393939;
-    --color-accent-secondary: #c6a4fa;
+    /*
+     * 真っ黒と原色を避け、温かみのある灰色の暗い配色にする。面は背景より少し明るい同じ色味で重ね、
+     * 境目は線を立てずに、明るい色を薄く透かした縁と柔らかい影で示す。
+     */
+    --color-background: #23201e;
+    --color-text: #f1ebe4;
+    --color-muted: #b2a89e;
+    --color-composer: #302c29;
+    --color-border: rgb(255 240 225 / 9%);
+    --color-button: #34302c;
+    --color-accent: #e3a072;
+    /* 杏色の上に載せる文字。白では淡い地に沈むので、地と同じ色味の濃い茶にする。 */
+    --color-on-accent: #2e1d12;
+    --color-focus: #f3c7a2;
+    --color-user-message: #4a3a2f;
+    --color-inline-code: #3a3530;
+    --color-quote-bar: #534a42;
+    --color-table-rule: #3a3531;
+    --color-rule: rgb(255 240 225 / 7%);
+    --color-backdrop: rgb(20 15 12 / 55%);
+    --color-sidebar: #2a2724;
+    --color-segment: #4a433d;
+    --color-card-shadow: rgb(10 6 3 / 28%);
+    --color-thinking-accent: #c9bbe8;
+    --color-danger: #f0907f;
+    --color-danger-button: #b4503f;
+    --color-dialog: #37322e;
+    --color-accent-secondary: #e9bc8f;
     --color-context-cache: var(--color-thinking-accent);
     --color-context-other: var(--color-accent-secondary);
-    --color-context-track: #4a4a4a;
-    --color-context-card: #2f2f2f;
-    --color-context-shadow: rgb(0 0 0 / 55%);
-    --color-context-active: rgb(255 255 255 / 8%);
-    --color-note: #b0c9fe;
-    --color-warning: #e6db74;
-    --color-code-block: #303030;
-    --color-code-block-border: #454545;
-    --color-syntax-text: #f8f8f2;
-    --color-syntax-keyword: #66d9ef;
-    --color-syntax-function: #e6db74;
-    --color-syntax-string: #a6e22e;
-    --color-syntax-comment: #8292a2;
-    --color-media-button: rgb(0 0 0 / 35%);
-    --color-media-button-border: rgb(255 255 255 / 12%);
-    --color-text-secondary: #cdcdcd;
-    /* ここから3つは、OSのホームに置くウィジェットの色。画面のCSSでは使わず、just theme-sync でKotlinへ渡す。 */
-    --color-text-tertiary: #8c8c8c;
-    --color-widget-card: #161616;
-    --color-widget-border: #2e2e2e;
+    --color-context-track: #4b443e;
+    --color-context-card: #34302c;
+    --color-context-shadow: rgb(10 6 3 / 45%);
+    --color-context-active: rgb(255 240 225 / 8%);
+    --color-note: #a9c6da;
+    --color-warning: #e8cf7f;
+    --color-code-block: #2c2825;
+    --color-code-block-border: rgb(255 240 225 / 9%);
+    --color-syntax-text: #f4eee6;
+    --color-syntax-keyword: #8fc9d6;
+    --color-syntax-function: #e8cf7f;
+    --color-syntax-string: #b5cf8a;
+    --color-syntax-comment: #9a9086;
+    --color-media-button: rgb(30 24 20 / 45%);
+    --color-media-button-border: rgb(255 240 225 / 12%);
+    --color-text-secondary: #d9d1c7;
+    --color-text-tertiary: #978d83;
+    /* 顔の画像を持たない参加者の地の色。名前から1つを選び、同じ人はいつも同じ色にする。 */
+    --color-avatar-0: #8a5a44;
+    --color-avatar-1: #5f7254;
+    --color-avatar-2: #876c3e;
+    --color-avatar-3: #4f6577;
+    --color-avatar-4: #74546a;
+    --color-avatar-5: #4c6f6a;
+    --color-avatar-owner: #a8714d;
   }
 }

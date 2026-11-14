@@ -1,6 +1,7 @@
-import type { ThreadState } from "../client/types";
+import type { LoginRequest, ThreadState } from "../client/types";
 import { createConversationMenu } from "./ConversationMenu";
 import { createIconButton } from "./IconButton";
+import type { NotificationMenu } from "./NotificationMenu";
 import "./ChatHeader.css";
 
 export type ChatHeaderView = "dashboard" | "list" | "new" | "thread";
@@ -12,18 +13,21 @@ export type ChatHeader = {
   setState: (state: ThreadState) => void;
   /** 承認を待っているログインの要求があることを、サイドバーを開く前から示す。 */
   setPending: (pending: boolean) => void;
+  setRequests: (requests: readonly LoginRequest[]) => void;
 };
 
 /**
  * Meplyの見出しと同じく、左にサイドバーを開くボタン、右にスレッドの操作を置く。新しいスレッドの入口はサイドバーにだけ置く。
  * Meplyは中央に環境の選択を置くが、Itoguchiには環境の選択が無いので、画面やスレッドの題を置く。
- * ダッシュボードと一覧では、右にスレッドの操作の代わりに検索を置く。
+ * ダッシュボードと一覧では、右にスレッドの操作の代わりに検索を置き、ダッシュボードには通知も置く。
  */
 export function createChatHeader(options: {
   onOpenSidebar: () => void;
   onCopyLink: (item: HTMLElement) => Promise<void>;
   onSetState: (state: ThreadState) => void;
   onSearch: () => void;
+  /** 所有者のアプリでないときは、承認できないので通知を置かない。 */
+  notifications: NotificationMenu | null;
 }): ChatHeader {
   const header = document.createElement("header");
   header.className = "chat-header";
@@ -50,6 +54,9 @@ export function createChatHeader(options: {
 
   const search = createIconButton("search", "検索を開く", "header-button");
   search.addEventListener("click", options.onSearch);
+  const actions = document.createElement("div");
+  actions.className = "chat-header-actions";
+  const { notifications } = options;
 
   return {
     element: header,
@@ -57,8 +64,9 @@ export function createChatHeader(options: {
       header.dataset.view = view;
       header.replaceChildren(
         menu,
-        ...(view === "new" ? [] : view === "thread" ? [title, more, conversationMenu.element] : [title, search]),
+        ...(view === "new" ? [] : view === "thread" ? [title, more, conversationMenu.element] : [title, actions]),
       );
+      actions.replaceChildren(search, ...(view === "dashboard" && notifications ? [notifications.button, notifications.element] : []));
     },
     setTitle(text) {
       title.textContent = text;
@@ -66,6 +74,9 @@ export function createChatHeader(options: {
     setState: conversationMenu.setState,
     setPending(pending) {
       dot.hidden = !pending;
+    },
+    setRequests(requests) {
+      notifications?.setRequests(requests);
     },
   };
 }

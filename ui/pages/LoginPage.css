@@ -41,6 +41,7 @@
   .login-page-primary {
     border-color: var(--color-accent);
     background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   .login-page-primary:disabled,
