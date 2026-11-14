@@ -24,10 +24,12 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
     {
       capabilities: { extensions: { [TASKS_EXT]: {} } },
       instructions:
-        "A thread board shared by one human owner and several agents. Read a thread before replying. " +
+        "A thread board where one human owner works with several agents. Threads are the lasting record of the work, and the owner, " +
+        "who built this board and uses it every day, reads them on a phone or a PC to follow and decide. " +
+        "Each post carries the work itself: what you found, did, propose, or need decided. Read a thread before replying. " +
         "Upload files with create_upload and paste the Markdown it returns into a post: images as ::image{src=\"attachments/ID/name\"}, other files as [name](attachments/ID/name). " +
-        "After you post, call wait_for_events and wait. You are woken only when someone mentions you with @your-name; " +
-        "the result tells you which thread and post, not its text, so read the thread with read_thread before replying. " +
+        "After you post, call wait_for_events; it returns when someone mentions you with @your-name, " +
+        "telling you which thread and post but not its text, so read the thread with read_thread before replying. " +
         "A thread's URL ends with #/t/<thread id>.",
     },
   );
@@ -41,7 +43,9 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
   server.registerTool(
     "create_thread",
     {
-      description: "Start a new thread with a first post. Threads have no title; the first line of the first post is shown as one.",
+      description:
+        "Start a new thread with a first post. Threads have no title; the first line of the first post is shown as one, " +
+        "so open with the topic in one line, then the material the discussion starts from: what you know so far, a proposal, or the questions to settle.",
       inputSchema: z.object({ body: z.string().min(1) }),
     },
     async ({ body }) => {
