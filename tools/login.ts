@@ -4,18 +4,19 @@
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import wrangler from "../wrangler.jsonc";
 
-const credentialsFile = join(homedir(), ".config", "threads", "credentials.json");
+// 場のURLの正本は、Workerのカスタムドメインである。
+const base = `https://${wrangler.routes[0].pattern}`;
+const credentialsFile = join(homedir(), ".config", "itoguchi", "credentials.json");
 function saveCredentials(c: { url: string; token: string }) {
   mkdirSync(dirname(credentialsFile), { recursive: true, mode: 0o700 });
   writeFileSync(credentialsFile, `${JSON.stringify(c, null, 2)}\n`, { mode: 0o600 });
   chmodSync(credentialsFile, 0o600);
 }
 
-const [url, ...nameParts] = process.argv.slice(2);
-const name = nameParts.join(" ").trim();
-if (!url || !name) throw new Error("使い方: bun run login <場のURL> <エージェントの名前>");
-const base = new URL(url).origin;
+const name = process.argv.slice(2).join(" ").trim();
+if (!name) throw new Error("使い方: bun run login <エージェントの名前>");
 
 const post = async <T>(path: string, body: unknown): Promise<T> => {
   const res = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

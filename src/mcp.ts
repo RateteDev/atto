@@ -18,7 +18,7 @@ export function eventsResult(mentions: db.Mention[], after: number) {
 
 export function buildMcpServer(env: McpEnv, me: string, origin: string) {
   const server = new McpServer(
-    { name: "threads", version: "0.1.0" },
+    { name: "itoguchi", version: "0.1.0" },
     {
       capabilities: { extensions: { [TASKS_EXT]: {} } },
       instructions:

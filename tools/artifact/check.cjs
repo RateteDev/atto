@@ -6,7 +6,7 @@ const { chromium, devices } = require("playwright");
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e)));
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  const html = require("fs").readFileSync(require("path").join(__dirname, "../../demo/threads.html"), "utf8");
+  const html = require("fs").readFileSync(require("path").join(__dirname, "../../demo/itoguchi.html"), "utf8");
   await p.setContent(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>${html}</body></html>`, { waitUntil: "networkidle" });
   await p.waitForSelector(".thread-item");
   await p.screenshot({ path: require("path").join(__dirname, "out/check-list.png") });

@@ -19,6 +19,6 @@ const sql = Object.entries(DEV_LOGINS)
     `INSERT OR IGNORE INTO sessions (id, token_hash, kind, participant_id, name, created_at, last_used_at, expires_at) VALUES (${q(`ss_dev_${p.id}`)}, ${q(sha256(token))}, ${q(p.kind)}, ${q(p.id)}, ${q(p.name)}, ${now}, ${now}, NULL);`,
   ])
   .join("\n");
-const r = spawnSync("bunx", ["wrangler", "d1", "execute", "threads", "--local", "--command", sql], { stdio: "inherit" });
+const r = spawnSync("bunx", ["wrangler", "d1", "execute", "itoguchi", "--local", "--command", sql], { stdio: "inherit" });
 if (r.status !== 0) process.exit(r.status ?? 1);
 console.log(`KEYS='${JSON.stringify(Object.fromEntries(Object.entries(DEV_LOGINS).map(([t, p]) => [t, p.id])))}'`);

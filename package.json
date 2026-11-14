@@ -1,5 +1,5 @@
 {
-  "name": "threads",
+  "name": "itoguchi",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -27,7 +27,7 @@
     "build:ui": "bun build ui/main.ts --outdir public --minify --target browser",
     "build:yomilo-web": "bash tools/build-yomilo-web.sh",
     "build:demo": "bun run build:yomilo-web && bun build-demo.ts && python3 tools/artifact/assemble.py",
-    "db:migrate": "wrangler d1 migrations apply threads --local",
+    "db:migrate": "wrangler d1 migrations apply itoguchi --local",
     "typecheck": "wrangler types --env-interface CfEnv > /dev/null && tsc -p ."
   }
 }

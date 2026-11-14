@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "threads-android"
+rootProject.name = "itoguchi-android"
 include(":app")

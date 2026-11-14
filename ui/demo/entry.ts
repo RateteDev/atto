@@ -4,8 +4,8 @@ import { loadYomilo } from "./yomilo/load";
 import { AVATARS } from "./avatars";
 import { DIAGRAM_PNG } from "./diagram";
 
-const w = window as unknown as { __THREADS_MEMORY_ROUTER__?: boolean };
-w.__THREADS_MEMORY_ROUTER__ = true;
+const w = window as unknown as { __ITOGUCHI_MEMORY_ROUTER__?: boolean };
+w.__ITOGUCHI_MEMORY_ROUTER__ = true;
 install();
 setYomilo(await loadYomilo());
 await seed(DIAGRAM_PNG);
