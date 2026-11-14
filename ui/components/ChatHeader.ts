@@ -3,7 +3,7 @@ import { createConversationMenu } from "./ConversationMenu";
 import { createIconButton } from "./IconButton";
 import "./ChatHeader.css";
 
-export type ChatHeaderView = "home" | "thread";
+export type ChatHeaderView = "dashboard" | "list" | "new" | "thread";
 
 export type ChatHeader = {
   element: HTMLElement;
@@ -16,12 +16,14 @@ export type ChatHeader = {
 
 /**
  * Meplyの見出しと同じく、左にサイドバーを開くボタン、右にスレッドの操作を置く。新しいスレッドの入口はサイドバーにだけ置く。
- * Meplyは中央に環境の選択を置くが、Itoguchiには環境の選択が無いので、スレッドの題を置く。
+ * Meplyは中央に環境の選択を置くが、Itoguchiには環境の選択が無いので、画面やスレッドの題を置く。
+ * ダッシュボードと一覧では、右にスレッドの操作の代わりに検索を置く。
  */
 export function createChatHeader(options: {
   onOpenSidebar: () => void;
   onCopyLink: (item: HTMLElement) => Promise<void>;
   onSetState: (state: ThreadState) => void;
+  onSearch: () => void;
 }): ChatHeader {
   const header = document.createElement("header");
   header.className = "chat-header";
@@ -46,13 +48,16 @@ export function createChatHeader(options: {
     onSetState: options.onSetState,
   });
 
+  const search = createIconButton("search", "検索を開く", "header-button");
+  search.addEventListener("click", options.onSearch);
+
   return {
     element: header,
     setView(view) {
       header.dataset.view = view;
       header.replaceChildren(
         menu,
-        ...(view === "home" ? [] : [title, more, conversationMenu.element]),
+        ...(view === "new" ? [] : view === "thread" ? [title, more, conversationMenu.element] : [title, search]),
       );
     },
     setTitle(text) {

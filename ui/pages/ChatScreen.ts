@@ -13,11 +13,13 @@ import { createFigureViewer } from "../components/FigureViewer";
 import { closeOpenMenus, hasOpenMenu } from "../components/PopupMenu";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar, type SidebarThread } from "../components/Sidebar";
+import { createDashboardPage } from "./DashboardPage";
 import { createSearchPage, type SearchPage } from "./SearchPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
+import { createThreadListPage } from "./ThreadListPage";
 import "./ChatScreen.css";
 
-const HOME_PLACEHOLDER = "最初の投稿を入力";
+const NEW_PLACEHOLDER = "最初の投稿を入力";
 const THREAD_PLACEHOLDER = "返信を入力";
 /** コピーできた印を見せてから、メニューを閉じるまでの時間。 */
 const COPY_SETTLE_MILLISECONDS = 700;
@@ -30,8 +32,8 @@ export type ChatScreen = {
 };
 
 /**
- * Meplyの会話の画面と同じ作りの、スレッドの画面。起動すると新しいスレッドの画面で、スレッドの一覧はサイドバーに置く。
- * 検索と設定は、いまの画面の上に重ねて開く。
+ * Meplyの会話の画面と同じ作りの、スレッドの画面。起動するとダッシュボードを開く。
+ * ダッシュボード・一覧・新しいスレッド・スレッドは見出しとサイドバーを共有して切り替え、検索と設定はいまの画面の上に重ねて開く。
  */
 export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): ChatScreen {
   const client = me.session === "client";
@@ -39,8 +41,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   screen.className = "chat-screen";
   screen.setAttribute("aria-label", "Itoguchi");
 
+  let summaries: ThreadSummary[] = [];
   let threads: SidebarThread[] = [];
-  /** 開いているスレッド。新しいスレッドの画面ではnull。 */
+  let pending = 0;
+  /** 開いているスレッド。スレッドの画面のほかではnull。 */
   let open: { id: string; state: ThreadState } | null = null;
   let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage } | null = null;
 
@@ -70,8 +74,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   }
 
   const sidebar = createSidebar({
+    onDashboard: () => go({ view: "dashboard" }),
+    onList: () => go({ view: "list", state: "open" }),
     onOpenThread: (id) => go({ view: "thread", id }),
-    onNewThread: () => go({ view: "home" }),
+    onNewThread: () => go({ view: "new" }),
     onSearch: openSearch,
     onSettings: client ? openSettings : null,
     onVisibilityChange: () => {},
@@ -84,7 +90,25 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onSetState: (state) => {
       if (open) void setState(open.id, state);
     },
+    onSearch: openSearch,
   });
+  const dashboard = createDashboardPage(me.id, {
+    onOpenThread: (id) => go({ view: "thread", id }),
+    onOpenList: (state) => go({ view: "list", state }),
+    onOpenSettings: client ? openSettings : null,
+  });
+  const list = createThreadListPage({
+    onOpenThread: (id) => go({ view: "thread", id }),
+    onSelectState: (state) => go({ view: "list", state }, { replace: true }),
+  });
+  /** ダッシュボードと一覧を描く欄。見出しの下からスクロールする。 */
+  const board = document.createElement("div");
+  board.className = "chat-board";
+  let listState: ThreadState = "open";
+  function renderBoard(): void {
+    if (view === "dashboard") dashboard.render({ threads: summaries, pending });
+    if (view === "list") list.render(summaries, listState);
+  }
   const conversation = createConversation((target) => viewer.open(target));
   const composer = createComposer(async (text, files) => {
     notice.hidden = true;
@@ -97,8 +121,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (created) {
         go({ view: "thread", id }, { replace: true });
         // 遷移で新しいスレッドの画面の書きかけとして預けた分は、いま送ったものである。
-        for (const item of drafts.get("home")?.files ?? []) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
-        drafts.delete("home");
+        for (const item of drafts.get("new")?.files ?? []) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
+        drafts.delete("new");
       }
       else conversation.append([post], true);
     } catch (e) {
@@ -115,7 +139,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const empty = document.createElement("div");
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
-  screen.append(header.element, conversation.element, empty, footer, sidebar.element, viewer.element, confirm.element);
+  screen.append(header.element, board, conversation.element, empty, footer, sidebar.element, viewer.element, confirm.element);
 
   function showState(state: ThreadState): void {
     if (open) open.state = state;
@@ -129,9 +153,15 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (next === view) return;
     view = next;
     header.setView(next);
-    conversation.element.hidden = next === "home";
-    empty.hidden = next !== "home";
-    composer.setPlaceholder(next === "home" ? HOME_PLACEHOLDER : THREAD_PLACEHOLDER);
+    const onBoard = next === "dashboard" || next === "list";
+    board.hidden = !onBoard;
+    if (onBoard) board.replaceChildren(next === "dashboard" ? dashboard.element : list.element);
+    if (next === "dashboard") header.setTitle("ホーム");
+    if (next === "list") header.setTitle("スレッド一覧");
+    conversation.element.hidden = next !== "thread";
+    empty.hidden = next !== "new";
+    footer.hidden = onBoard;
+    composer.setPlaceholder(next === "new" ? NEW_PLACEHOLDER : THREAD_PLACEHOLDER);
   }
 
   /**
@@ -139,9 +169,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
    * 端末には残さず、画面を開いている間だけ覚える。
    */
   const drafts = new Map<string, Draft>();
-  let draftKey = "home";
+  let draftKey = "new";
   function switchDraft(route: Route): void {
-    const key = route.view === "home" ? "home" : route.id;
+    if (route.view !== "new" && route.view !== "thread") return;
+    const key = route.view === "new" ? "new" : route.id;
     if (key === draftKey) return;
     drafts.set(draftKey, composer.takeDraft());
     draftKey = key;
@@ -155,11 +186,14 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const ticket = ++loading;
     notice.hidden = true;
     switchDraft(route);
-    if (route.view === "home") {
+    if (route.view !== "thread") {
       open = null;
       conversation.clear();
-      setView("home");
+      if (route.view === "list") listState = route.state;
+      setView(route.view);
       showState("open");
+      board.scrollTop = 0;
+      renderBoard();
       return;
     }
     try {
@@ -182,7 +216,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   function openPage(next: NonNullable<typeof page>): void {
     closePage();
     page = next;
-    for (const part of [header.element, conversation.element, empty, footer]) part.inert = true;
+    for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = true;
     screen.insertBefore(next.element, sidebar.element);
   }
 
@@ -191,7 +225,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     page.settings?.dispose();
     page.element.remove();
     page = null;
-    for (const part of [header.element, conversation.element, empty, footer]) part.inert = false;
+    for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = false;
   }
 
   function openSearch(): void {
@@ -220,10 +254,12 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
   let refreshTimer: number | undefined;
   async function refreshThreads(): Promise<void> {
-    const list = await call<ThreadSummary[]>("/api/threads?state=all");
-    threads = list.map((t) => ({ id: t.id, title: titleOf(t.first_body), state: t.state }));
+    summaries = await call<ThreadSummary[]>("/api/threads?state=all");
+    if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();
+    threads = summaries.map((t) => ({ id: t.id, title: titleOf(t.first_body), state: t.state }));
     sidebar.setThreads(threads);
     page?.search?.setThreads(threads);
+    renderBoard();
   }
   const scheduleRefresh = () => {
     window.clearTimeout(refreshTimer);
@@ -232,9 +268,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   async function refreshPending(): Promise<void> {
     if (!client) return;
-    const pending = (await call<LoginRequest[]>("/api/auth/requests")).filter((r) => !r.approved).length;
+    pending = (await call<LoginRequest[]>("/api/auth/requests")).filter((r) => !r.approved).length;
     sidebar.setPending(pending);
     header.setPending(pending > 0);
+    renderBoard();
   }
 
   const stop = onFrame(async (f) => {

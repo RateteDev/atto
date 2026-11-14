@@ -3,6 +3,7 @@ import { createMenuItem } from "./MenuItem";
 import { createIconButton } from "./IconButton";
 import { createPopupMenu, hasOpenMenu } from "./PopupMenu";
 import { createSidebarProfile } from "./SidebarProfile";
+import { createSidebarRow } from "./SidebarRow";
 import { createSidebarSection } from "./SidebarSection";
 import "./Sidebar.css";
 
@@ -29,13 +30,13 @@ export type Sidebar = {
    * 横に送れる表やコード、入力欄、スライダー、文字を選んでいる間は、その操作を優先して開かない。
    */
   bindSwipe: (surface: HTMLElement, canOpen: () => boolean) => void;
-  /** スレッドの一覧。開いているものと閉じたものを節に分けて並べる。 */
+  /** スレッドの一覧。開いているものだけを並べ、閉じたものは一覧の画面で見る。 */
   setThreads: (threads: readonly SidebarThread[]) => void;
   /** 承認を待っているログインの要求の数。 */
   setPending: (count: number) => void;
 };
 
-type SectionKey = "open" | "closed";
+type SectionKey = "open";
 
 const FOLD_KEY = "itoguchi.sidebar.collapsed";
 
@@ -95,8 +96,13 @@ function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
   return false;
 }
 
-/** 開いている・閉じたの順に節を並べる。行を長押しすると、そのスレッドの操作を開く。 */
+/**
+ * 上にダッシュボードと一覧への行、その下に開いているスレッドを並べる。行を長押しすると、そのスレッドの操作を開く。
+ * 閉じたスレッドまで並べると一覧の画面と同じものが2か所にできるので、ここには置かない。
+ */
 export function createSidebar(callbacks: {
+  onDashboard: () => void;
+  onList: () => void;
   onOpenThread: (id: string) => void;
   onNewThread: () => void;
   onSearch: () => void;
@@ -135,9 +141,21 @@ export function createSidebar(callbacks: {
   header.append(title, search);
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";
+  const places = document.createElement("nav");
+  places.className = "sidebar-places";
+  places.setAttribute("aria-label", "画面");
+  const place = (icon: "home" | "list", label: string, onSelect: () => void) =>
+    createSidebarRow(icon, label, {
+      navigation: true,
+      onSelect: () => {
+        close();
+        onSelect();
+      },
+    });
+  places.append(place("home", "ホーム", callbacks.onDashboard), place("list", "スレッド一覧", callbacks.onList));
   const threads = document.createElement("nav");
-  threads.setAttribute("aria-label", "スレッド");
-  scroll.append(threads);
+  threads.setAttribute("aria-label", "開いているスレッド");
+  scroll.append(places, threads);
   const { onSettings } = callbacks;
   const profile = createSidebarProfile(
     () => {
@@ -410,11 +428,6 @@ export function createSidebar(callbacks: {
           "open",
           "開いている",
           all.filter((thread) => thread.state === "open"),
-        ),
-        ...section(
-          "closed",
-          "閉じた",
-          all.filter((thread) => thread.state === "closed"),
         ),
       );
     },

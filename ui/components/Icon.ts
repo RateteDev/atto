@@ -16,8 +16,10 @@ import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text"
 import edit from "../assets/icons/edit.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
+import home from "../assets/icons/home.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
+import list from "../assets/icons/list.svg" with { type: "text" };
 import logout from "../assets/icons/logout.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
@@ -33,6 +35,8 @@ import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
 
 const sources = {
+  home,
+  list,
   menu: menu2,
   send: arrowUp,
   down: arrowDown,

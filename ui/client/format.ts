@@ -13,3 +13,12 @@ export function shortDate(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
+
+/** 一覧の更新時刻。1日以内は経った時間で、それより前は日時で示す。 */
+export function relativeTime(ms: number, now = Date.now()): string {
+  const minutes = Math.floor((now - ms) / 60_000);
+  if (minutes < 1) return "たった今";
+  if (minutes < 60) return `${minutes}分前`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}時間前`;
+  return formatTime(ms);
+}
