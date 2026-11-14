@@ -96,20 +96,12 @@
     stroke-width: 1;
   }
 
-  .file-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.25rem 0.75rem;
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    text-decoration: none;
+  /* 文の途中に書かれた添付の参照。プレビューは段落の下に出るので、ここは押せば開くリンクとして示すだけにする。 */
+  .attachment-link {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
     cursor: pointer;
-  }
-
-  .file-link > svg {
-    width: 18px;
-    height: 18px;
   }
 }
 
@@ -136,9 +128,6 @@
   .avatar:not(:has(img))[data-tone="5"] { background: var(--color-avatar-5); }
   .avatar:not(:has(img))[data-kind="human"] { background: var(--color-avatar-owner); }
 
-  .file-link {
-    border-radius: 999px;
-  }
 }
 
 @layer structure {

@@ -3,46 +3,12 @@ import { Marked } from "marked";
 import { renderMarkdownBody, renderPreparedBody } from "../article/body";
 import type { ZoomTarget } from "../article/figures";
 import { embedMarkdown } from "../article/markdown";
+import { createAttachmentPreview } from "../components/AttachmentPreview";
 import { createAttachmentTile } from "../components/AttachmentTray";
-import { createIcon } from "../components/Icon";
 import { call } from "./api";
+import { attachmentId, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
 import { mentionNames } from "./profiles";
 import type { Post } from "./types";
-
-// 添付は本文から attachments/<ID>/<名前> の相対パスで参照する。鍵付きで読み、ページ内のURLに替える。
-// attachment:<ID> は、サーバーが添付の応答で返す形で、これまでの所有者の投稿に残っている。投稿は直せないので読めるようにしておく。
-const ATTACHMENT = /^(?:attachments\/([\w]+)(?:\/[^?#]*)?|attachment:([\w]+))$/;
-const attachmentId = (ref: string | null) => {
-  const m = ref ? ATTACHMENT.exec(ref) : null;
-  return m ? (m[1] ?? m[2]) : null;
-};
-const blobUrls = new Map<string, Promise<string>>();
-function attachmentUrl(id: string): Promise<string> {
-  let p = blobUrls.get(id);
-  if (!p) {
-    p = fetch(`/api/attachments/${id}`).then(async (r) => URL.createObjectURL(await r.blob()));
-    blobUrls.set(id, p);
-  }
-  return p;
-}
-/** HTMLと文字の添付を開く先。画面が隔離した枠を渡す。 */
-let openDocument: ((name: string, file: Blob) => Promise<void>) | null = null;
-export function setDocumentOpener(opener: (name: string, file: Blob) => Promise<void>): void {
-  openDocument = opener;
-}
-
-/**
- * 添付を開く。HTMLと文字は隔離した枠で開き、そのほかは新しいタブで開く。
- * HTMLを新しいタブで開くと、このページと同じ出どころで動き、所有者のログイン状態でAPIを呼べてしまう。
- */
-async function openAttachment(id: string, name: string): Promise<void> {
-  const url = await attachmentUrl(id);
-  const file = await fetch(url).then((r) => r.blob());
-  if (/^text\//.test(file.type)) {
-    if (!openDocument) throw new Error("Document viewer is not set");
-    await openDocument(name, file);
-  } else window.open(url, "_blank");
-}
 
 /** 添付を上げ、本文に埋め込む行を返す。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
 export async function uploadAll(threadId: string, files: File[]): Promise<string[]> {
@@ -142,7 +108,7 @@ export function renderHumanBody(post: Post, zoom: (target: ZoomTarget) => void):
     tile.setAttribute("aria-label", image ? `${name}を拡大` : `${name}を開く`);
     const activate = async () => {
       const preview = tile.querySelector<HTMLImageElement>(".attachment-preview");
-      if (preview?.src) zoom({ kind: "image", source: preview.src, alt: name });
+      if (preview?.src) zoom({ kind: "image", source: preview.src, alt: name, download: () => downloadAttachment(id) });
       else await openAttachment(id, name);
     };
     tile.addEventListener("click", () => void activate());
@@ -168,6 +134,15 @@ export function renderHumanBody(post: Post, zoom: (target: ZoomTarget) => void):
   return wrap;
 }
 
+// 添付を指す画像や動画の src は、そのままでは鍵なしで読みに行き、attachment: の形では読めずに失敗する。
+// 消毒の段階で src を外して印に移し、描いたあとで鍵付きで読む。要素を作った時点で読み込みが始まるため、描いた後に外すのでは遅い。
+DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+  const src = node.getAttribute?.("src");
+  if (!src || !attachmentId(src) || !/^(IMG|VIDEO|SOURCE)$/.test(node.nodeName)) return;
+  node.removeAttribute("src");
+  node.setAttribute("data-attachment-src", src);
+});
+
 // エージェントの本文。描画準備があればyomiloの描画で、無ければ通常のMarkdownで描く。
 const marked = new Marked({ gfm: true, breaks: true });
 export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void): HTMLElement {
@@ -191,27 +166,62 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
     input.disabled = true;
   }
   highlightMentions(div);
-  for (const el of div.querySelectorAll<HTMLImageElement | HTMLVideoElement | HTMLSourceElement>("img[src], video[src], source[src]")) {
-    const id = attachmentId(el.getAttribute("src"));
+  const placements: Placement[] = [];
+  for (const el of div.querySelectorAll<HTMLImageElement | HTMLVideoElement | HTMLSourceElement>(
+    "img[src], video[src], source[src], [data-attachment-src]",
+  )) {
+    const id = attachmentId(el.getAttribute("src") ?? el.dataset.attachmentSrc ?? null);
     if (!id) continue;
+    // yomiloの図は拡大の仕組みを持つのでそのままにし、Markdownの画像は添付のプレビューにそろえる。
+    if (el instanceof HTMLImageElement && !el.closest("figure")) {
+      placements.push({ ref: el, preview: createAttachmentPreview(id, el.alt || "画像") });
+      continue;
+    }
     el.removeAttribute("src");
     void attachmentUrl(id).then((u) => (el.src = u));
   }
   for (const a of div.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     const id = attachmentId(a.getAttribute("href"));
     if (id) {
-      a.classList.add("file-link");
-      a.prepend(createIcon("file"));
+      const name = a.textContent?.trim() || "添付";
       a.removeAttribute("href");
+      a.classList.add("attachment-link");
       a.tabIndex = 0;
-      const name = a.textContent ?? "添付";
+      a.setAttribute("role", "button");
       a.addEventListener("click", () => void openAttachment(id, name));
+      placements.push({ ref: a, preview: createAttachmentPreview(id, name) });
     } else if (/^https?:/.test(a.getAttribute("href") ?? "")) {
       a.target = "_blank";
       a.rel = "noopener noreferrer";
     }
   }
+  placePreviews(placements);
   return div;
+}
+
+type Placement = { ref: HTMLElement; preview: HTMLElement };
+
+/**
+ * 添付は必ずプレビューかカードで見せる。段落に添付だけが書かれていれば、段落をプレビューに置き換える。
+ * 文の途中に書かれていれば、文を切らないよう参照はそのまま残し、その段落（箇条書きなら項目、表なら表）のすぐ下に置く。
+ * 同じ段落に複数あれば、書かれた順に並べる。
+ */
+function placePreviews(placements: Placement[]): void {
+  placements.sort((a, b) => (a.ref.compareDocumentPosition(b.ref) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  const groups = new Map<Element, Placement[]>();
+  for (const p of placements) {
+    const block = p.ref.closest("table, li, p, blockquote, h1, h2, h3, h4, h5, h6");
+    if (!block) p.ref.replaceWith(p.preview);
+    else groups.set(block, [...(groups.get(block) ?? []), p]);
+  }
+  for (const [block, items] of groups) {
+    const refs = new Set<Node>(items.map((p) => p.ref));
+    const previews = items.map((p) => p.preview);
+    const onlyAttachments = block.tagName === "P" && [...block.childNodes].every((n) => refs.has(n) || n.nodeName === "BR" || !n.textContent?.trim());
+    if (onlyAttachments) block.replaceWith(...previews);
+    else if (block.tagName === "LI") block.append(...previews);
+    else block.after(...previews);
+  }
 }
 
 // 一覧や検索の抜粋。Markdownの記号を出さず、画像は[画像]、表は値だけにする。

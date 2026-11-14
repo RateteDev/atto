@@ -1,7 +1,8 @@
 import { createIcon } from "../components/Icon";
 
 export type ZoomTarget =
-  | { kind: "image"; source: string; alt: string }
+  /** download は添付の画像だけが持ち、拡大の画面の右上に保存のボタンを出す。 */
+  | { kind: "image"; source: string; alt: string; download?: () => void }
   | { kind: "svg"; markup: SVGSVGElement };
 
 /** 比率は属性で渡されるため、画像が届く前から場所を確保できるようCSSの値へ移す。 */

@@ -46,13 +46,10 @@
     width: 100%;
   }
 
-  .figure-viewer-close {
+  .figure-viewer-header {
     position: absolute;
-    top: calc(var(--inset-top) + 1.25rem);
-    right: 1rem;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--color-border);
-    background: var(--color-button);
+    top: var(--inset-top);
+    right: var(--inset-right);
+    left: var(--inset-left);
   }
 }
