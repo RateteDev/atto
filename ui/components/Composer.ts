@@ -36,25 +36,20 @@ const PICKERS: { icon: IconName; label: string; className: string; accept?: stri
 export function createComposer(onSend: (text: string, files: File[]) => Promise<void>, recentAuthors: () => string[]): Composer {
   const composer = document.createElement("section");
   composer.className = "composer";
-  composer.dataset.expanded = "false";
   composer.setAttribute("aria-label", "投稿の入力");
   let sending = false;
-  let textExpanded = false;
   let nextId = 0;
   let files: Draft["files"] = [];
 
   const submit = createIconButton("send", "送信", "composer-button composer-submit");
-  const input = createAutoGrowingTextarea(updateSubmit, (expanded) => {
-    textExpanded = expanded;
-    updateLayout();
-  });
+  const input = createAutoGrowingTextarea(updateSubmit);
   const tray = createAttachmentTray((id) => {
     const removed = files.find((item) => item.attachment.id === id);
     if (typeof removed?.attachment.previewUrl === "string") URL.revokeObjectURL(removed.attachment.previewUrl);
     files = files.filter((item) => item !== removed);
     syncFiles();
   });
-  const mentions = createMentionSuggestions(input.element, recentAuthors, updateLayout);
+  const mentions = createMentionSuggestions(input, recentAuthors, updateLayout);
   // 候補と添付の列は、文字の欄の上の同じ段に積む。
   const top = document.createElement("div");
   top.className = "composer-top";
@@ -69,10 +64,10 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   highlight.setAttribute("aria-hidden", "true");
   const field = document.createElement("div");
   field.className = "composer-field";
-  field.append(highlight, input.element);
+  field.append(highlight, input);
 
   function renderHighlight(): void {
-    const text = input.element.value;
+    const text = input.value;
     const pattern = mentionPattern();
     const parts: (string | Node)[] = [];
     let last = 0;
@@ -89,20 +84,18 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     // 末尾の改行は、後ろに文字が無いと行として描かれず、文字の欄と行の数がずれる。
     parts.push(`${text.slice(last)} `);
     highlight.replaceChildren(...parts);
-    highlight.scrollTop = input.element.scrollTop;
+    highlight.scrollTop = input.scrollTop;
   }
-  input.element.addEventListener("scroll", () => (highlight.scrollTop = input.element.scrollTop), { passive: true });
+  input.addEventListener("scroll", () => (highlight.scrollTop = input.scrollTop), { passive: true });
   onProfilesChange(renderHighlight);
 
-  /** 上の段に候補か添付の列を持つ間は、入力中と同じ縦に積んだ形にする。 */
+  /** 候補か添付の列を持つ間は、文字の欄の上に段を足す。 */
   function updateLayout(): void {
-    const hasTop = files.length > 0 || mentions.isOpen();
-    composer.dataset.expanded = String(textExpanded || hasTop);
-    composer.dataset.top = String(hasTop);
+    composer.dataset.top = String(files.length > 0 || mentions.isOpen());
   }
 
   function hasContent(): boolean {
-    return input.element.value.trim().length > 0 || files.length > 0;
+    return input.value.trim().length > 0 || files.length > 0;
   }
 
   /** 文字の欄の中身が変わるたびに呼ぶ。打ったときも、書きかけを入れ替えたときも、送って空にしたときもここを通る。 */
@@ -131,24 +124,23 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   async function send(): Promise<void> {
     if (sending || !hasContent()) return;
     sending = true;
-    input.element.readOnly = true;
+    input.readOnly = true;
     updateSubmit();
     try {
-      await onSend(input.element.value.trim(), files.map((item) => item.file));
+      await onSend(input.value.trim(), files.map((item) => item.file));
       for (const item of files) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
       files = [];
-      input.element.value = "";
-      input.element.blur();
+      input.value = "";
+      input.blur();
     } finally {
       sending = false;
-      input.element.readOnly = false;
-      input.refresh();
+      input.readOnly = false;
       syncFiles();
     }
   }
 
   submit.addEventListener("click", () => void send());
-  input.element.addEventListener("keydown", (event) => {
+  input.addEventListener("keydown", (event) => {
     if (event.isComposing) return;
     const plain = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
     if (plain && (event.key === "Enter" || event.key === "Tab") && mentions.acceptFirst()) {
@@ -166,7 +158,7 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     }
   });
   // 画像だけを写したときは添付にする。文字も一緒に写っているとき（文書から写したときなど）は、文字として貼る。
-  input.element.addEventListener("paste", (event) => {
+  input.addEventListener("paste", (event) => {
     const data = event.clipboardData;
     if (!data || data.files.length === 0 || data.types.includes("text/plain")) return;
     event.preventDefault();
@@ -191,7 +183,7 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     tools.append(button);
     return picker;
   });
-  // 押下で入力欄のフォーカスが外れると、操作列が畳まれて位置が動き、clickが届かないため、フォーカスを動かさない。
+  // 押下で文字の欄のフォーカスが外れるとキーボードが閉じ、画面の高さが変わってclickが届かないことがあるので、フォーカスを動かさない。
   for (const button of [...tools.querySelectorAll("button"), submit]) {
     button.addEventListener("pointerdown", (event) => event.preventDefault());
   }
@@ -200,21 +192,19 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   return {
     element: composer,
     setPlaceholder(text) {
-      input.element.placeholder = text;
-      input.element.setAttribute("aria-label", text);
+      input.placeholder = text;
+      input.setAttribute("aria-label", text);
     },
     takeDraft() {
-      const draft = { text: input.element.value, files };
+      const draft = { text: input.value, files };
       files = [];
-      input.element.value = "";
-      input.refresh();
+      input.value = "";
       syncFiles();
       return draft;
     },
     restoreDraft(draft) {
       files = draft.files;
-      input.element.value = draft.text;
-      input.refresh();
+      input.value = draft.text;
       syncFiles();
     },
   };

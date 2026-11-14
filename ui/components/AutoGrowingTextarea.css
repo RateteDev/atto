@@ -5,7 +5,8 @@
     field-sizing: content;
     min-height: 1.75rem;
     max-height: min(35dvh, 15rem);
-    padding: 0;
+    /* 1行分の高さから伸ばす。ChatGPTの実機と同じく、文字のすぐ下に操作の列が来る。 */
+    padding: 0 0.625rem;
     overflow-y: auto;
     resize: none;
     border: 0;
@@ -13,11 +14,6 @@
     color: var(--color-text);
     font-size: 1.125rem;
     line-height: 1.5;
-  }
-
-  /* 入力中も1行分の高さから伸ばす。ChatGPTの実機と同じく、文字のすぐ下に操作の列が来る。 */
-  .composer-input[data-expanded="true"] {
-    padding-inline: 0.625rem;
   }
 
   .composer-input::placeholder {
