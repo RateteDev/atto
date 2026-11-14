@@ -15,8 +15,11 @@ export type MentionSuggestions = {
  */
 const PARTIAL = /(?:^|[^\p{L}\p{N}_])([@＠])([^\s@＠]*)$/u;
 
+/** 入力欄が高くなりすぎないよう、一度に出すのはここまで。ほかの相手は名前を打って絞り込めば出る。 */
+const MAX_CANDIDATES = 3;
+
 /**
- * 入力欄の上に並べる@呼びかけの候補。呼べるのはエージェントで、このスレッドで最近書いた順に先に出す。
+ * 入力欄の上に縦に並べる@呼びかけの候補。呼べるのはエージェントで、このスレッドで最近書いた順に先に出す。
  * 押すと「@名前 」を入れる。サーバーは名前の後ろに続く文字を区切りとして見ないので、空白を足して書き続けられるようにする。
  */
 export function createMentionSuggestions(
@@ -49,6 +52,7 @@ export function createMentionSuggestions(
     return agentProfiles()
       .filter((p) => p.name.toLowerCase().startsWith(query))
       .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
+      .slice(0, MAX_CANDIDATES)
       .map((p) => p.name);
   }
 
