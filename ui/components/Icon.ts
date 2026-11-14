@@ -21,6 +21,7 @@ import download from "../assets/icons/download.svg" with { type: "text" };
 import fileGeneric from "../assets/icons/file.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import fileZip from "../assets/icons/file-zip.svg" with { type: "text" };
+import folder from "../assets/icons/folder.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
 import home from "../assets/icons/home.svg" with { type: "text" };
 import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
@@ -75,6 +76,7 @@ const sources = {
   file: fileText,
   fileGeneric,
   fileZip,
+  folder,
   download,
   plugin: plug,
   archive,
