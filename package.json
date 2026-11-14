@@ -22,8 +22,6 @@
   },
   "scripts": {
     "dev": "bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0",
-    "projects:sync": "bun tools/projects.ts",
-    "agent-launcher": "bun tools/agent-launcher.ts",
     "login": "bun tools/login.ts",
     "dev:logins": "bun tools/dev-logins.ts",
     "build:ui": "bun build ui/main.ts --outdir public --minify --target browser",

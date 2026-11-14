@@ -3,7 +3,7 @@ import { type Hub, openFeed } from "./hub";
 
 export type WaitEnv = { DB: D1Database; HUB: DurableObjectNamespace<Hub> };
 
-// 自分に関わる新しい投稿が来るまで待つ。先に配信へ繋いでから確かめるので、その間の投稿を取りこぼさない。
+// 自分を@で呼ぶ新しい投稿が来るまで待つ。先に配信へ繋いでから確かめるので、その間の投稿を取りこぼさない。
 // onTick は20秒ごとに呼ばれ、MCPの進捗通知を送って、クライアントの時間切れと途中の経路の切断を防ぐ。
 export async function waitForEvents(
   env: WaitEnv,
@@ -13,12 +13,12 @@ export async function waitForEvents(
   timeoutMs: number,
   onTick?: (elapsedMs: number) => Promise<void>,
   signal?: AbortSignal,
-): Promise<db.Post[]> {
+): Promise<db.Mention[]> {
   const ws = await openFeed(env.HUB);
   const started = Date.now();
   try {
     for (;;) {
-      const found = await db.eventsFor(env.DB, me, after, threadId);
+      const found = await db.mentionsFor(env.DB, me, after, threadId);
       if (found.length > 0) return found;
       const left = timeoutMs - (Date.now() - started);
       if (left <= 0 || signal?.aborted) return [];

@@ -5,7 +5,7 @@ import { type PreparedBody, prepareBody, type YomiloApi } from "../article/prepa
 import { CC_GOALS, CC_R2, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
-type Thread = { id: string; project: string | null; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
+type Thread = { id: string; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; thread_id: string; name: string; mime: string; blob: Blob };
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
 
@@ -15,7 +15,6 @@ export function setProfiles(p: typeof profiles) {
   profiles = p;
 }
 const AGENTS = ["claude-code", "codex"] as const;
-const DEMO_PROJECTS = ["RateteDev/harness-settings", "RateteDev/meply", "threads"];
 const threads = new Map<string, Thread>();
 const posts: Post[] = [];
 const attachments = new Map<string, Attachment>();
@@ -80,8 +79,8 @@ async function addPost(threadId: string, author: string, body: string, at = Date
   return p;
 }
 
-function createThread(project: string | null, by: string, at = Date.now()): Thread {
-  const t: Thread = { id: newId("th"), project, state: "open", created_by: by, created_at: at, updated_at: at };
+function createThread(by: string, at = Date.now()): Thread {
+  const t: Thread = { id: newId("th"), state: "open", created_by: by, created_at: at, updated_at: at };
   threads.set(t.id, t);
   return t;
 }
@@ -139,12 +138,9 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     if (!q) return json([]);
     return json(posts.filter((p) => p.body.includes(q)).reverse().slice(0, 50).map((p) => ({ ...p, first_body: firstBody(p.thread_id) })));
   }
-  if (parts[0] === "projects") return json(DEMO_PROJECTS);
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return json(summaries(url.searchParams.get("state") ?? "open"));
-    const { project } = await body();
-    if (!project?.trim()) return json({ error: "project is required" }, 400);
-    return json({ thread: createThread(project.trim(), ME) });
+    return json({ thread: createThread(ME) });
   }
   if (parts[0] === "threads" && parts[1]) {
     const t = threads.get(parts[1]);
@@ -218,7 +214,7 @@ export async function seed(diagramPng: string) {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 
-  const t1 = createThread("RateteDev/harness-settings", ME, t0);
+  const t1 = createThread(ME, t0);
   const diagram = { id: newId("at"), thread_id: t1.id, name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
   attachments.set(diagram.id, diagram);
   await addPost(t1.id, ME, "ADR規約をなくしたいです。\nレビューが重く、真意はやり取りの原文にいちばん残ると考えています。\n@claude-code 目的を分解してください。", t0);
@@ -226,12 +222,12 @@ export async function seed(diagramPng: string) {
   await addPost(t1.id, ME, OWNER_WAIT, t0 + 20 * min);
   await addPost(t1.id, "codex", CODEX_LIMITS, t0 + 26 * min);
 
-  const t2 = createThread("RateteDev/meply", "claude-code", t0 + 40 * min);
+  const t2 = createThread("claude-code", t0 + 40 * min);
   await addPost(t2.id, "claude-code", CC_R2, t0 + 40 * min);
   await addPost(t2.id, ME, "問題ありません。\n失敗を隠さない方針で進めてください。", t0 + 52 * min);
   await addPost(t2.id, "claude-code", "了解です。\n実装して手元の検査を通しました。", t0 + 70 * min);
 
-  const t3 = createThread("threads", ME, t0 - 1440 * min);
+  const t3 = createThread(ME, t0 - 1440 * min);
   await addPost(t3.id, ME, "「認証」で検索しても出てきません。", t0 - 1440 * min);
   await addPost(t3.id, "codex", CODEX_SEARCH, t0 - 1420 * min);
   await addPost(t3.id, ME, "見つかるようになりました。\nありがとう。", t0 - 1400 * min);
