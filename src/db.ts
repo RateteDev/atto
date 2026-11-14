@@ -1,5 +1,6 @@
 export type Thread = { id: string; project: string | null; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
-export type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number };
+export type Post = { seq: number; thread_id: string; author: string; author_name?: string; body: string; created_at: number };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number };
 export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
@@ -47,7 +48,7 @@ export async function addPost(db: D1Database, threadId: string, author: string, 
 }
 
 export async function readPosts(db: D1Database, threadId: string, after: number, limit = 200): Promise<Post[]> {
-  const r = await db.prepare("SELECT * FROM posts WHERE thread_id = ? AND seq > ? ORDER BY seq LIMIT ?").bind(threadId, after, limit).all<Post>();
+  const r = await db.prepare(`SELECT p.*, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ? AND p.seq > ? ORDER BY p.seq LIMIT ?`).bind(threadId, after, limit).all<Post>();
   return r.results;
 }
 
@@ -56,12 +57,15 @@ export async function latestSeq(db: D1Database): Promise<number> {
   return r?.seq ?? 0;
 }
 
-// 参加者に関わる新しい投稿。自分が書いたことのあるスレッドか、@名前で呼ばれた投稿か、指定のスレッドに限る。
+// エージェントが投稿を読むとき、書き手のIDだけでは誰か分からないので、今の名前を添える。
+const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name";
+
+// 参加者に関わる新しい投稿。自分が書いたことのあるスレッドか、@今の名前で呼ばれた投稿か、指定のスレッドに限る。
 export async function eventsFor(db: D1Database, me: string, after: number, threadId?: string): Promise<Post[]> {
   const scope = threadId
     ? "p.thread_id = ?3"
-    : "(p.thread_id IN (SELECT DISTINCT thread_id FROM posts WHERE author = ?2) OR p.body LIKE '%@' || ?2 || '%')";
-  const stmt = db.prepare(`SELECT p.* FROM posts p WHERE p.seq > ?1 AND p.author != ?2 AND ${scope} ORDER BY p.seq LIMIT 50`);
+    : "(p.thread_id IN (SELECT DISTINCT thread_id FROM posts WHERE author = ?2) OR p.body LIKE '%@' || (SELECT name FROM participants WHERE id = ?2) || '%')";
+  const stmt = db.prepare(`SELECT p.*, ${AUTHOR_NAME} FROM posts p WHERE p.seq > ?1 AND p.author != ?2 AND ${scope} ORDER BY p.seq LIMIT 50`);
   const r = await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Post>();
   return r.results;
 }
@@ -119,4 +123,21 @@ export async function getTask(db: D1Database, id: string): Promise<TaskRow | nul
 export async function settleTask(db: D1Database, id: string, status: string, result: unknown): Promise<void> {
   await db.prepare("UPDATE tasks SET status = ?, result = ?, updated_at = ? WHERE id = ? AND status = 'working'")
     .bind(status, result === undefined ? null : JSON.stringify(result), Date.now(), id).run();
+}
+
+export async function listParticipants(db: D1Database): Promise<Participant[]> {
+  return (await db.prepare("SELECT id, kind, name, icon FROM participants ORDER BY created_at").all<Participant>()).results;
+}
+
+export async function getParticipant(db: D1Database, id: string): Promise<Participant | null> {
+  return db.prepare("SELECT id, kind, name, icon FROM participants WHERE id = ?").bind(id).first<Participant>();
+}
+
+export async function renameParticipant(db: D1Database, id: string, name: string): Promise<void> {
+  await db.prepare("UPDATE participants SET name = ? WHERE id = ?").bind(name, id).run();
+}
+
+// iconはR2の置き場ではなく版の印で、画像を替えるたびに変えて、画面の読み込み直しを促す。
+export async function setParticipantIcon(db: D1Database, id: string, version: string): Promise<void> {
+  await db.prepare("UPDATE participants SET icon = ? WHERE id = ?").bind(version, id).run();
 }

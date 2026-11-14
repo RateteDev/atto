@@ -10,3 +10,9 @@ ui/demo/yomilo/wasm-gz.ts
 tools/*/out/
 tools/manual/claude-code-mcp.json
 worker-configuration.d.ts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.kotlin/
+android/.kotlin/

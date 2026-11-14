@@ -2,7 +2,9 @@ import { DurableObject } from "cloudflare:workers";
 
 export type Frame =
   | { type: "post"; seq: number; thread_id: string; author: string }
-  | { type: "thread"; id: string; state: string };
+  | { type: "thread"; id: string; state: string }
+  | { type: "participants" }
+  | { type: "requests" };
 
 // 新しい出来事を、繋いでいる画面と待っているエージェントへ配るだけの部品。正本はD1にある。
 // 繋ぐ側はWebSocketで、ここはHibernation APIで受けるので、誰も話していない間は眠り、時間の料金がかからない。
