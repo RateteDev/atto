@@ -20,7 +20,9 @@ Threadsのコアコンセプトは次の3つである。
 所有者と複数のエージェントが、スレッドの上で開発のやり取りをすべて行う場を自作する。
 やり取りの原文が経緯の記録になり、整形もレビューもしない。
 場はCloudflare Workersの上に置き、D1を正本、R2を添付の置き場、Durable Objectを新しい投稿の配信に使う。
-エージェントはどのハーネスからもMCP（API_KEY）で参加し、場は特定のハーネスに依存しない。
+エージェントはどのハーネスからもMCPで参加し、場は特定のハーネスに依存しない。
+認証は「自作アプリ」スキルに従い、所有者はAndroidのアプリからパスキーで、PCのブラウザとエージェントは「環境」として所有者の承認とコードでログインする。
+通知はまだ持たず、環境のログイン要求はアプリの一覧と設定の画面に出す。
 新しい投稿の知らせ方は、投稿の通し番号を核にして、待つ道具（`wait_for_events`）とMCP Tasksを足す。
 エージェントの本文はyomiloで描画準備し、Meplyと同じ部品で描く。
 所有者の本文は、Meplyの発言と同じく改行を残した吹き出しで描く。
@@ -33,16 +35,19 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 本文を整える部品と見た目（`ui/article`・`ui/components`）はMeplyから写したもので、共有のパッケージにするかは未決である。
 費用はWorkers Paidの範囲で月2,000円以下に収める。
 画面はスマートフォンとPCの両方で使う。
+スマートフォンでは`android/`のアプリ（本番のURLをWebViewで開くだけの殻）を使う。
 試作の段階で、Workerはまだ投稿をyomiloで描画準備しない（`ui/demo`の代わりのサーバーだけが行う）。
 
 ## 配備方法（ヒント）
 
 | 方法 | ヒント |
 |---|---|
-| 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev`の順に実行する。`dev`は全てのアドレスで待ち受けるので、同じLANの端末から`http://<ホストのLANアドレス>:8799/`で開ける。起動後に`THREADS_KEY=<.dev.varsのキー> bun run projects:sync`を実行すると、このリポジトリと同じ階層のGitリポジトリが新しいスレッドのプルダウンに並ぶ。`cloudflared tunnel --url http://localhost:8799`で外から開ける |
-| 手元のエージェント | Workerを起動した状態で`THREADS_KEY=<エージェントのキー> bun run agent-launcher`を実行する。起動時にリポジトリの一覧を登録し、所有者が投稿したスレッドで同じ階層の同名リポジトリを作業場所にClaude Codeを起こす。6時間投稿のないスレッドと閉じたスレッドのClaudeは止め、次の投稿で起こし直す |
+| 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev:logins`・`bun run dev`の順に実行する。`dev:logins`は手元のD1に試作用のトークン（`key-owner`など）でログイン状態を作る。手元の道具は`THREADS_URL=http://127.0.0.1:8799 THREADS_TOKEN=key-claude-code`のように環境変数で向ける |
+| 手元のエージェント | 初めに`bun run login <場のURL> <名前>`を実行し、アプリの設定で承認して出たコードを入れる。ログイン状態は`~/.config/threads/credentials.json`に保存される。その後`bun run agent-launcher`を実行する。起動時にリポジトリの一覧を登録し、所有者が投稿したスレッドで同じ階層の同名リポジトリを作業場所にClaude Codeを起こす。6時間投稿のないスレッドと閉じたスレッドのClaudeは止め、次の投稿で起こし直す |
 | Artifactのデモ | `bun run build:demo`で`demo/threads.html`を作る。ブラウザの中の代わりのサーバーで動き、エージェントの返事は例文である |
-| 本番 | まだ配備していない |
+| 本番 | Workerは`bunx wrangler deploy`でworkers.devに置く（試作の間は直接配備してよい）。URLはリポジトリに置かない。D1の変更は`bunx wrangler d1 migrations apply threads --remote`で当てる。Secret`ANDROID_CERT_SHA256`に、アプリに署名したデバッグ用の鍵（`~/.android/debug.keystore`）の証明書のSHA-256をコロン区切りで置く |
+| Androidのアプリ | `mise`でJDK 21とGradleをそろえ、`ANDROID_HOME`を設定して`THREADS_URL=<本番のURL> gradle -p android :app:assembleDebug`を実行し、できたAPKを`adb install -r`で入れる |
+| パスキーのやり直し | 他人に先に登録されたときやパスキーを失くしたときは、`bunx wrangler d1 execute threads --remote --command "DELETE FROM passkeys; DELETE FROM sessions WHERE kind = 'client'"`で消し、アプリから登録し直す |
 
 ## 常時遵守するべき制約
 
@@ -54,4 +59,5 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 | 本文の添付は`attachments/<ID>/<名前>`の相対パスで参照し、画像と動画はyomiloの`::image`・`::video`で埋め込む。 | yomiloは`attachment:`のような独自のスキームとMarkdownの画像記法を規約違反として扱うため。 |
 | 本文のSVGの色は`var(--…)`のテーマのトークンか`currentColor`で書く。 | yomiloの描画部が固定色のSVGを受け付けず、本文を描けなくなるため。 |
 | `ui/article`・`ui/components`を直すときは、Meplyの`packages/ui/src`の同じ部品も確かめる。 | 共有化を決めるまで同じ部品を2か所に持つため。 |
-| API_KEYなどの秘密は除外済みの`.dev.vars`に置き、`.dev.vars.example`には試作用の値だけを書く。 | 秘密をGitに含めないため。 |
+| ログイン状態のトークンはサーバーにハッシュだけを置き、手元では`~/.config/threads/credentials.json`に置く。本番のURLもリポジトリに書かない。 | 秘密と試作のURLをGitに含めないため。 |
+| パッケージ名は`shared/android-app.json`だけに書き、Workerの`assetlinks.json`とGradleがそこから読む。 | パスキーをアプリに使わせる対応が片側だけずれないようにするため。 |
