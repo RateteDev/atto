@@ -26,6 +26,7 @@ export const knowsProfile = (id: string) => profiles.has(id);
 export const profileOf = (id: string): Profile => profiles.get(id) ?? { id, kind: "agent", name: id, icon_url: null };
 export const displayName = (id: string) => profileOf(id).name;
 export const isHuman = (id: string) => profileOf(id).kind === "owner";
+export const agentProfiles = () => [...profiles.values()].filter((p) => p.kind === "agent");
 
 /**
  * 本文の@呼びかけになる名前。エージェントはサーバーが起こすときと同じく今の名前で呼ばれ、

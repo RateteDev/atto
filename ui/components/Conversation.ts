@@ -12,6 +12,8 @@ export type Conversation = {
   clear: () => void;
   /** まだ出していない投稿を末尾へ足す。stickなら最下部へ送る。 */
   append: (posts: readonly Post[], stick: boolean) => void;
+  /** 書き込んだ参加者のID。最近書いた順。 */
+  authors: () => string[];
   /** 出している最後の投稿の番号。 */
   last: () => number;
   /** 最下部を見ているか。 */
@@ -31,6 +33,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void): Conversa
   list.className = "posts";
   scroller.append(list);
   let last = 0;
+  let authors: string[] = [];
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   // 画像が後から読み込まれて高さが変わっても、最下部を見ていたなら最下部に留める。
@@ -71,6 +74,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void): Conversa
     clear() {
       list.replaceChildren();
       last = 0;
+      authors = [];
       stick = true;
     },
     append(posts, toBottom) {
@@ -78,9 +82,11 @@ export function createConversation(zoom: (target: ZoomTarget) => void): Conversa
         if (p.seq <= last) continue;
         list.append(renderPost(p));
         last = p.seq;
+        authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       if (toBottom) scroller.scrollTop = scroller.scrollHeight;
     },
+    authors: () => authors,
     last: () => last,
     nearBottom,
     reveal(seq) {
