@@ -1,25 +1,29 @@
 @layer structure {
+  /* 触っていないときも、文字の欄を上の行、ボタンを下の行に置く2行の形にする。上下の余白は、ChatGPTの実機の画面で測った文字と送信ボタンの位置に合わせる。 */
   .composer {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) 36px;
+    /* 縮められるのは文字の欄の行だけにする。フッターが画面の残りより高くなると、文字の欄が縮んで中でスクロールする。 */
+    grid-template-rows: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.5rem;
-    min-height: 48px;
-    padding: 0.4375rem;
+    gap: 0.4375rem 0.5rem;
+    padding: 1.0625rem 0.4375rem 0.3125rem;
     border: 1px solid var(--color-border);
     background: var(--color-composer);
   }
 
   .composer-field {
     position: relative;
-    grid-column: 2;
+    grid-column: 1 / -1;
     grid-row: 1;
+    height: 100%;
     min-width: 0;
   }
 
   /* 文字の欄の文字は透明にし、裏の層が同じ位置に同じ文字を描く。折り返しの位置がずれないよう、字の形と余白をそろえる。 */
   .composer-field > textarea.composer-input {
     position: relative;
+    height: 100%;
     background: transparent;
     color: transparent;
     caret-color: var(--color-text);
@@ -30,17 +34,13 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    padding: 0;
+    padding: 0 0.625rem;
     color: var(--color-text);
     font-size: 1.125rem;
     line-height: 1.5;
     white-space: pre-wrap;
     overflow-wrap: break-word;
     pointer-events: none;
-  }
-
-  .composer-field:has(> textarea[data-expanded="true"]) > .composer-highlight {
-    padding-inline: 0.625rem;
   }
 
   .composer-field:has(> textarea[readonly]) > .composer-highlight {
@@ -54,7 +54,7 @@
   .composer-tools {
     display: flex;
     grid-column: 1;
-    grid-row: 1;
+    grid-row: 2;
     align-items: center;
     gap: 0.25rem;
   }
@@ -74,7 +74,7 @@
 
   .composer-submit {
     grid-column: 3;
-    grid-row: 1;
+    grid-row: 2;
     width: 32px;
     height: 32px;
     justify-self: center;
@@ -85,32 +85,6 @@
   .composer-submit:disabled {
     background: var(--color-segment);
     color: var(--color-muted);
-  }
-
-  /* 入力中の上下の余白は、ChatGPTの実機の画面で測った文字と送信ボタンの位置に合わせる。 */
-  .composer[data-expanded="true"] {
-    padding-top: 1.0625rem;
-    padding-bottom: 0.3125rem;
-    row-gap: 0.4375rem;
-  }
-
-  /* 縮められるのは文字の欄の行だけにする。フッターが画面の残りより高くなると、文字の欄が縮んで中でスクロールする。 */
-  .composer[data-expanded="true"] {
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  .composer[data-expanded="true"] > .composer-field {
-    grid-column: 1 / -1;
-    height: 100%;
-  }
-
-  .composer[data-expanded="true"] > .composer-field > textarea {
-    height: 100%;
-  }
-
-  .composer[data-expanded="true"] > .composer-tools,
-  .composer[data-expanded="true"] > button {
-    grid-row: 2;
   }
 
   /* 候補か添付の列が1行目に入る。上の余白は列の分だけ詰める。 */
