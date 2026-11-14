@@ -1,18 +1,22 @@
 package dev.ratete.itoguchi
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.util.Log
 import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -23,6 +27,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import java.net.URLDecoder
 
 /**
  * 場の画面をWebViewでそのまま開くだけの殻。画面・ログイン状態・パスキーはWeb側が持ち、ここは持たない。
@@ -58,6 +63,8 @@ class MainActivity : ComponentActivity() {
             settings.userAgentString = "${settings.userAgentString} ItoguchiAndroid"
             webViewClient = AppClient()
             webChromeClient = FilePicker()
+            // 画面の保存のボタンは、添付を attachment の指定で返すURLへ移る。WebViewは自分では保存しないので、端末の保存の仕組みに渡す。
+            setDownloadListener { url, userAgent, disposition, mime, _ -> download(url, userAgent, disposition, mime) }
         }
         enableWebAuthentication(web)
         CookieManager.getInstance().setAcceptCookie(true)
@@ -98,6 +105,29 @@ class MainActivity : ComponentActivity() {
         }
         insetsScript = script
         web.evaluateJavascript(script, null)
+    }
+
+    /**
+     * 添付を「ダウンロード」フォルダへ保存する。DownloadManagerはWebViewとは別に取りに行くので、ログイン状態のCookieを付けて渡す。
+     * 「ダウンロード」フォルダへの保存は、Android 10以降は許可なしでできる。
+     */
+    private fun download(url: String, userAgent: String, disposition: String, mime: String) {
+        val name = fileNameOf(disposition) ?: URLUtil.guessFileName(url, disposition, mime)
+        val request = DownloadManager.Request(Uri.parse(url))
+            .addRequestHeader("User-Agent", userAgent)
+            .setMimeType(mime)
+            .setTitle(name)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
+        getSystemService(DownloadManager::class.java).enqueue(request)
+        Toast.makeText(this, "${name}を保存しています", Toast.LENGTH_SHORT).show()
+    }
+
+    /** URLUtil.guessFileName は版によって filename* を読まず、日本語の名前が崩れるので、サーバーが付ける filename* を先に読む。 */
+    private fun fileNameOf(disposition: String): String? {
+        val encoded = Regex("""filename\*=UTF-8''([^;]+)""", RegexOption.IGNORE_CASE).find(disposition)?.groupValues?.get(1) ?: return null
+        return URLDecoder.decode(encoded.trim(), "UTF-8").replace('/', '_').ifBlank { null }
     }
 
     private fun enableWebAuthentication(view: WebView) {
