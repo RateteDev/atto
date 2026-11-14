@@ -16,8 +16,10 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebSettingsCompat
@@ -30,6 +32,8 @@ import androidx.webkit.WebViewFeature
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
+    /** 最後に測った余白をページへ渡す式。ページを読み直すと消えるため、読み終えるたびに渡し直す。 */
+    private var insetsScript: String? = null
     private val origin = Uri.parse(BuildConfig.APP_URL)
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -40,12 +44,16 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Meplyのアプリと同じく、システムバーは画面の背景と同じ黒にし、アイコンは暗い背景に合わせて明るくする。
+        val bars = SystemBarStyle.dark(Color.BLACK)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
 
         web = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // Meplyのアプリと同じく、端末の文字の大きさで画面の寸法が崩れないようにする。
+            settings.textZoom = 100
             // 画面はこの印でアプリだと知り、パスキーのログインを出す。
             settings.userAgentString = "${settings.userAgentString} ItoguchiAndroid"
             webViewClient = AppClient()
@@ -54,22 +62,42 @@ class MainActivity : ComponentActivity() {
         enableWebAuthentication(web)
         CookieManager.getInstance().setAcceptCookie(true)
 
-        // 端から端まで描くので、システムバーとキーボードの分だけ内側に寄せる。
-        val frame = FrameLayout(this).apply { addView(web) }
-        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            WindowInsetsCompat.CONSUMED
+        // 画面はMeplyと同じく端から端まで描き、システムバーとキーボードの分はページのCSSの --inset-* で避ける。
+        // キーボードの分をWebViewにも渡すと、WebViewが見える領域を縮めて二重に避けるため、WebViewには渡さない。
+        ViewCompat.setOnApplyWindowInsetsListener(web) { view, insets ->
+            pushInsets(
+                insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()),
+                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
+            )
+            val withoutKeyboard = WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .build()
+            ViewCompat.onApplyWindowInsets(view, withoutKeyboard)
         }
-        setContentView(frame)
+        setContentView(FrameLayout(this).apply { addView(web) })
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            // ページがサイドバーや設定などを重ねていれば、まずそれを閉じさせる。閉じるものが無ければ前の画面へ戻る。
             override fun handleOnBackPressed() {
-                if (web.canGoBack()) web.goBack() else finish()
+                web.evaluateJavascript("window.itoguchiBack?.() === true") { handled ->
+                    if (handled == "true") return@evaluateJavascript
+                    if (web.canGoBack()) web.goBack() else finish()
+                }
             }
         })
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.APP_URL)
+    }
+
+    /** 余白はAndroidの画素で届くので、ページのCSSの px（dp）に直して渡す。 */
+    private fun pushInsets(bars: Insets, ime: Int) {
+        val density = resources.displayMetrics.density
+        val values = mapOf("top" to bars.top, "bottom" to bars.bottom, "left" to bars.left, "right" to bars.right, "ime" to ime)
+        val script = values.entries.joinToString("", prefix = "(function(s){", postfix = "})(document.documentElement.style)") { (name, px) ->
+            "s.setProperty('--inset-$name','${px / density}px');"
+        }
+        insetsScript = script
+        web.evaluateJavascript(script, null)
     }
 
     private fun enableWebAuthentication(view: WebView) {
@@ -99,6 +127,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class AppClient : WebViewClient() {
+        override fun onPageFinished(view: WebView, url: String) {
+            insetsScript?.let { view.evaluateJavascript(it, null) }
+        }
+
         // 場の中の移動はWebViewで、外へのリンクはブラウザなど他のアプリで開く。
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
