@@ -2,6 +2,7 @@
 // Workerは手元のファイルを見られないため、手元でこれを走らせて一覧を登録する。
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { loadCredentials } from "./credentials";
 
 export const reposRoot = join(import.meta.dir, "..", "..");
 
@@ -20,8 +21,7 @@ export async function syncProjects(base: string, key: string): Promise<string[]>
 }
 
 if (import.meta.main) {
-  const key = process.env.THREADS_KEY;
-  if (!key) throw new Error("THREADS_KEY is required (an API key from .dev.vars)");
-  const names = await syncProjects(process.env.BASE ?? "http://127.0.0.1:8799", key);
+  const { url, token } = loadCredentials();
+  const names = await syncProjects(url, token);
   console.log(`registered ${names.length} projects: ${names.join(", ")}`);
 }

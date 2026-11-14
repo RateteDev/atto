@@ -10,7 +10,7 @@ type Attachment = { id: string; thread_id: string; name: string; mime: string; b
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
 
 const ME = "owner";
-let profiles: { name: string; display_name: string; avatar: string | null; kind: "human" | "agent" }[] = [];
+let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" }[] = [];
 export function setProfiles(p: typeof profiles) {
   profiles = p;
 }
@@ -131,7 +131,8 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   const parts = url.pathname.split("/").filter(Boolean).slice(1);
   const m = (init.method ?? "GET").toUpperCase();
   const body = async () => JSON.parse(String(init.body ?? "{}"));
-  if (parts[0] === "me") return json({ name: ME });
+  // デモは所有者のアプリではないので、設定の画面を出さない。
+  if (parts[0] === "me") return json({ id: ME, name: profiles.find((p) => p.id === ME)?.name ?? ME, session: "browser" });
   if (parts[0] === "participants") return json(profiles);
   if (parts[0] === "search") {
     const q = (url.searchParams.get("q") ?? "").trim();

@@ -13,11 +13,62 @@ CREATE TABLE projects (
   name TEXT PRIMARY KEY
 );
 
--- 投稿。通し番号（seq）が出来事のカーソルになる。後から変えない。
+-- 投稿の書き手。所有者は'owner'の1行で、エージェントはログインごとに1行できる。
+-- ログインを外しても過去の投稿の名前とアイコンを出せるよう、行は残す。
+CREATE TABLE participants (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('owner', 'agent')),
+  name TEXT NOT NULL,
+  icon TEXT,
+  created_at INTEGER NOT NULL
+);
+INSERT INTO participants (id, kind, name, icon, created_at) VALUES ('owner', 'owner', '所有者', NULL, 0);
+
+-- 所有者のパスキー。1つに限り、行があれば登録の入口を閉じる。失くしたときはこの表を空にして登録し直す。
+CREATE TABLE passkeys (
+  id TEXT PRIMARY KEY,
+  public_key BLOB NOT NULL,
+  counter INTEGER NOT NULL,
+  transports TEXT,
+  created_at INTEGER NOT NULL
+);
+
+-- パスキーの登録とログインで出した確かめの値。一度使うか5分で切れる。
+CREATE TABLE challenges (
+  id TEXT PRIMARY KEY,
+  challenge TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+-- ログイン状態。clientは所有者のアプリ、browserは所有者として書き込む環境、agentとapi_keyはエージェントの環境。
+-- トークンはハッシュだけを置き、行を消せばその場で取り消せる。期限はclientだけが持つ。
+CREATE TABLE sessions (
+  id TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL CHECK (kind IN ('client', 'browser', 'agent', 'api_key')),
+  participant_id TEXT NOT NULL REFERENCES participants(id),
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER NOT NULL,
+  expires_at INTEGER
+);
+
+-- 環境のログイン要求。所有者がアプリで承認するとコードを出し、環境がそのコードを入れるとログイン状態を渡す。
+CREATE TABLE login_requests (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('browser', 'agent')),
+  name TEXT NOT NULL,
+  code_hash TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+-- 投稿。通し番号（seq）が出来事のカーソルになる。後から変えない。authorは参加者のIDである。
 CREATE TABLE posts (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   thread_id TEXT NOT NULL REFERENCES threads(id),
-  author TEXT NOT NULL,
+  author TEXT NOT NULL REFERENCES participants(id),
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );

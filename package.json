@@ -7,6 +7,8 @@
     "@modelcontextprotocol/ext-tasks": "0.2.3",
     "@modelcontextprotocol/sdk": "1.30.1",
     "@modelcontextprotocol/server": "2.4.0",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.0.3",
     "@yomilo/html": "file:../yomilo/packages/yomilo-html",
     "@yomilo/wasm": "file:../yomilo/crates/yomilo-wasm",
     "agents": "^0.33.0",
@@ -22,10 +24,12 @@
     "dev": "bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0",
     "projects:sync": "bun tools/projects.ts",
     "agent-launcher": "bun tools/agent-launcher.ts",
+    "login": "bun tools/login.ts",
+    "dev:logins": "bun tools/dev-logins.ts",
     "build:ui": "bun build ui/main.ts --outdir public --minify --target browser",
     "build:yomilo-web": "bash tools/build-yomilo-web.sh",
     "build:demo": "bun run build:yomilo-web && bun build-demo.ts && python3 tools/artifact/assemble.py",
-    "db:migrate": "wrangler d1 migrations apply thread-proto --local",
+    "db:migrate": "wrangler d1 migrations apply threads --local",
     "typecheck": "wrangler types --env-interface CfEnv > /dev/null && tsc -p ."
   }
 }

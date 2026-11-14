@@ -4,18 +4,16 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadCredentials } from "./credentials";
 import { reposRoot, syncProjects } from "./projects";
 
-const key = process.env.THREADS_KEY;
-if (!key) throw new Error("THREADS_KEY is required (the agent's API key from .dev.vars)");
-const base = process.env.BASE ?? "http://127.0.0.1:8799";
+const { url: base, token: key } = loadCredentials();
 const IDLE_MS = 6 * 60 * 60 * 1000;
 // Claudeが待ちを置かずにターンを終えたとき、投稿に気づかないままになるので、この時間だけ様子を見てから起こす。
 const NUDGE_AFTER_MS = 15_000;
 
-type Profile = { name: string; kind: "human" | "agent" };
 type ThreadSummary = { id: string; project: string | null; state: "open" | "closed"; last_author: string | null };
-type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
+type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string } | { type: "participants" | "requests" };
 type Agent = { child: ChildProcess; busy: boolean; turns: number; lastActivity: number; stopping: boolean; log: string };
 
 const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
@@ -26,7 +24,8 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
 const say = (thread: string, body: string) => call(`/api/threads/${thread}/posts`, { method: "POST", body: JSON.stringify({ body }) });
 const log = (thread: string, msg: string) => console.log(`${new Date().toISOString()} [${thread}] ${msg}`);
 
-const humans = new Set((await call<Profile[]>("/api/participants")).filter((p) => p.kind === "human").map((p) => p.name));
+// 起こすきっかけは所有者の投稿だけで、所有者の参加者IDは常に owner である。
+const isOwner = (author: string | null) => author === "owner";
 const workDir = mkdtempSync(join(tmpdir(), "threads-launcher-"));
 const mcpConfig = join(workDir, "mcp.json");
 writeFileSync(mcpConfig, JSON.stringify({ mcpServers: { threads: { type: "http", url: `${base}/mcp`, headers: { Authorization: `Bearer ${key}` } } } }));
@@ -124,7 +123,8 @@ async function onHumanPost(thread: string) {
 }
 
 function connect(delay = 1000) {
-  const ws = new WebSocket(`${base.replace(/^http/, "ws")}/api/feed?key=${encodeURIComponent(key!)}`);
+  // BunのWebSocketは見出しを付けられるので、ログイン状態をBearerで渡す。
+  const ws = new WebSocket(`${base.replace(/^http/, "ws")}/api/feed`, { headers: { Authorization: `Bearer ${key}` } } as unknown as string[]);
   const ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send("ping"), 30_000);
   ws.onopen = () => {
     delay = 1000;
@@ -136,7 +136,7 @@ function connect(delay = 1000) {
     if (f.type === "post") {
       const a = agents.get(f.thread_id);
       if (a) a.lastActivity = Date.now();
-      if (humans.has(f.author)) onHumanPost(f.thread_id).catch((err) => log(f.thread_id, String(err)));
+      if (isOwner(f.author)) onHumanPost(f.thread_id).catch((err) => log(f.thread_id, String(err)));
     }
     if (f.type === "thread" && f.state === "closed") stop(f.id, "thread closed");
   };
@@ -152,7 +152,7 @@ connect();
 
 // 起動していない間に所有者が書いて返事を待っているスレッドを拾う。
 for (const t of await call<ThreadSummary[]>("/api/threads?state=open")) {
-  if (t.last_author && humans.has(t.last_author) && t.project) launch(t.id, t.project);
+  if (isOwner(t.last_author) && t.project) launch(t.id, t.project);
 }
 
 setInterval(() => {

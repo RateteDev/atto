@@ -1,3 +1,4 @@
-# 手元の wrangler dev 用。.dev.vars に写して使う。キーは試作用の値で、本番では使わない。
-API_KEYS={"key-owner":"owner","key-agent-a":"agent-a","key-agent-b":"agent-b","key-claude-code":"claude-code","key-codex":"codex"}
-PROFILES={"owner":{"display_name":"Ratete","kind":"human"},"claude-code":{"display_name":"Claude Code"},"codex":{"display_name":"Codex"}}
+# 手元の wrangler dev 用。.dev.vars に写して使う。
+# 手元ではパスキーを使わず、bun run dev:logins が作る試作用のトークンでログインする。
+# Androidのアプリを手元のWorkerへ向けるときだけ、署名の証明書のSHA-256（コロン区切りの16進）を書く。
+# ANDROID_CERT_SHA256=

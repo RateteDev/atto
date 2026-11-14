@@ -1,0 +1,29 @@
+// エージェントの環境としてログインする。所有者がアプリで承認すると出るコードを、ここで入れる。
+import { credentialsFile, saveCredentials } from "./credentials";
+
+const [url, ...nameParts] = process.argv.slice(2);
+const name = nameParts.join(" ").trim();
+if (!url || !name) throw new Error("使い方: bun run login <場のURL> <エージェントの名前>");
+const base = new URL(url).origin;
+
+const post = async <T>(path: string, body: unknown): Promise<T> => {
+  const res = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw Object.assign(new Error(`${res.status} ${json.error ?? ""}`), { status: res.status });
+  return json;
+};
+
+const { id } = await post<{ id: string }>("/api/auth/requests", { kind: "agent", name });
+console.log(`アプリの設定で「${name}」のログインを承認し、出た6桁のコードを入れてください（10分で切れます）。`);
+for await (const line of console) {
+  try {
+    const { token } = await post<{ token: string }>(`/api/auth/requests/${id}/redeem`, { code: line.trim() });
+    saveCredentials({ url: base, token });
+    console.log(`ログインしました。${credentialsFile} に保存しました。`);
+    process.exit(0);
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    if (status === 404) throw new Error("要求が切れたか、コードを5回間違えて無効になりました。やり直してください。");
+    console.log(status === 409 ? "まだ承認されていません。承認してからコードを入れてください。" : "コードが違います。もう一度入れてください。");
+  }
+}

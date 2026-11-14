@@ -4,15 +4,14 @@ import { loadYomilo } from "./yomilo/load";
 import { AVATARS } from "./avatars";
 import { DIAGRAM_PNG } from "./diagram";
 
-const w = window as unknown as { __THREADS_KEY__?: string; __THREADS_MEMORY_ROUTER__?: boolean };
-w.__THREADS_KEY__ = "demo";
+const w = window as unknown as { __THREADS_MEMORY_ROUTER__?: boolean };
 w.__THREADS_MEMORY_ROUTER__ = true;
 install();
 setYomilo(await loadYomilo());
 await seed(DIAGRAM_PNG);
 setProfiles([
-  { name: "owner", display_name: "Ratete", avatar: AVATARS.owner, kind: "human" },
-  { name: "claude-code", display_name: "Claude Code", avatar: AVATARS.claude, kind: "agent" },
-  { name: "codex", display_name: "Codex", avatar: AVATARS.codex, kind: "agent" },
+  { id: "owner", name: "Ratete", icon_url: AVATARS.owner, kind: "owner" },
+  { id: "claude-code", name: "Claude Code", icon_url: AVATARS.claude, kind: "agent" },
+  { id: "codex", name: "Codex", icon_url: AVATARS.codex, kind: "agent" },
 ]);
 await import("../main");

@@ -1,3 +1,4 @@
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import { type PreparedBody } from "./article/prepare";
@@ -9,22 +10,20 @@ import "./styles/app.css";
 import "./styles/list.css";
 import "./styles/thread.css";
 import "./styles/composer.css";
+import "./styles/settings.css";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared?: PreparedBody | null };
 type ThreadSummary = { id: string; project: string | null; state: "open" | "closed"; updated_at: number; first_body: string | null; last_author: string | null; last_body: string | null; post_count: number };
 type Thread = { id: string; project: string | null; state: "open" | "closed" };
 type Hit = Post & { first_body: string | null };
 
-// ---- 鍵と通信 ----
-const KEY_NAME = "threads-api-key";
-const storage = {
-  get: () => { try { return localStorage.getItem(KEY_NAME); } catch { return null; } },
-  set: (v: string) => { try { localStorage.setItem(KEY_NAME, v); } catch {} },
-  clear: () => { try { localStorage.removeItem(KEY_NAME); } catch {} },
-};
-const hooks = window as unknown as { __THREADS_KEY__?: string; __THREADS_MEMORY_ROUTER__?: boolean };
-let apiKey = hooks.__THREADS_KEY__ ?? storage.get();
-let me = "";
+// ---- ログイン状態と通信 ----
+// ログイン状態はサーバーが置くHttpOnlyのCookieにあり、画面は持たない。
+type Me = { id: string; name: string; session: "client" | "browser" | "agent" | "api_key" };
+const hooks = window as unknown as { __THREADS_MEMORY_ROUTER__?: boolean };
+let me: Me | null = null;
+// Androidのアプリは、WebViewの名乗りにこの印を足す。パスキーでログインできるのはアプリだけである。
+const inApp = navigator.userAgent.includes("ThreadsAndroid");
 
 // 画面の遷移。普段はURLの#で、Artifactのように#を使えない場所ではメモリ上で持つ。
 const memoryRouter = Boolean(hooks.__THREADS_MEMORY_ROUTER__);
@@ -40,65 +39,80 @@ function go(path: string, { replace = false } = {}) {
   } else location.hash = path;
 }
 
-const fromHash = memoryRouter ? null : location.hash.match(/key=([^&]+)/);
-if (fromHash) {
-  apiKey = decodeURIComponent(fromHash[1]);
-  storage.set(apiKey);
-  history.replaceState(null, "", location.pathname + "#/");
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, init);
+  if (!res.ok) throw new HttpError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText);
+  return res.json() as Promise<T>;
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { Authorization: `Bearer ${apiKey}`, ...(init.headers ?? {}) } });
-  if (res.status === 401) {
-    storage.clear();
-    apiKey = null;
-    route();
-    throw new Error("unauthorized");
+  try {
+    return await request<T>(path, init);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 401 && me) {
+      me = null;
+      socket?.close();
+      route();
+    }
+    throw e;
   }
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-  return res.json() as Promise<T>;
 }
 const postJson = <T>(path: string, body: unknown) => call<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 // ---- 出来事の受信 ----
-type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
+type Frame =
+  | { type: "post"; seq: number; thread_id: string; author: string }
+  | { type: "thread"; id: string; state: string }
+  | { type: "participants" }
+  | { type: "requests" };
 const listeners = new Set<(f: Frame) => void>();
 let socket: WebSocket | undefined;
 function connectFeed(delay = 1000) {
-  if (!apiKey || socket) return;
-  const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/feed?key=${encodeURIComponent(apiKey)}`);
+  if (!me || socket) return;
+  const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/feed`);
   socket = ws;
   const ping = setInterval(() => ws.readyState === 1 && ws.send("ping"), 30_000);
   ws.onmessage = (e) => {
     if (e.data === "pong") return;
     const f = JSON.parse(e.data) as Frame;
+    if (f.type === "participants") void loadProfiles();
     for (const l of listeners) l(f);
   };
   ws.onclose = () => {
     clearInterval(ping);
     socket = undefined;
-    setTimeout(() => connectFeed(Math.min(delay * 2, 30_000)), delay);
+    if (me) setTimeout(() => connectFeed(Math.min(delay * 2, 30_000)), delay);
   };
 }
 
 // ---- 参加者 ----
-// 名前（@で呼ぶ識別子）とは別に、表示名とアイコンを持つ。設定のない参加者は名前と頭文字で出す。
-type Profile = { name: string; display_name: string; avatar: string | null; kind: "human" | "agent" };
+// 投稿の書き手はIDで持ち、名前とアイコンは所有者が後から付け直せる。アイコンのない参加者は名前の頭文字で出す。
+type Profile = { id: string; kind: "owner" | "agent"; name: string; icon_url: string | null };
 let profiles = new Map<string, Profile>();
-const profileOf = (name: string): Profile => profiles.get(name) ?? { name, display_name: name, avatar: null, kind: "agent" };
-const displayName = (name: string) => profileOf(name).display_name;
-function avatar(name: string) {
-  const p = profileOf(name);
+async function loadProfiles() {
+  profiles = new Map((await call<Profile[]>("/api/participants")).map((p) => [p.id, p]));
+}
+const profileOf = (id: string): Profile => profiles.get(id) ?? { id, kind: "agent", name: id, icon_url: null };
+const displayName = (id: string) => profileOf(id).name;
+const isHuman = (id: string) => profileOf(id).kind === "owner";
+function avatar(id: string) {
+  const p = profileOf(id);
   const el = document.createElement("span");
   el.className = "avatar";
-  el.dataset.kind = p.kind;
+  el.dataset.kind = p.kind === "owner" ? "human" : "agent";
   el.setAttribute("aria-hidden", "true");
-  if (p.avatar) {
+  if (p.icon_url) {
     const img = document.createElement("img");
-    img.src = p.avatar;
+    img.src = p.icon_url;
     img.alt = "";
     el.append(img);
-  } else el.textContent = [...p.display_name][0]?.toUpperCase() ?? "?";
+  } else el.textContent = [...p.name][0]?.toUpperCase() ?? "?";
   return el;
 }
 
@@ -121,6 +135,7 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 function icon(name: keyof typeof ICONS) {
   const span = document.createElement("span");
@@ -155,7 +170,7 @@ const blobUrls = new Map<string, Promise<string>>();
 function attachmentUrl(id: string) {
   let p = blobUrls.get(id);
   if (!p) {
-    p = fetch(`/api/attachments/${id}`, { headers: { Authorization: `Bearer ${apiKey}` } }).then(async (r) => URL.createObjectURL(await r.blob()));
+    p = fetch(`/api/attachments/${id}`).then(async (r) => URL.createObjectURL(await r.blob()));
     blobUrls.set(id, p);
   }
   return p;
@@ -274,18 +289,228 @@ function mount(screen: HTMLElement, dispose?: () => void) {
   root.replaceChildren(screen);
 }
 
-function loginScreen() {
-  const input = h("input", { type: "password", autocomplete: "current-password", id: "key" }) as HTMLInputElement;
-  const submit = h("button", { class: "text-button", "data-tone": "primary", type: "submit" }, "入る");
-  const form = h("form", { class: "new-thread" }, h("label", { class: "field", for: "key" }, "APIキー", input), submit);
-  form.addEventListener("submit", async (e) => {
+// ---- ログインと設定 ----
+type LoginRequest = { id: string; kind: "browser" | "agent"; name: string; approved: boolean; created_at: number };
+type Environment = { id: string; kind: "browser" | "agent" | "api_key"; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
+
+const errorText = (e: unknown) => (e instanceof HttpError ? `失敗しました（${e.status} ${e.message}）` : e instanceof Error ? e.message : String(e));
+const shortDate = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+};
+const field = (label: string, input: HTMLElement) => h("label", { class: "field" }, label, input);
+const textButton = (label: string, onClick: () => void, tone?: "primary" | "danger") => {
+  const b = h("button", { class: "text-button", type: "button", "data-tone": tone }, label) as HTMLButtonElement;
+  b.addEventListener("click", onClick);
+  return b;
+};
+const rootBar = (title: string) => h("header", { class: "bar", "data-root": "true" }, h("h1", { class: "bar-title" }, title));
+
+// ログインやログアウトの後は、誰として開いているかを確かめ直して一覧から始める。
+async function restart() {
+  me = null;
+  socket?.close();
+  if (memoryRouter) memoryPath = "#/";
+  else history.replaceState(null, "", location.pathname + "#/");
+  await route();
+}
+
+// アプリでの所有者のログイン。パスキーは1つに限り、まだ無ければ最初の1つを登録する。
+async function passkeyScreen() {
+  const { registered } = await request<{ registered: boolean }>("/api/auth/state");
+  const error = h("p", { class: "form-error", role: "alert" });
+  const run = async () => {
+    error.textContent = "";
+    try {
+      if (registered) {
+        const { challenge_id, options } = await request<{ challenge_id: string; options: any }>("/api/auth/passkey/login/options", { method: "POST" });
+        const response = await startAuthentication({ optionsJSON: options });
+        await postPublic("/api/auth/passkey/login", { challenge_id, response });
+      } else {
+        const { challenge_id, options } = await request<{ challenge_id: string; options: any }>("/api/auth/passkey/register/options", { method: "POST" });
+        const response = await startRegistration({ optionsJSON: options });
+        await postPublic("/api/auth/passkey/register", { challenge_id, response });
+      }
+      await restart();
+    } catch (e) {
+      error.textContent = errorText(e);
+    }
+  };
+  const action = textButton(registered ? "パスキーでログイン" : "パスキーを登録", run, "primary");
+  mount(h("div", { class: "screen" }, rootBar("ログイン"), h("main", { class: "auth" }, action, error), h("div")));
+}
+
+const postPublic = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// アプリ以外のブラウザは環境としてログインする。アプリで承認すると出るコードを、ここで入れる。
+function requestLoginScreen() {
+  const name = h("input", { id: "login-name", value: "PCのブラウザ", maxlength: "40", autocomplete: "off" }) as HTMLInputElement;
+  const code = h("input", { id: "login-code", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "6" }) as HTMLInputElement;
+  const error = h("p", { class: "form-error", role: "alert" });
+  const ask = h("form", { class: "auth" }, field("この端末の名前", name), h("button", { class: "text-button", "data-tone": "primary", type: "submit" }, "ログインを要求"), error);
+  let requestId = "";
+  const enter = h(
+    "form",
+    { class: "auth", hidden: true },
+    h("p", { class: "auth-note" }, "アプリで承認すると6桁のコードが出ます。"),
+    field("コード", code),
+    h("button", { class: "text-button", "data-tone": "primary", type: "submit" }, "ログイン"),
+  );
+  ask.addEventListener("submit", async (e) => {
     e.preventDefault();
-    apiKey = input.value.trim();
-    storage.set(apiKey);
-    route();
+    error.textContent = "";
+    try {
+      requestId = (await postPublic<{ id: string }>("/api/auth/requests", { kind: "browser", name: name.value })).id;
+      ask.hidden = true;
+      enter.hidden = false;
+      enter.append(error);
+      code.focus();
+    } catch (err) {
+      error.textContent = errorText(err);
+    }
   });
-  mount(h("div", { class: "screen" }, h("header", { class: "bar", "data-root": "true" }, h("h1", { class: "bar-title" }, "スレッド")), form, h("div")));
-  input.focus();
+  enter.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    try {
+      await postPublic(`/api/auth/requests/${requestId}/redeem`, { code: code.value });
+      await restart();
+    } catch (err) {
+      error.textContent = errorText(err);
+    }
+  });
+  mount(h("div", { class: "screen" }, rootBar("ログイン"), h("main", { class: "scroll" }, ask, enter), h("div")));
+}
+
+// アイコンは長辺256pxのPNGに縮めてから送り、スマートフォンの写真をそのまま置かない。
+async function shrinkIcon(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("画像を変換できませんでした"))), "image/png"));
+}
+
+function participantEditor(p: Profile) {
+  const picker = h("input", { type: "file", accept: "image/*", hidden: true }) as HTMLInputElement;
+  const iconButton = h("button", { class: "avatar-button", type: "button", "aria-label": `${p.name}のアイコンを変える` }, avatar(p.id));
+  iconButton.addEventListener("click", () => picker.click());
+  picker.addEventListener("change", async () => {
+    const file = picker.files?.[0];
+    if (!file) return;
+    await call(`/api/participants/${p.id}/icon`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await shrinkIcon(file) });
+  });
+  const name = h("input", { class: "name-input", value: p.name, maxlength: "40", "aria-label": "名前" }) as HTMLInputElement;
+  name.addEventListener("change", () => {
+    if (name.value.trim()) void call(`/api/participants/${p.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.value }) });
+  });
+  return h("div", { class: "participant" }, iconButton, name, picker);
+}
+
+const KIND_LABEL: Record<Environment["kind"], string> = { browser: "所有者として書き込む", agent: "エージェント", api_key: "APIキー" };
+
+// 所有者のアプリだけが開ける設定。ログインの承認、自分と環境の名前とアイコン、環境の取り消し、APIキーの発行を置く。
+async function settingsScreen() {
+  const requests = h("section", { class: "settings-section" });
+  const self = h("section", { class: "settings-section" });
+  const envs = h("section", { class: "settings-section" });
+  const codes = new Map<string, string>();
+
+  const showRequests = async () => {
+    const list = await call<LoginRequest[]>("/api/auth/requests");
+    requests.hidden = list.length === 0;
+    requests.replaceChildren(
+      h("h2", {}, "承認待ち"),
+      ...list.map((r) => {
+        const code = codes.get(r.id);
+        const actions = code
+          ? h("p", { class: "login-code" }, code)
+          : h(
+              "div",
+              { class: "row-actions" },
+              textButton("断る", async () => {
+                await call(`/api/auth/requests/${r.id}/reject`, { method: "POST" });
+              }),
+              textButton("承認", async () => {
+                codes.set(r.id, (await call<{ code: string }>(`/api/auth/requests/${r.id}/approve`, { method: "POST" })).code);
+                await showRequests();
+              }, "primary"),
+            );
+        return h(
+          "div",
+          { class: "settings-row" },
+          h("div", { class: "row-main" }, h("span", { class: "row-name" }, r.name), h("span", { class: "row-meta" }, `${KIND_LABEL[r.kind]}・${formatTime(r.created_at)}`)),
+          actions,
+        );
+      }),
+    );
+  };
+
+  const showSelf = () => {
+    self.replaceChildren(h("h2", {}, "自分"), participantEditor(profileOf("owner")));
+  };
+
+  const showEnvironments = async () => {
+    const list = await call<Environment[]>("/api/environments");
+    envs.replaceChildren(
+      h("h2", {}, "環境"),
+      ...(list.length === 0 ? [h("p", { class: "row-meta" }, "ログインしている環境はありません")] : []),
+      ...list.map((e) => {
+        const remove = textButton("外す", async () => {
+          if (!confirm(`${e.name}のログインを外しますか？`)) return;
+          await call(`/api/environments/${e.id}`, { method: "DELETE" });
+          await showEnvironments();
+        }, "danger");
+        return h(
+          "div",
+          { class: "settings-row", "data-stale": String(e.stale) },
+          h(
+            "div",
+            { class: "row-main" },
+            e.kind === "browser" ? h("span", { class: "row-name" }, e.name) : participantEditor(profileOf(e.participant_id)),
+            h("span", { class: "row-meta" }, `${KIND_LABEL[e.kind]}・登録 ${shortDate(e.created_at)}・最終利用 ${shortDate(e.last_used_at)}`),
+            e.stale ? h("span", { class: "row-warning" }, "30日以上使われていません") : null,
+          ),
+          remove,
+        );
+      }),
+    );
+  };
+
+  const keyName = h("input", { id: "key-name", maxlength: "40", autocomplete: "off" }) as HTMLInputElement;
+  const issued = h("div", { class: "issued", hidden: true });
+  const issue = h("form", { class: "settings-section" }, h("h2", {}, "APIキーの発行"), field("エージェントの名前", keyName), h("button", { class: "text-button", type: "submit" }, "発行"), issued);
+  issue.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!keyName.value.trim()) return keyName.focus();
+    const { token } = await call<{ token: string }>("/api/environments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: keyName.value }) });
+    const out = h("input", { class: "token", readonly: true, value: token, "aria-label": "APIキー" }) as HTMLInputElement;
+    issued.replaceChildren(h("p", { class: "row-meta" }, "この画面を離れると二度と表示できません。"), out, textButton("コピー", () => navigator.clipboard.writeText(token)));
+    issued.hidden = false;
+    keyName.value = "";
+    await showEnvironments();
+  });
+
+  const logout = textButton("ログアウト", async () => {
+    await request("/api/auth/logout", { method: "POST" });
+    await restart();
+  });
+
+  const onFrame = (f: Frame) => {
+    if (f.type === "requests") void showRequests().then(showEnvironments);
+    if (f.type === "participants") void loadProfiles().then(() => (showSelf(), showEnvironments()));
+  };
+  listeners.add(onFrame);
+  const bar = h("header", { class: "bar" }, iconButton("back", "一覧へ戻る", () => go("#/")), h("h1", { class: "bar-title" }, "設定"), h("span"));
+  mount(
+    h("div", { class: "screen" }, bar, h("main", { class: "scroll settings" }, requests, self, envs, issue, h("div", { class: "settings-section" }, logout)), h("div")),
+    () => listeners.delete(onFrame),
+  );
+  showSelf();
+  await Promise.all([showRequests(), showEnvironments()]);
 }
 
 let listState: "open" | "closed" = "open";
@@ -360,17 +585,31 @@ function listScreen() {
     });
   }
 
+  const client = me?.session === "client";
   const bar = h(
     "header",
     { class: "bar", "data-root": "true" },
     h("h1", { class: "bar-title" }, "スレッド"),
-    projectPicker(),
+    h("div", { class: "bar-actions" }, projectPicker(), client ? iconButton("settings", "設定", () => go("#/settings")) : null),
   );
+  // 通知を持たないので、環境のログイン要求はアプリの一覧の上に出して気づけるようにする。
+  const pending = h("button", { class: "banner", type: "button", hidden: true });
+  pending.addEventListener("click", () => go("#/settings"));
+  const showPending = async () => {
+    if (!client) return;
+    const n = (await call<LoginRequest[]>("/api/auth/requests")).length;
+    pending.textContent = `ログインの承認待ちが${n}件あります`;
+    pending.hidden = n === 0;
+  };
   const tools = h("div", { class: "list-tools" }, h("label", { class: "search" }, icon("search"), search), segments);
-  const onFrame = () => !search.value.trim() && showThreads();
+  const onFrame = (f: Frame) => {
+    if (f.type === "requests") return void showPending();
+    if (f.type === "post" || f.type === "thread") if (!search.value.trim()) void showThreads();
+  };
   listeners.add(onFrame);
-  mount(h("div", { class: "screen" }, bar, h("main", { class: "scroll" }, tools, list, empty), h("div")), () => listeners.delete(onFrame));
+  mount(h("div", { class: "screen" }, bar, h("main", { class: "scroll" }, pending, tools, list, empty), h("div")), () => listeners.delete(onFrame));
   refresh();
+  void showPending();
 }
 
 // 新しいスレッドは、リポジトリを選んだらすぐ空のチャットに入る。題や最初の投稿を入れる画面は挟まない。
@@ -456,15 +695,15 @@ async function threadScreen(id: string | null, focusSeq?: number, draftProject?:
   const renderPost = (p: Post) =>
     h(
       "article",
-      { class: "post", "data-mine": String(p.author === me), "data-seq": String(p.seq), id: `p${p.seq}` },
+      { class: "post", "data-mine": String(p.author === me?.id), "data-seq": String(p.seq), id: `p${p.seq}` },
       h(
         "div",
         { class: "post-head" },
         avatar(p.author),
-        h("span", { class: "post-author", "data-kind": profileOf(p.author).kind }, displayName(p.author)),
+        h("span", { class: "post-author", "data-kind": isHuman(p.author) ? "human" : "agent" }, displayName(p.author)),
         h("time", { datetime: new Date(p.created_at).toISOString() }, formatTime(p.created_at)),
       ),
-      profileOf(p.author).kind === "human" ? renderHumanBody(p) : renderBody(p),
+      isHuman(p.author) ? renderHumanBody(p) : renderBody(p),
     );
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   // 画像が後から読み込まれて高さが変わっても、最下部を見ていたなら最下部に留める。
@@ -501,6 +740,8 @@ async function threadScreen(id: string | null, focusSeq?: number, draftProject?:
     if (f.type === "post" && f.thread_id === id && f.seq > last) {
       const stick = nearBottom();
       const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${last}`);
+      // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
+      if (r.posts.some((p) => !profiles.has(p.author))) await loadProfiles();
       append(r.posts, stick);
     }
     if (f.type === "thread" && f.id === id) {
@@ -527,16 +768,21 @@ async function threadScreen(id: string | null, focusSeq?: number, draftProject?:
 }
 
 async function route() {
-  if (!apiKey) return loginScreen();
   if (!me) {
-    me = (await call<{ name: string }>("/api/me")).name;
-    profiles = new Map((await call<Profile[]>("/api/participants")).map((p) => [p.name, p]));
+    try {
+      me = await request<Me>("/api/me");
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 401) return inApp ? passkeyScreen() : requestLoginScreen();
+      throw e;
+    }
+    await loadProfiles();
   }
   connectFeed();
   const m = here().match(/^#\/t\/([\w]+)(?:\?seq=(\d+))?/);
   if (m) return threadScreen(m[1], m[2] ? Number(m[2]) : undefined);
   const draft = here().match(/^#\/new\/(.+)$/);
   if (draft) return threadScreen(null, undefined, decodeURIComponent(draft[1]));
+  if (here() === "#/settings" && me.session === "client") return settingsScreen();
   return listScreen();
 }
 if (!memoryRouter) window.addEventListener("hashchange", route);
