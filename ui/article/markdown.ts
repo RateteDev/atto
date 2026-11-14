@@ -1,7 +1,8 @@
 // 規約に反した部分を通常のMarkdownとしてHTMLにする。Meplyのハーネスと同じく本文中のHTMLは通さず、安全な宛先のリンクだけを通す。
 import { Marked } from "marked";
 
-const SAFE_URL = /^(https?:|mailto:|#|attachments\/)/i;
+// attachment:<ID> は、以前のサーバーが添付の書き方として返していた形で、その頃の投稿に残っている。投稿は直せないので通す。
+const SAFE_URL = /^(https?:|mailto:|#|attachments\/|attachment:)/i;
 
 const marked = new Marked({
   gfm: true,
@@ -13,6 +14,13 @@ const marked = new Marked({
       if (!SAFE_URL.test(href)) return text;
       const escaped = href.replace(/"/g, "&quot;");
       return `<a href="${escaped}"${title ? ` title="${title.replace(/"/g, "&quot;")}"` : ""}>${text}</a>`;
+    },
+    // 添付の画像は src に置くと、画面が受け取った時点で鍵なしで読みに行って失敗する。印に移し、画面が鍵付きで読んでから映す。
+    image({ href, text }) {
+      const alt = text.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+      const escaped = href.replace(/"/g, "&quot;");
+      if (/^(attachments\/|attachment:)/i.test(href)) return `<img data-attachment-src="${escaped}" alt="${alt}">`;
+      return SAFE_URL.test(href) ? `<img src="${escaped}" alt="${alt}">` : alt;
     },
   },
 });

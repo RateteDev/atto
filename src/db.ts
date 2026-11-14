@@ -52,6 +52,26 @@ export async function readPosts(db: D1Database, threadId: string, after: number,
   return r.results;
 }
 
+/** 描画準備を試す権利を取る。すでに試した投稿なら false を返し、同じ投稿を二度準備しない。 */
+export async function claimPreparation(db: D1Database, seq: number): Promise<boolean> {
+  const r = await db.prepare("INSERT OR IGNORE INTO prepared_posts (seq, prepared, attempted_at) VALUES (?, NULL, ?)").bind(seq, Date.now()).run();
+  return r.meta.changes > 0;
+}
+
+export async function savePrepared(db: D1Database, seq: number, prepared: string): Promise<void> {
+  await db.prepare("UPDATE prepared_posts SET prepared = ? WHERE seq = ?").bind(prepared, seq).run();
+}
+
+/** 投稿ごとの描画準備。試していない投稿は含まず、試して失敗した投稿は null になる。 */
+export async function readPrepared(db: D1Database, seqs: number[]): Promise<Map<number, string | null>> {
+  if (seqs.length === 0) return new Map();
+  const r = await db
+    .prepare(`SELECT seq, prepared FROM prepared_posts WHERE seq IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(seqs))
+    .all<{ seq: number; prepared: string | null }>();
+  return new Map(r.results.map((row) => [row.seq, row.prepared]));
+}
+
 export async function latestSeq(db: D1Database): Promise<number> {
   const r = await db.prepare("SELECT coalesce(max(seq), 0) AS seq FROM posts").first<{ seq: number }>();
   return r?.seq ?? 0;
