@@ -80,18 +80,25 @@
     white-space: nowrap;
   }
 
+  /* 1行目に知らせの種類、2行目に誰がいつを置き、どちらも1行に収めて項目の高さをそろえる。 */
   .notification-item-label {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+  }
+
+  .notification-item-detail {
     display: flex;
     gap: 0.75rem;
-    line-height: 1.5rem;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
   }
 
   .notification-item-name {
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    font-size: 1.0625rem;
-    font-weight: 600;
     text-overflow: ellipsis;
   }
 
@@ -99,12 +106,6 @@
     flex-shrink: 0;
     color: var(--color-text-tertiary);
     font-size: 0.8125rem;
-  }
-
-  .notification-item-detail {
-    color: var(--color-text-tertiary);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
   }
 
   .notifications-empty {

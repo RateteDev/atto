@@ -9,8 +9,6 @@ export type NotificationsPage = {
   setRequests: (requests: readonly LoginRequest[]) => void;
 };
 
-const KIND_LABEL: Record<LoginRequest["kind"], string> = { agent: "エージェント", browser: "ブラウザ" };
-
 /**
  * 所有者への知らせを並べる画面。OSの通知を持たないので、いまはログインの承認待ちだけを並べ、選ぶとその要求の承認の画面を開く。
  */
@@ -44,21 +42,23 @@ export function createNotificationsPage(callbacks: {
     row.className = "notification-item";
     const mark = document.createElement("span");
     mark.className = "notification-item-icon";
-    mark.append(createIcon("key"));
+    // 求めているのがエージェントかブラウザかは、文字でなくアイコンで示す。
+    mark.append(createIcon(request.kind === "agent" ? "robot" : "desktop"));
+    mark.setAttribute("aria-label", request.kind === "agent" ? "エージェント" : "ブラウザ");
     const text = document.createElement("span");
     text.className = "notification-item-text";
     const label = document.createElement("span");
     label.className = "notification-item-label";
+    label.textContent = "ログインの承認待ち";
+    const detail = document.createElement("span");
+    detail.className = "notification-item-detail";
     const name = document.createElement("span");
     name.className = "notification-item-name";
     name.textContent = request.name;
     const time = document.createElement("span");
     time.className = "notification-item-time";
     time.textContent = relativeTime(request.created_at);
-    label.append(name, time);
-    const detail = document.createElement("span");
-    detail.className = "notification-item-detail";
-    detail.textContent = `ログインの承認待ち · ${KIND_LABEL[request.kind]}`;
+    detail.append(name, time);
     text.append(label, detail);
     row.append(mark, text, createIcon("next"));
     row.addEventListener("click", () => callbacks.onOpenRequest(request.id));

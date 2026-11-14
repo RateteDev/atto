@@ -15,6 +15,7 @@ import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "te
 import clock from "../assets/icons/clock.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
 import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
+import deviceDesktop from "../assets/icons/device-desktop.svg" with { type: "text" };
 import edit from "../assets/icons/edit.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
@@ -31,8 +32,10 @@ import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
 import plug from "../assets/icons/plug.svg" with { type: "text" };
 import plus from "../assets/icons/plus.svg" with { type: "text" };
 import refresh from "../assets/icons/refresh.svg" with { type: "text" };
+import robot from "../assets/icons/robot.svg" with { type: "text" };
 import search from "../assets/icons/search.svg" with { type: "text" };
 import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
+import person from "../assets/icons/user.svg" with { type: "text" };
 import userCircle from "../assets/icons/user-circle.svg" with { type: "text" };
 import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
@@ -40,6 +43,9 @@ import x from "../assets/icons/x.svg" with { type: "text" };
 const sources = {
   bell,
   home,
+  robot,
+  person,
+  desktop: deviceDesktop,
   hourglass,
   clock,
   list,

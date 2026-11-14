@@ -60,6 +60,11 @@
     font-weight: 600;
   }
 
+  .avatar > svg {
+    width: 62%;
+    height: 62%;
+  }
+
   .avatar img {
     width: 100%;
     height: 100%;

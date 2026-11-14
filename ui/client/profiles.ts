@@ -1,3 +1,4 @@
+import { createIcon } from "../components/Icon";
 import { call } from "./api";
 import { onFrame } from "./feed";
 import type { Profile } from "./types";
@@ -26,7 +27,7 @@ export const profileOf = (id: string): Profile => profiles.get(id) ?? { id, kind
 export const displayName = (id: string) => profileOf(id).name;
 export const isHuman = (id: string) => profileOf(id).kind === "owner";
 
-/** 顔の画像を持たない参加者の地の色。CSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */
+/** 顔の画像を持たない参加者は、所有者なら人、エージェントならロボットのアイコンで示す。地の色はCSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */
 const AVATAR_TONES = 6;
 function toneOf(id: string): number {
   let hash = 0;
@@ -46,6 +47,6 @@ export function createAvatar(id: string): HTMLElement {
     img.src = p.icon_url;
     img.alt = "";
     el.append(img);
-  } else el.textContent = [...p.name][0]?.toUpperCase() ?? "?";
+  } else el.append(createIcon(p.kind === "owner" ? "person" : "robot"));
   return el;
 }
