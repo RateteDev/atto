@@ -1,3 +1,4 @@
+import { STATE_LABEL } from "../client/overview";
 import type { ThreadState } from "../client/types";
 import { createMenuItem } from "./MenuItem";
 import { createIconButton } from "./IconButton";
@@ -421,7 +422,7 @@ export function createSidebar(callbacks: {
       threads.replaceChildren(
         ...section(
           "open",
-          "開いている",
+          STATE_LABEL.open,
           all.filter((thread) => thread.state === "open"),
         ),
       );

@@ -1,4 +1,5 @@
 import { call } from "../client/api";
+import { STATE_LABEL } from "../client/overview";
 import { plainText, titleOf } from "../client/posts";
 import { displayName } from "../client/profiles";
 import type { Hit } from "../client/types";
@@ -62,8 +63,8 @@ export function createSearchPage(
 
   function groupedRows(): HTMLElement[] {
     const groups = [
-      { title: "開いている", threads: threads.filter((t) => t.state === "open") },
-      { title: "閉じた", threads: threads.filter((t) => t.state === "closed") },
+      { title: STATE_LABEL.open, threads: threads.filter((t) => t.state === "open") },
+      { title: STATE_LABEL.closed, threads: threads.filter((t) => t.state === "closed") },
     ];
     return groups.flatMap((group) => {
       if (group.threads.length === 0) return [];

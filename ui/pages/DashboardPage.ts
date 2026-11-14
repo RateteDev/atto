@@ -1,4 +1,4 @@
-import { awaitsReply, byUpdated, rowDataOf } from "../client/overview";
+import { awaitsReply, byUpdated, rowDataOf, STATE_LABEL } from "../client/overview";
 import type { ThreadState, ThreadSummary } from "../client/types";
 import { createIcon, type IconName } from "../components/Icon";
 import { createThreadRow } from "../components/ThreadRow";
@@ -12,7 +12,7 @@ export type DashboardPage = {
   render: (threads: readonly ThreadSummary[]) => void;
 };
 
-/** 節の見出し。左にアイコンと題、右に件数か、その先の画面へのリンクを置く。 */
+/** 節の見出し。左にアイコンと題、右にその先の画面へのリンクを置く。 */
 function createHeading(icon: IconName, title: string): { element: HTMLElement; side: HTMLElement } {
   const heading = document.createElement("div");
   heading.className = "dashboard-heading";
@@ -73,22 +73,22 @@ export function createDashboardPage(
 
   page.append(waiting, counts, recent);
 
-  function countTile(state: ThreadState, icon: IconName, label: string, count: number): HTMLElement {
+  /** Open・Closedの一覧への入口。件数は増えると読むのが煩わしいので出さない。 */
+  function stateTile(state: ThreadState, icon: IconName): HTMLElement {
     const tile = document.createElement("button");
     tile.type = "button";
     tile.className = "dashboard-count";
     tile.dataset.state = state;
-    tile.setAttribute("aria-label", `${label}のスレッド ${count}件を一覧で開く`);
+    tile.setAttribute("aria-label", `${STATE_LABEL[state]}のスレッドを一覧で開く`);
     const mark = document.createElement("span");
     mark.className = "dashboard-count-icon";
     mark.append(createIcon(icon));
-    const number = document.createElement("span");
-    number.className = "dashboard-count-number";
-    number.textContent = String(count);
     const caption = document.createElement("span");
     caption.className = "dashboard-count-label";
-    caption.textContent = label;
-    tile.append(mark, caption, number);
+    caption.textContent = STATE_LABEL[state];
+    const chevron = createIcon("next");
+    chevron.classList.add("dashboard-count-chevron");
+    tile.append(mark, caption, chevron);
     tile.addEventListener("click", () => callbacks.onOpenList(state));
     return tile;
   }
@@ -105,11 +105,10 @@ export function createDashboardPage(
       const now = Date.now();
       const sorted = [...threads].sort(byUpdated);
       const waits = sorted.filter((t) => awaitsReply(t, me));
-      waitingHeading.side.textContent = waits.length > 0 ? `${waits.length}件` : "";
       waitingBody.replaceChildren(waits.length > 0 ? cardOf(waits, false, now) : createNote("返事を待っているスレッドはありません。"));
       counts.replaceChildren(
-        countTile("open", "chat", "開いている", threads.filter((t) => t.state === "open").length),
-        countTile("closed", "archive", "閉じた", threads.filter((t) => t.state === "closed").length),
+        stateTile("open", "chat"),
+        stateTile("closed", "archive"),
       );
       all.hidden = sorted.length === 0;
       recentBody.replaceChildren(sorted.length > 0 ? cardOf(sorted.slice(0, RECENT_COUNT), true, now) : createNote("スレッドはまだありません。"));

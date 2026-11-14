@@ -1,3 +1,4 @@
+import { STATE_LABEL } from "../client/overview";
 import type { ThreadState } from "../client/types";
 import "./ThreadRow.css";
 
@@ -7,7 +8,6 @@ export type ThreadRowData = {
   /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。 */
   last: { name: string; avatar: HTMLElement; excerpt: string } | null;
   updated: string;
-  postCount: number;
 };
 
 /**
@@ -17,7 +17,7 @@ export type ThreadRowData = {
  */
 export function createThreadRow(
   data: ThreadRowData,
-  options: { showState?: boolean; showCount?: boolean; onSelect: () => void },
+  options: { showState?: boolean; onSelect: () => void },
 ): HTMLElement {
   const row = document.createElement("button");
   row.type = "button";
@@ -31,12 +31,12 @@ export function createThreadRow(
   title.textContent = data.title;
   const meta = document.createElement("span");
   meta.className = "thread-row-meta";
-  const parts = [data.last?.name, data.updated, options.showCount ? `${data.postCount}件` : null].filter(Boolean);
+  const parts = [data.last?.name, data.updated].filter(Boolean);
   meta.textContent = parts.join(" · ");
   if (options.showState && data.state === "closed") {
     const chip = document.createElement("span");
     chip.className = "thread-row-chip";
-    chip.textContent = "閉じた";
+    chip.textContent = STATE_LABEL.closed;
     meta.prepend(chip);
   }
   const excerpt = document.createElement("span");

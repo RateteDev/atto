@@ -2,7 +2,10 @@ import type { ThreadRowData } from "../components/ThreadRow";
 import { relativeTime } from "./format";
 import { plainText, titleOf } from "./posts";
 import { createAvatar, displayName } from "./profiles";
-import type { ThreadSummary } from "./types";
+import type { ThreadState, ThreadSummary } from "./types";
+
+/** スレッドの状態の呼び名。GitHubのIssueと同じ英語の方が、状態として一目で読める。 */
+export const STATE_LABEL: Record<ThreadState, string> = { open: "Open", closed: "Closed" };
 
 /** 最後の投稿の抜粋。投稿が最初の1つだけなら、題として見せる最初の行と重ねず、その続きを見せる。 */
 function excerptOf(thread: ThreadSummary): string {
@@ -27,7 +30,6 @@ export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowDat
             excerpt: excerptOf(thread),
           },
     updated: relativeTime(thread.updated_at, now),
-    postCount: thread.post_count,
   };
 }
 
