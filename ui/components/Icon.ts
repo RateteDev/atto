@@ -1,31 +1,70 @@
 // アイコンはMeplyと同じTabler Iconsの取得済みSVGを使い、手書きしない。
 // MeplyはViteのimport.meta.globで読むが、ここはBunで束ねるため、使う分だけを文字列として読み込む。
-import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
 import alertOctagon from "../assets/icons/alert-octagon.svg" with { type: "text" };
 import alertTriangle from "../assets/icons/alert-triangle.svg" with { type: "text" };
+import archive from "../assets/icons/archive.svg" with { type: "text" };
+import arrowDown from "../assets/icons/arrow-down.svg" with { type: "text" };
+import arrowLeft from "../assets/icons/arrow-left.svg" with { type: "text" };
+import arrowUp from "../assets/icons/arrow-up.svg" with { type: "text" };
+import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
+import chevronDown from "../assets/icons/chevron-down.svg" with { type: "text" };
 import chevronRight from "../assets/icons/chevron-right.svg" with { type: "text" };
+import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
+import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
+import edit from "../assets/icons/edit.svg" with { type: "text" };
+import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
+import key from "../assets/icons/key.svg" with { type: "text" };
+import logout from "../assets/icons/logout.svg" with { type: "text" };
+import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
+import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
+import plug from "../assets/icons/plug.svg" with { type: "text" };
+import plus from "../assets/icons/plus.svg" with { type: "text" };
+import refresh from "../assets/icons/refresh.svg" with { type: "text" };
+import search from "../assets/icons/search.svg" with { type: "text" };
+import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
+import userCircle from "../assets/icons/user-circle.svg" with { type: "text" };
 import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
 
 const sources = {
-  zoom: arrowsMaximize,
-  caution: alertOctagon,
-  warning: alertTriangle,
-  check,
-  next: chevronRight,
+  menu: menu2,
+  send: arrowUp,
+  down: arrowDown,
+  back: arrowLeft,
   copy,
-  like: heart,
+  check,
+  close: x,
+  refresh,
+  next: chevronRight,
+  chevron: chevronDown,
+  plus,
+  moreVertical: dotsVertical,
+  newChat: edit,
+  search,
+  clear: circleXFilled,
+  chat: messageCircle,
+  photo,
+  file: fileText,
+  plugin: plug,
+  archive,
+  user: userCircle,
+  web: world,
   note: infoCircle,
+  warning: alertTriangle,
+  caution: alertOctagon,
+  zoom: arrowsMaximize,
+  like: heart,
   reply: messageCircle,
   play: playerPlay,
-  web: world,
-  close: x,
+  key,
+  shield: shieldLock,
+  logout,
 } as const;
 
 export type IconName = keyof typeof sources;

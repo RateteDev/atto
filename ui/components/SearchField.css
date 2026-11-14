@@ -1,0 +1,84 @@
+@layer structure {
+  .search-field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    padding: 0.5rem 0.75rem
+      calc(0.75rem + max(var(--inset-bottom), var(--inset-ime)));
+  }
+
+  .search-field-box {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding-inline: 1rem 0.75rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-composer);
+  }
+
+  .search-field-box > svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .search-field-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.125rem;
+  }
+
+  .search-field-input::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+  }
+
+  .search-field-input:focus {
+    outline: none;
+  }
+
+  .search-field-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+  }
+
+  .search-field-clear[hidden] {
+    display: none;
+  }
+
+  .search-field-clear svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .search-field-close {
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--color-border);
+    background: var(--color-button);
+  }
+}
+
+@layer design {
+  .search-field-box {
+    border-radius: 999px;
+  }
+}

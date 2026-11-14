@@ -1,0 +1,16 @@
+@layer structure {
+  .scroll-to-bottom {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--color-button);
+    background: var(--color-inline-code);
+  }
+
+  .scroll-to-bottom[hidden] {
+    display: none;
+  }
+}

@@ -1,0 +1,101 @@
+@layer structure {
+  .composer {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 48px;
+    padding: 0.4375rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-composer);
+  }
+
+  .composer > textarea {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .composer > .attachment-tray {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .composer-add {
+    grid-column: 1;
+    grid-row: 1;
+    /* ChatGPTの実機の＋は、ほかのアイコンより一回り大きく、わずかに左へ寄る。 */
+    margin-left: -1px;
+  }
+
+  .composer .composer-add svg {
+    width: 27px;
+    height: 27px;
+  }
+
+  .composer-submit {
+    grid-column: 3;
+    grid-row: 1;
+    width: 32px;
+    height: 32px;
+    justify-self: center;
+    background: var(--color-text);
+    color: var(--color-background);
+  }
+
+  .composer-submit:disabled {
+    background: var(--color-border);
+    color: var(--color-muted);
+  }
+
+  /* 入力中の上下の余白は、ChatGPTの実機の画面で測った文字と送信ボタンの位置に合わせる。 */
+  .composer[data-expanded="true"] {
+    padding-top: 1.0625rem;
+    padding-bottom: 0.3125rem;
+    row-gap: 0.4375rem;
+  }
+
+  /* 縮められるのは文字の欄の行だけにする。フッターが画面の残りより高くなると、文字の欄が縮んで中でスクロールする。 */
+  .composer[data-expanded="true"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .composer[data-expanded="true"] > textarea {
+    grid-column: 1 / -1;
+    height: 100%;
+  }
+
+  .composer[data-expanded="true"] > button {
+    grid-row: 2;
+  }
+
+  /* 添付の列が1行目に入る。上の余白は列の分だけ詰める。 */
+  .composer[data-attachments="true"] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-top: 0.4375rem;
+  }
+
+  .composer[data-attachments="true"] > textarea {
+    grid-row: 2;
+  }
+
+  .composer[data-attachments="true"] > button {
+    grid-row: 3;
+  }
+}
+
+@layer design {
+  .composer {
+    border-radius: 26px;
+  }
+
+  /* 大きくした分だけ線を細くし、線の太さはほかのアイコンと揃える。 */
+  .composer .composer-add svg {
+    stroke-width: 1.75;
+  }
+
+  .composer-add:disabled {
+    color: var(--color-muted);
+  }
+}

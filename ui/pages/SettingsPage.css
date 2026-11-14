@@ -1,0 +1,79 @@
+@layer structure {
+  .settings-page {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    /* スクロールの領域をシステムバーとキーボードの上で止め、文字がナビゲーションのボタンと重ならないようにする。 */
+    padding: var(--inset-top) var(--inset-right)
+      max(var(--inset-bottom), var(--inset-ime)) var(--inset-left);
+    background: var(--color-background);
+  }
+
+  .settings-page-scroll {
+    flex: 1;
+    min-height: 0;
+    padding: 1rem 1rem 2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .settings-screen {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+}
+
+@layer design {
+  /* スクロールの上端と下端で内容が硬く切れないよう、端で薄れさせる。 */
+  .settings-page-scroll {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 1rem,
+      #000 calc(100% - 1rem),
+      transparent
+    );
+  }
+}
+
+@layer structure {
+  .settings-page-problem {
+    margin: 0 1rem;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  /* 承認のコードは、PCの画面へ写しやすいよう大きく示す。 */
+  .settings-code {
+    margin: 0;
+    padding: 1rem;
+    font-family: ui-monospace, monospace;
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: 0.3em;
+    text-align: center;
+    user-select: all;
+  }
+
+  .settings-avatar-row > .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 1.125rem;
+  }
+}
+
+@layer structure {
+  /* MeplyはスマートフォンだけなのでPCの幅を考えない。PCのブラウザでは行が横に伸びすぎないよう幅を抑える。 */
+  @media (min-width: 52rem) {
+    .settings-screen,
+    .settings-page-problem {
+      max-width: 40rem;
+      margin-inline: auto;
+    }
+  }
+}

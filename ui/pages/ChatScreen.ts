@@ -1,0 +1,280 @@
+import { copyWithFeedback } from "../article/clipboard";
+import { call, errorText, postJson } from "../client/api";
+import { onFrame } from "../client/feed";
+import { titleOf, uploadAll } from "../client/posts";
+import { knowsProfile, loadProfiles } from "../client/profiles";
+import { currentRoute, go, onRouteChange, type Route } from "../client/router";
+import type { LoginRequest, Me, Post, Thread, ThreadState, ThreadSummary } from "../client/types";
+import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
+import { createComposer, type Draft } from "../components/Composer";
+import { createConfirmDialog } from "../components/ConfirmDialog";
+import { createConversation } from "../components/Conversation";
+import { createFigureViewer } from "../components/FigureViewer";
+import { closeOpenMenus, hasOpenMenu } from "../components/PopupMenu";
+import { createScrollToBottom } from "../components/ScrollToBottom";
+import { createSidebar, type SidebarThread } from "../components/Sidebar";
+import { createSearchPage, type SearchPage } from "./SearchPage";
+import { createSettingsPage, type SettingsPage } from "./SettingsPage";
+import "./ChatScreen.css";
+
+const HOME_PLACEHOLDER = "最初の投稿を入力";
+const THREAD_PLACEHOLDER = "返信を入力";
+/** コピーできた印を見せてから、メニューを閉じるまでの時間。 */
+const COPY_SETTLE_MILLISECONDS = 700;
+
+export type ChatScreen = {
+  element: HTMLElement;
+  /** Androidの戻る操作。重ねて開いたものを1つ閉じ、閉じるものが無ければfalseを返して、前の画面へ戻るのをアプリに任せる。 */
+  back: () => boolean;
+  dispose: () => void;
+};
+
+/**
+ * Meplyの会話の画面と同じ作りの、スレッドの画面。起動すると新しいスレッドの画面で、スレッドの一覧はサイドバーに置く。
+ * 検索と設定は、いまの画面の上に重ねて開く。
+ */
+export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): ChatScreen {
+  const client = me.session === "client";
+  const screen = document.createElement("main");
+  screen.className = "chat-screen";
+  screen.setAttribute("aria-label", "Itoguchi");
+
+  let threads: SidebarThread[] = [];
+  /** 開いているスレッド。新しいスレッドの画面ではnull。 */
+  let open: { id: string; state: ThreadState } | null = null;
+  let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage } | null = null;
+
+  const viewer = createFigureViewer(() => {});
+  const confirm = createConfirmDialog(() => {});
+  const notice = document.createElement("p");
+  notice.className = "chat-notice";
+  notice.setAttribute("role", "alert");
+  notice.hidden = true;
+  const showError = (e: unknown) => {
+    notice.textContent = errorText(e);
+    notice.hidden = false;
+  };
+
+  const linkOf = (id: string) => `${location.origin}/#/t/${id}`;
+  async function copyLink(id: string, item: HTMLElement): Promise<void> {
+    await copyWithFeedback(linkOf(id), item);
+    await new Promise((resolve) => setTimeout(resolve, COPY_SETTLE_MILLISECONDS));
+  }
+  async function setState(id: string, state: ThreadState): Promise<void> {
+    try {
+      await postJson(`/api/threads/${id}/state`, { state });
+      if (open?.id === id) showState(state);
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  const sidebar = createSidebar({
+    onOpenThread: (id) => go({ view: "thread", id }),
+    onNewThread: () => go({ view: "home" }),
+    onSearch: openSearch,
+    onSettings: client ? openSettings : null,
+    onVisibilityChange: () => {},
+    onSetState: (id, state) => void setState(id, state),
+    onCopyLink: copyLink,
+  });
+  const header = createChatHeader({
+    onOpenSidebar: () => sidebar.open(),
+    onCopyLink: (item) => (open ? copyLink(open.id, item) : Promise.resolve()),
+    onSetState: (state) => {
+      if (open) void setState(open.id, state);
+    },
+  });
+  const conversation = createConversation((target) => viewer.open(target));
+  const composer = createComposer(async (text, files) => {
+    notice.hidden = true;
+    try {
+      const created = !open;
+      const id = open?.id ?? (await postJson<{ thread: Thread }>("/api/threads", {})).thread.id;
+      const embeds = await uploadAll(id, files);
+      const body = [text, ...embeds].filter(Boolean).join("\n\n");
+      const post = await postJson<Post>(`/api/threads/${id}/posts`, { body });
+      if (created) {
+        go({ view: "thread", id }, { replace: true });
+        // 遷移で新しいスレッドの画面の書きかけとして預けた分は、いま送ったものである。
+        for (const item of drafts.get("home")?.files ?? []) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
+        drafts.delete("home");
+      }
+      else conversation.append([post], true);
+    } catch (e) {
+      showError(e);
+      throw e;
+    }
+  });
+  const closed = document.createElement("p");
+  closed.className = "chat-closed";
+  closed.textContent = "閉じたスレッドです";
+  const footer = document.createElement("div");
+  footer.className = "chat-footer";
+  footer.append(notice, createScrollToBottom(conversation.element), composer.element, closed);
+  const empty = document.createElement("div");
+  empty.className = "chat-empty-space";
+  empty.setAttribute("aria-label", "新しいスレッド");
+  screen.append(header.element, conversation.element, empty, footer, sidebar.element, viewer.element, confirm.element);
+
+  function showState(state: ThreadState): void {
+    if (open) open.state = state;
+    header.setState(state);
+    composer.element.hidden = state === "closed";
+    closed.hidden = state !== "closed";
+  }
+
+  let view: ChatHeaderView | null = null;
+  function setView(next: ChatHeaderView): void {
+    if (next === view) return;
+    view = next;
+    header.setView(next);
+    conversation.element.hidden = next === "home";
+    empty.hidden = next !== "home";
+    composer.setPlaceholder(next === "home" ? HOME_PLACEHOLDER : THREAD_PLACEHOLDER);
+  }
+
+  /**
+   * 書きかけはMeplyと同じくスレッドごとに持ち、別のスレッドへ書きかけが持ち越されないようにする。
+   * 端末には残さず、画面を開いている間だけ覚える。
+   */
+  const drafts = new Map<string, Draft>();
+  let draftKey = "home";
+  function switchDraft(route: Route): void {
+    const key = route.view === "home" ? "home" : route.id;
+    if (key === draftKey) return;
+    drafts.set(draftKey, composer.takeDraft());
+    draftKey = key;
+    const draft = drafts.get(key);
+    if (draft) composer.restoreDraft(draft);
+  }
+
+  /** 遷移が重なったとき、古い読み込みの結果で画面を上書きしない。 */
+  let loading = 0;
+  async function show(route: Route): Promise<void> {
+    const ticket = ++loading;
+    notice.hidden = true;
+    switchDraft(route);
+    if (route.view === "home") {
+      open = null;
+      conversation.clear();
+      setView("home");
+      showState("open");
+      return;
+    }
+    try {
+      const { thread, posts } = await call<{ thread: Thread; posts: Post[] }>(`/api/threads/${route.id}`);
+      if (ticket !== loading) return;
+      if (posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
+      open = { id: thread.id, state: thread.state };
+      setView("thread");
+      header.setTitle(titleOf(posts[0]?.body ?? null));
+      showState(thread.state);
+      conversation.clear();
+      conversation.append(posts, false);
+      conversation.reveal(route.seq);
+    } catch (e) {
+      if (ticket === loading) showError(e);
+    }
+  }
+
+  /** 検索と設定は、いまの画面の上に重ねて開く。開いている間、下の画面は操作できない。 */
+  function openPage(next: NonNullable<typeof page>): void {
+    closePage();
+    page = next;
+    for (const part of [header.element, conversation.element, empty, footer]) part.inert = true;
+    screen.insertBefore(next.element, sidebar.element);
+  }
+
+  function closePage(): void {
+    if (!page) return;
+    page.settings?.dispose();
+    page.element.remove();
+    page = null;
+    for (const part of [header.element, conversation.element, empty, footer]) part.inert = false;
+  }
+
+  function openSearch(): void {
+    const search = createSearchPage(threads, {
+      onClose: closePage,
+      onOpenThread: (id, seq) => {
+        closePage();
+        go({ view: "thread", id, ...(seq ? { seq } : {}) });
+      },
+    });
+    openPage({ element: search.element, search });
+    // サイドバーが閉じ終わるまでは、その外の要素に焦点を移せない。
+    if (sidebar.isOpen()) sidebar.element.addEventListener("close", search.focus, { once: true });
+    else search.focus();
+  }
+
+  function openSettings(): void {
+    const settings = createSettingsPage({
+      onBack: closePage,
+      onLogout: callbacks.onLogout,
+      confirm: (request) => confirm.open(request),
+    });
+    openPage({ element: settings.element, settings });
+  }
+
+  /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
+  let refreshTimer: number | undefined;
+  async function refreshThreads(): Promise<void> {
+    const list = await call<ThreadSummary[]>("/api/threads?state=all");
+    threads = list.map((t) => ({ id: t.id, title: titleOf(t.first_body), state: t.state }));
+    sidebar.setThreads(threads);
+    page?.search?.setThreads(threads);
+  }
+  const scheduleRefresh = () => {
+    window.clearTimeout(refreshTimer);
+    refreshTimer = window.setTimeout(() => void refreshThreads().catch(showError), 300);
+  };
+
+  async function refreshPending(): Promise<void> {
+    if (!client) return;
+    const pending = (await call<LoginRequest[]>("/api/auth/requests")).filter((r) => !r.approved).length;
+    sidebar.setPending(pending);
+    header.setPending(pending > 0);
+  }
+
+  const stop = onFrame(async (f) => {
+    if (f.type === "requests") void refreshPending();
+    if (f.type === "post" || f.type === "thread") scheduleRefresh();
+    if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) {
+      const id = open.id;
+      const stick = conversation.nearBottom();
+      const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${conversation.last()}`);
+      if (open?.id !== id) return;
+      // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
+      if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
+      conversation.append(r.posts, stick);
+    }
+    if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
+  });
+
+  sidebar.bindSwipe(screen, () => !page && !hasOpenMenu() && !confirm.isOpen() && !viewer.isOpen());
+  onRouteChange(() => void show(currentRoute()));
+  void show(currentRoute());
+  void refreshThreads().catch(showError);
+  void refreshPending().catch(showError);
+
+  return {
+    element: screen,
+    back() {
+      // メニューはその下のサイドバーなどより先に閉じる。
+      if (closeOpenMenus()) return true;
+      if (confirm.isOpen()) confirm.close();
+      else if (viewer.isOpen()) viewer.close();
+      else if (page?.settings?.goBack()) return true;
+      else if (page) closePage();
+      else if (sidebar.isOpen()) sidebar.close();
+      else return false;
+      return true;
+    },
+    dispose() {
+      stop();
+      closePage();
+      window.clearTimeout(refreshTimer);
+    },
+  };
+}

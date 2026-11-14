@@ -1,0 +1,59 @@
+@layer structure {
+  .sidebar-row {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  .sidebar-row-main {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    /* 押下の塗りをChatGPTと同じくサイドバーの幅いっぱいに広げる。文字の位置は一覧の余白のまま保つ。 */
+    margin-inline: -2rem;
+    padding: 0 2rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    text-align: left;
+    user-select: none;
+    font-size: 1.125rem;
+  }
+
+  .sidebar-row-main > svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .sidebar-row-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar-row-main[data-navigation="true"] {
+    font-weight: 700;
+  }
+
+  @media (max-width: 480px) {
+    .sidebar-row-main {
+      margin-inline: -1rem;
+      padding-inline: 1rem;
+    }
+  }
+}
+
+@layer design {
+  .sidebar-row-main {
+    transition: background-color 120ms ease-out;
+  }
+
+  .sidebar-row-main[data-pressing="true"] {
+    background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  }
+}

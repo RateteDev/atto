@@ -1,0 +1,42 @@
+@layer structure {
+  .settings-group[hidden] {
+    display: none;
+  }
+
+  .settings-group-title {
+    margin: 0 0 0.5rem;
+    padding-inline: 1.25rem;
+    color: var(--color-muted);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .settings-group-card {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-composer);
+  }
+
+  /* 行の `border: 0` より後に効くよう、読み込み順でなく詳細度で勝たせる。 */
+  .settings-group-card > :not(:first-child) {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .settings-group-note {
+    margin: 0.5rem 1.25rem 0;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-group-note[data-tone="error"] {
+    color: var(--color-danger);
+  }
+}
+
+@layer design {
+  .settings-group-card {
+    border-radius: 28px;
+  }
+}

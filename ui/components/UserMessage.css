@@ -1,0 +1,59 @@
+@layer structure {
+  .user-message {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-top: 0.5rem;
+  }
+
+  .user-message-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    max-width: 100%;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .user-message-bubble {
+    max-width: 78%;
+    padding: 0.75rem 1rem;
+    background: var(--color-user-message);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .user-message-bubble:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+}
+
+@layer design {
+  .user-message-bubble {
+    border-radius: 26px;
+  }
+}
+
+/* 送った添付のタイルは押すと開く。動画はタイルに収まらないので、操作できる大きさで置く。 */
+@layer structure {
+  .user-message-attachments > .attachment-tile {
+    cursor: pointer;
+  }
+
+  .user-message-video video {
+    display: block;
+    max-width: min(240px, 60vw);
+    max-height: 240px;
+  }
+}
+
+@layer design {
+  .user-message-video video {
+    border-radius: 16px;
+  }
+}

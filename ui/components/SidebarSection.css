@@ -1,0 +1,36 @@
+@layer structure {
+  .sidebar-section {
+    margin-top: 1.5rem;
+  }
+
+  .sidebar-section-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 36px;
+    margin-bottom: 0.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    text-align: left;
+    user-select: none;
+  }
+
+  .sidebar-section-toggle h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .sidebar-section-toggle > svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .sidebar-section-toggle[aria-expanded="false"] > svg {
+    rotate: -90deg;
+  }
+}
