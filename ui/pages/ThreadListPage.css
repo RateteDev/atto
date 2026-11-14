@@ -3,5 +3,35 @@
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
+    /* 最後の行を、右下の＋の上までスクロールできるようにする。 */
+    padding-bottom: 4.5rem;
+  }
+
+  .thread-list-new {
+    position: fixed;
+    right: calc(1.25rem + var(--inset-right));
+    bottom: calc(1.5rem + var(--inset-bottom));
+    width: 56px;
+    height: 56px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .thread-list-new svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* PCでは一覧の欄の右端にそろえる。 */
+  @media (min-width: 52rem) {
+    .thread-list-new {
+      right: calc(50% - 24rem);
+    }
+  }
+}
+
+@layer design {
+  .thread-list-new {
+    box-shadow: 0 6px 20px var(--color-card-shadow);
   }
 }

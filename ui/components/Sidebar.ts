@@ -27,7 +27,11 @@ export type Sidebar = {
    * 横に送れる表やコード、入力欄、スライダー、文字を選んでいる間は、その操作を優先して開かない。
    */
   bindSwipe: (surface: HTMLElement, canOpen: () => boolean) => void;
+  /** いま見ている画面の行を目立たせる。どの行の画面でもない（スレッドを開いている）ときはnull。 */
+  setCurrent: (place: SidebarPlace | null) => void;
 };
+
+export type SidebarPlace = "home" | "list" | "search" | "settings";
 
 /** 指の下に、横へ送れる要素や、横の動きを自分で使う要素があるか。 */
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
@@ -84,16 +88,24 @@ export function createSidebar(callbacks: {
   const places = document.createElement("nav");
   places.className = "sidebar-places";
   places.setAttribute("aria-label", "画面");
-  const place = (icon: IconName, label: string, onSelect: () => void) =>
-    createSidebarRow(icon, label, {
+  const rows = new Map<SidebarPlace, HTMLElement>();
+  const place = (key: SidebarPlace, icon: IconName, label: string, onSelect: () => void) => {
+    const row = createSidebarRow(icon, label, {
       navigation: true,
       onSelect: () => {
         close();
         onSelect();
       },
     });
-  places.append(place("home", "ホーム", callbacks.onDashboard), place("list", "一覧", callbacks.onList), place("search", "検索", callbacks.onSearch));
-  if (callbacks.onSettings) places.append(place("settings", "設定", callbacks.onSettings));
+    rows.set(key, row);
+    return row;
+  };
+  places.append(
+    place("home", "home", "ホーム", callbacks.onDashboard),
+    place("list", "list", "一覧", callbacks.onList),
+    place("search", "search", "検索", callbacks.onSearch),
+  );
+  if (callbacks.onSettings) places.append(place("settings", "settings", "設定", callbacks.onSettings));
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";
   scroll.append(places);
@@ -282,5 +294,12 @@ export function createSidebar(callbacks: {
     close,
     isOpen: () => dialog.open,
     bindSwipe,
+    setCurrent(current) {
+      for (const [key, row] of rows) {
+        const button = row.querySelector("button")!;
+        if (key === current) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+    },
   };
 }
