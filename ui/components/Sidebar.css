@@ -1,0 +1,105 @@
+@layer structure {
+  .sidebar-dialog {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    overflow: hidden;
+  }
+
+  .sidebar-dialog:focus {
+    outline: none;
+  }
+
+  .sidebar-dialog::backdrop {
+    background: transparent;
+  }
+
+  .sidebar-scrim {
+    position: absolute;
+    inset: 0;
+  }
+
+  .sidebar-drawer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(80vw, 24rem);
+    height: 100%;
+    padding-top: var(--inset-top);
+    padding-bottom: var(--inset-bottom);
+    border-right: 1px solid var(--color-inline-code);
+    background: var(--color-sidebar);
+  }
+
+  .sidebar-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    height: 4.5rem;
+    padding-inline: 2rem 1.5rem;
+  }
+
+  .sidebar-title {
+    flex: 1;
+    font-size: 1.375rem;
+    font-weight: 700;
+  }
+
+  .sidebar-header-button {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    background: var(--color-button);
+  }
+
+  .sidebar-scroll {
+    flex: 1;
+    min-height: 0;
+    padding: 0.5rem 2rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  @media (max-width: 360px) {
+    .sidebar-drawer {
+      width: calc(100vw - 24px);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .sidebar-header {
+      padding-inline: 1rem;
+    }
+
+    .sidebar-scroll {
+      padding-inline: 1rem;
+    }
+  }
+}
+
+@layer design {
+  .sidebar-scrim {
+    background: var(--color-backdrop);
+    opacity: var(--sidebar-progress, 1);
+    transition: opacity 250ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* 本文はその場に残し、ChatGPTと同じくサイドバーだけを左から重ねる。 */
+  .sidebar-drawer {
+    transform: translateX(calc((var(--sidebar-progress, 1) - 1) * 100%));
+    transition: transform 250ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .sidebar-dialog[data-dragging="true"] :is(.sidebar-scrim, .sidebar-drawer) {
+    transition: none;
+  }
+}

@@ -1,0 +1,44 @@
+@layer structure {
+  .conversation-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+  }
+
+  .conversation-icon > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .conversation-icon[data-running="true"]::before {
+    content: "";
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 2px solid currentColor;
+    border-inline-start-color: transparent;
+    border-block-end-color: transparent;
+    border-radius: 50%;
+  }
+}
+
+@layer design {
+  .conversation-icon[data-running="true"]::before {
+    animation: conversation-spin 0.9s linear infinite;
+  }
+
+  @keyframes conversation-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .conversation-icon[data-running="true"]::before {
+      animation: none;
+    }
+  }
+}

@@ -1,0 +1,29 @@
+@layer structure {
+  /* 題を中央に置くため、戻るボタンと同じ幅の空きを右に取る。 */
+  .page-header {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+    min-height: 4.5rem;
+    padding-inline: 0.875rem;
+  }
+
+  .page-header-back {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    background: var(--color-button);
+  }
+
+  .page-header-title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

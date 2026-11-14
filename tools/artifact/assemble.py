@@ -8,7 +8,11 @@ css = (dist / 'entry.css').read_text()
 assert '</script' not in js.lower(), 'script close tag in bundle'
 overrides = """
 /* Artifactの枠に合わせた上書き。層の外に置くので、各部品の層より優先される。 */
-:root { color-scheme: dark; }
+:root {
+  color-scheme: dark;
+  --inset-left: env(safe-area-inset-left, 0px);
+  --inset-right: env(safe-area-inset-right, 0px);
+}
 html, body { height: 100%; }
 body {
   display: flex;
@@ -16,13 +20,9 @@ body {
   overflow: hidden;
   background: var(--color-background);
   color: var(--color-text);
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 #app { flex: 1; min-height: 0; }
-.screen { height: 100%; }
-.bar, .list-tools, .posts, .composer-wrap, .new-thread { padding-inline: 0; }
-.thread-item { padding-inline: 0; }
+.chat-screen { height: 100%; }
 .demo-note {
   margin: 0;
   padding-block: 0.5rem;

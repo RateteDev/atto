@@ -1,0 +1,49 @@
+@layer structure {
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.625rem 1rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .menu-item > svg,
+  .menu-item > .menu-item-image {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .menu-item:disabled > .menu-item-image {
+    opacity: 0.5;
+  }
+
+  .menu-item-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.5;
+  }
+
+  .menu-item[data-danger="true"] {
+    color: var(--color-danger);
+  }
+
+  .menu-item:disabled {
+    color: var(--color-muted);
+    cursor: default;
+  }
+
+  .menu-item:focus-visible {
+    outline-offset: -3px;
+  }
+}

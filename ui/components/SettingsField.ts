@@ -1,0 +1,50 @@
+import "./SettingsField.css";
+
+export type SettingsField<T extends HTMLInputElement | HTMLTextAreaElement> = {
+  /** グループのカードへ行として入れる。 */
+  element: HTMLElement;
+  input: T;
+};
+
+function wrap<T extends HTMLInputElement | HTMLTextAreaElement>(
+  input: T,
+  label: string,
+): SettingsField<T> {
+  input.className = "settings-field-input";
+  input.setAttribute("aria-label", label);
+  input.spellcheck = false;
+  const element = document.createElement("div");
+  element.className = "settings-field";
+  element.append(input);
+  return { element, input };
+}
+
+/**
+ * カードに入れる1行の入力欄。
+ * secretは入力した文字を画面に出さない。type="password"にすると端末のパスワード管理が保存を促すため、マスクはCSSで行う。
+ */
+export function createSettingsTextField(options: {
+  label: string;
+  placeholder: string;
+  secret?: boolean;
+}): SettingsField<HTMLInputElement> {
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = options.placeholder;
+  input.autocomplete = "off";
+  input.autocapitalize = "none";
+  if (options.secret) input.dataset.secret = "true";
+  return wrap(input, options.label);
+}
+
+/**
+ * カードに入れる複数行の入力欄。高さは内容に合わせて伸び、入力欄の中ではスクロールしない。
+ * 欄の中でスクロールすると、欄の上で始めたスワイプがページを動かさなくなる。
+ */
+export function createSettingsTextArea(options: {
+  label: string;
+}): SettingsField<HTMLTextAreaElement> {
+  const input = document.createElement("textarea");
+  input.rows = 3;
+  return wrap(input, options.label);
+}
