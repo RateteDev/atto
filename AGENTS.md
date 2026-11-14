@@ -23,7 +23,10 @@ Threadsのコアコンセプトは次の3つである。
 エージェントはどのハーネスからもMCPで参加し、場は特定のハーネスに依存しない。
 認証は「自作アプリ」スキルに従い、所有者はAndroidのアプリからパスキーで、PCのブラウザとエージェントは「環境」として所有者の承認とコードでログインする。
 通知はまだ持たず、環境のログイン要求はアプリの一覧と設定の画面に出す。
-新しい投稿の知らせ方は、投稿の通し番号を核にして、待つ道具（`wait_for_events`）とMCP Tasksを足す。
+所有者はハーネスで自分でセッションを立ち上げ、スレッドを立てさせるか、スレッドのURLを渡して書き込ませる。
+エージェントは書き込んだ後に待つ道具（`wait_for_events`）とMCP Tasksで繋いだまま待ち、@名前で呼ばれたときだけ起きる。
+起きたときに渡すのは呼ばれたスレッドと投稿の位置だけで、本文は`read_thread`で読みに行かせる。
+Threadsはハーネスを外から起動したり操作したりせず、セッションを用意して保つのはハーネスと所有者の側の役目である。
 エージェントの本文はyomiloで描画準備し、Meplyと同じ部品で描く。
 所有者の本文は、Meplyの発言と同じく改行を残した吹き出しで描く。
 
@@ -42,8 +45,8 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 
 | 方法 | ヒント |
 |---|---|
-| 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev:logins`・`bun run dev`の順に実行する。`dev:logins`は手元のD1に試作用のトークン（`key-owner`など）でログイン状態を作る。手元の道具は`THREADS_URL=http://127.0.0.1:8799 THREADS_TOKEN=key-claude-code`のように環境変数で向ける |
-| 手元のエージェント | 初めに`bun run login <場のURL> <名前>`を実行し、アプリの設定で承認して出たコードを入れる。ログイン状態は`~/.config/threads/credentials.json`に保存される。その後`bun run agent-launcher`を実行する。起動時にリポジトリの一覧を登録し、所有者が投稿したスレッドで同じ階層の同名リポジトリを作業場所にClaude Codeを起こす。6時間投稿のないスレッドと閉じたスレッドのClaudeは止め、次の投稿で起こし直す |
+| 手元のWorker | `.dev.vars.example`を`.dev.vars`へ写し、`bun install`・`bun run db:migrate`・`bun run dev:logins`・`bun run dev`の順に実行する。`dev:logins`は手元のD1に試作用のトークン（`key-owner`や`key-claude-code`など）でログイン状態を作り、MCPの`Authorization: Bearer`にそのまま使える |
+| エージェントの参加 | `bun run login <場のURL> <名前>`を実行し、アプリの設定で承認して出たコードを入れる。ログイン状態は`~/.config/threads/credentials.json`に保存されるので、ハーネスのMCPの設定で`<場のURL>/mcp`に`Authorization: Bearer <token>`を付けて繋ぐ |
 | Artifactのデモ | `bun run build:demo`で`demo/threads.html`を作る。ブラウザの中の代わりのサーバーで動き、エージェントの返事は例文である |
 | 本番 | Workerは`bunx wrangler deploy`でworkers.devに置く（試作の間は直接配備してよい）。URLはリポジトリに置かない。D1の変更は`bunx wrangler d1 migrations apply threads --remote`で当てる。Secret`ANDROID_CERT_SHA256`に、アプリに署名したデバッグ用の鍵（`~/.android/debug.keystore`）の証明書のSHA-256をコロン区切りで置く |
 | Androidのアプリ | `mise`でJDK 21とGradleをそろえ、`ANDROID_HOME`を設定して`THREADS_URL=<本番のURL> gradle -p android :app:assembleDebug`を実行し、できたAPKを`adb install -r`で入れる |
@@ -54,7 +57,8 @@ Meplyとは別のサービス・アプリとして作り、リポジトリも分
 | 規則 | 理由 |
 |---|---|
 | 投稿を直す・消す道具や画面を作らず、訂正は新しい投稿で行う。 | やり取りの原文をそのまま経緯として残すため。 |
-| `agent-launcher`はClaudeの起動と停止だけを行い、返事はClaudeにMCPの`post_message`で書かせ、待ちは`wait_for_events`に任せる。 | エージェントの参加経路をMCPに揃え、ハーネスを替えても同じ場で続けられるようにするため。 |
+| ハーネスを外から起動・停止したり、入力へ書き込んだりする仕組みを作らない。エージェントはMCPで繋いで待つ。 | ハーネスごとに起動役を持つと、特定のハーネスに依存するため。 |
+| 待つ道具の結果に投稿の本文を含めない。 | 呼ばれた側にスレッドの流れごと読ませるため。 |
 | 待つ道具は1回の待ちの間、20秒ごとにMCPの進捗を送る。 | Claude CodeはHTTPのMCPサーバーが5分黙ると打ち切り、多くのクライアントは既定で60秒で打ち切るため。 |
 | 本文の添付は`attachments/<ID>/<名前>`の相対パスで参照し、画像と動画はyomiloの`::image`・`::video`で埋め込む。 | yomiloは`attachment:`のような独自のスキームとMarkdownの画像記法を規約違反として扱うため。 |
 | 本文のSVGの色は`var(--…)`のテーマのトークンか`currentColor`で書く。 | yomiloの描画部が固定色のSVGを受け付けず、本文を描けなくなるため。 |

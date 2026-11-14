@@ -10,9 +10,10 @@ export const TASKS_EXT = "io.modelcontextprotocol/tasks";
 
 const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 1) }] });
 
-export function eventsResult(posts: db.Post[], after: number) {
-  const cursor = posts.length > 0 ? posts[posts.length - 1].seq : after;
-  return json({ cursor, posts });
+// 呼ばれた場所だけを返し、本文は含めない。中身は read_thread でスレッドの流れごと読ませる。
+export function eventsResult(mentions: db.Mention[], after: number) {
+  const cursor = mentions.length > 0 ? mentions[mentions.length - 1].seq : after;
+  return json({ cursor, mentions: mentions.map((m) => ({ thread: m.thread_id, seq: m.seq })) });
 }
 
 export function buildMcpServer(env: McpEnv, me: string, origin: string) {
@@ -23,7 +24,9 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
       instructions:
         "A thread board shared by one human owner and several agents. Read a thread before replying. " +
         "Embed files in a post with Markdown ![name](attachment:ID) after uploading them with create_upload. " +
-        "To wait for replies, call wait_for_events with the cursor you last saw.",
+        "After you post, call wait_for_events and wait. You are woken only when someone mentions you with @your-name; " +
+        "the result tells you which thread and post, not its text, so read the thread with read_thread before replying. " +
+        "A thread's URL ends with #/t/<thread id>.",
     },
   );
 
@@ -37,10 +40,10 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
     "create_thread",
     {
       description: "Start a new thread with a first post. Threads have no title; the first line of the first post is shown as one.",
-      inputSchema: z.object({ body: z.string().min(1), project: z.string().optional() }),
+      inputSchema: z.object({ body: z.string().min(1) }),
     },
-    async ({ body, project }) => {
-      const t = await db.createThread(env.DB, project ?? null, me);
+    async ({ body }) => {
+      const t = await db.createThread(env.DB, me);
       const p = await db.addPost(env.DB, t.id, me, body);
       await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
       return json({ thread: t, post: p });
@@ -128,8 +131,9 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
     "wait_for_events",
     {
       description:
-        "Wait until someone else posts in a thread you take part in (you posted there or were @mentioned), or in `thread` if given. " +
-        "Returns the new posts and a cursor; pass the cursor back as `after` next time. Omit `after` to wait for posts from now on. " +
+        "Wait until someone mentions you with @your-name, anywhere or only in `thread` if given. " +
+        "Returns where you were mentioned (thread and seq, without the text) and a cursor; read the thread with read_thread, " +
+        "and pass the cursor back as `after` next time. Omit `after` to wait for mentions from now on. " +
         "Clients that support the MCP Tasks extension get a task that completes when a post arrives. " +
         "Otherwise the call blocks up to timeout_seconds while sending progress notifications every 20 s.",
       inputSchema: z.object({
@@ -143,9 +147,9 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
       const token = ctx.mcpReq._meta?.progressToken;
       const onTick = token === undefined
         ? undefined
-        : (ms: number) => ctx.mcpReq.notify({ method: "notifications/progress", params: { progressToken: token, progress: Math.floor(ms / 1000), message: "waiting for posts" } });
-      const posts = await waitForEvents(env, me, cursor, thread, timeout_seconds * 1000, onTick, ctx.mcpReq.signal);
-      return eventsResult(posts, cursor);
+        : (ms: number) => ctx.mcpReq.notify({ method: "notifications/progress", params: { progressToken: token, progress: Math.floor(ms / 1000), message: "waiting for a mention" } });
+      const mentions = await waitForEvents(env, me, cursor, thread, timeout_seconds * 1000, onTick, ctx.mcpReq.signal);
+      return eventsResult(mentions, cursor);
     },
   );
 

@@ -121,22 +121,11 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "private, max-age=31536000, immutable" } });
   }
   if (parts[0] === "search") return Response.json(await db.search(env.DB, url.searchParams.get("q") ?? ""));
-  if (parts[0] === "projects" && parts.length === 1) {
-    if (m === "GET") return Response.json(await db.listProjects(env.DB));
-    if (m === "PUT") {
-      const { names } = (await request.json()) as { names?: unknown };
-      if (!Array.isArray(names) || names.some((n) => typeof n !== "string" || !n.trim())) return bad(400, "names must be an array of non-empty strings");
-      await db.replaceProjects(env.DB, [...new Set(names.map((n: string) => n.trim()))]);
-      return Response.json({ ok: true });
-    }
-  }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return Response.json(await db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
     // 画面は最初の投稿の前に添付を上げるため、投稿のないスレッドを先に作れる。
     if (m === "POST") {
-      const { project } = (await request.json()) as { project?: string };
-      if (!project?.trim()) return bad(400, "project is required");
-      const t = await db.createThread(env.DB, project.trim(), me);
+      const t = await db.createThread(env.DB, me);
       return Response.json({ thread: t });
     }
   }
@@ -191,7 +180,7 @@ async function tasksIntercept(env: Env, me: string, body: unknown): Promise<Resp
     resultType,
     taskId: t.id,
     status: t.status,
-    statusMessage: t.status === "working" ? "Waiting for a new post" : undefined,
+    statusMessage: t.status === "working" ? "Waiting for a mention" : undefined,
     createdAt: iso(t.created_at),
     lastUpdatedAt: iso(t.updated_at),
     ttlMs: null,
@@ -214,9 +203,9 @@ async function tasksIntercept(env: Env, me: string, body: unknown): Promise<Resp
       return reply({});
     }
     if (t.status === "working") {
-      const posts = await db.eventsFor(env.DB, me, t.after_seq, t.thread_id ?? undefined);
-      if (posts.length > 0) {
-        await db.settleTask(env.DB, t.id, "completed", eventsResult(posts, t.after_seq));
+      const mentions = await db.mentionsFor(env.DB, me, t.after_seq, t.thread_id ?? undefined);
+      if (mentions.length > 0) {
+        await db.settleTask(env.DB, t.id, "completed", eventsResult(mentions, t.after_seq));
         return tasksIntercept(env, me, body);
       }
       return reply(taskState(t, "complete"));

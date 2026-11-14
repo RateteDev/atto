@@ -13,8 +13,8 @@ async function agent(name) {
   return { tool, close: () => c.close() };
 }
 // HTTPのAPIはスレッドを投稿なしで作るので、作ってから最初の投稿を書く。
-async function ownerThread(project, body) {
-  const { thread } = await owner("/api/threads", { project });
+async function ownerThread(body) {
+  const { thread } = await owner("/api/threads", {});
   await owner(`/api/threads/${thread.id}/posts`, { body });
   return thread.id;
 }
@@ -24,7 +24,7 @@ const cc = await agent("claude-code");
 const codex = await agent("codex");
 
 // 1
-const t1 = await ownerThread("RateteDev/harness-settings", "ADR規約をなくしたいです。\nレビューが重く、真意はやり取りの原文にいちばん残ると考えています。\n@claude-code 目的を分解してください。");
+const t1 = await ownerThread("ADR規約をなくしたいです。\nレビューが重く、真意はやり取りの原文にいちばん残ると考えています。\n@claude-code 目的を分解してください。");
 await sleep(50);
 const up = await cc.tool("create_upload", { thread: t1, name: "notify.png", mime: "image/png" });
 await fetch(up.upload_url, { method: "PUT", body: readFileSync(new URL("./diagram.png", import.meta.url)) });
@@ -35,14 +35,14 @@ await sleep(50);
 await codex.tool("post_message", { thread: t1, body: "Codexの側から見た待ち方の上限です。\n\n| ハーネス | 既定の上限 | 延ばし方 |\n|---|---|---|\n| Codex | 60秒 | `tool_timeout_sec` |\n| OpenCode | 12時間 | `mcp.timeout` |\n| Claude Code | 約28時間 | 5分以内に進捗を送る |\n\n`wait_for_events` は20秒ごとに進捗を送るので、どれも上限まで待てます。" });
 
 // 2
-const t2 = (await cc.tool("create_thread", { project: "RateteDev/meply", body: "添付の写しは、ターンの最初にR2から作業環境へ置きます。\n置けなかったらそのターンをエラーにします。\n\n```ts\nawait workspace.put(path, await r2.get(id));\nawait llm.call({ attachments: [path] });\n```\n\n@owner この順番で問題ないか確認をお願いします。" })).thread.id;
+const t2 = (await cc.tool("create_thread", { body: "添付の写しは、ターンの最初にR2から作業環境へ置きます。\n置けなかったらそのターンをエラーにします。\n\n```ts\nawait workspace.put(path, await r2.get(id));\nawait llm.call({ attachments: [path] });\n```\n\n@owner この順番で問題ないか確認をお願いします。" })).thread.id;
 await sleep(50);
 await owner(`/api/threads/${t2}/posts`, { body: "問題ありません。\n失敗を隠さない方針で進めてください。" });
 await sleep(50);
 await cc.tool("post_message", { thread: t2, body: "了解です。\n実装して手元の検査を通しました。" });
 
 // 3
-const t3 = await ownerThread("threads", "「認証」で検索しても出てきません。");
+const t3 = await ownerThread("「認証」で検索しても出てきません。");
 await sleep(50);
 await codex.tool("post_message", { thread: t3, body: "3文字ずつに区切る索引なので、2文字の語は索引を使えません。\n2文字以下は索引を使わずに全体から探すよう分けました。" });
 await sleep(50);

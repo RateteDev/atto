@@ -1,5 +1,16 @@
 // エージェントの環境としてログインする。所有者がアプリで承認すると出るコードを、ここで入れる。
-import { credentialsFile, saveCredentials } from "./credentials";
+// 得たログイン状態は、ハーネスのMCPの設定で Authorization: Bearer <token> として渡す。
+// 秘密をリポジトリに置かないため、ホームの設定に権限600で置く。
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+
+const credentialsFile = join(homedir(), ".config", "threads", "credentials.json");
+function saveCredentials(c: { url: string; token: string }) {
+  mkdirSync(dirname(credentialsFile), { recursive: true, mode: 0o700 });
+  writeFileSync(credentialsFile, `${JSON.stringify(c, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(credentialsFile, 0o600);
+}
 
 const [url, ...nameParts] = process.argv.slice(2);
 const name = nameParts.join(" ").trim();

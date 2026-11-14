@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import { type PreparedBody } from "./article/prepare";
 import { renderMarkdownBody, renderPreparedBody } from "./article/body";
+import { copyWithFeedback } from "./article/clipboard";
 import { createFigureViewer } from "./components/FigureViewer";
 import "./styles/meply-tokens.css";
 import "./styles/global.css";
@@ -13,8 +14,8 @@ import "./styles/composer.css";
 import "./styles/settings.css";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared?: PreparedBody | null };
-type ThreadSummary = { id: string; project: string | null; state: "open" | "closed"; updated_at: number; first_body: string | null; last_author: string | null; last_body: string | null; post_count: number };
-type Thread = { id: string; project: string | null; state: "open" | "closed" };
+type ThreadSummary = { id: string; state: "open" | "closed"; updated_at: number; first_body: string | null; last_author: string | null; last_body: string | null; post_count: number };
+type Thread = { id: string; state: "open" | "closed" };
 type Hit = Post & { first_body: string | null };
 
 // ---- ログイン状態と通信 ----
@@ -135,6 +136,7 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 function icon(name: keyof typeof ICONS) {
@@ -533,7 +535,7 @@ function listScreen() {
           h("span", { class: "thread-title" }, titleOf(t.first_body)),
           h("span", { class: "thread-time" }, formatTime(t.updated_at)),
           t.last_body ? h("span", { class: "thread-last" }, `${displayName(t.last_author ?? "")}: ${plainText(t.last_body)}`) : null,
-          h("span", { class: "thread-meta" }, t.project ? h("span", { class: "chip" }, t.project) : null, h("span", {}, `${t.post_count}件`)),
+          h("span", { class: "thread-meta" }, h("span", {}, `${t.post_count}件`)),
         );
         b.addEventListener("click", () => (go(`#/t/${t.id}`)));
         return h("li", {}, b);
@@ -590,7 +592,7 @@ function listScreen() {
     "header",
     { class: "bar", "data-root": "true" },
     h("h1", { class: "bar-title" }, "スレッド"),
-    h("div", { class: "bar-actions" }, projectPicker(), client ? iconButton("settings", "設定", () => go("#/settings")) : null),
+    h("div", { class: "bar-actions" }, textButton("新しいスレッド", () => go("#/new")), client ? iconButton("settings", "設定", () => go("#/settings")) : null),
   );
   // 通知を持たないので、環境のログイン要求はアプリの一覧の上に出して気づけるようにする。
   const pending = h("button", { class: "banner", type: "button", hidden: true });
@@ -610,17 +612,6 @@ function listScreen() {
   mount(h("div", { class: "screen" }, bar, h("main", { class: "scroll" }, pending, tools, list, empty), h("div")), () => listeners.delete(onFrame));
   refresh();
   void showPending();
-}
-
-// 新しいスレッドは、リポジトリを選んだらすぐ空のチャットに入る。題や最初の投稿を入れる画面は挟まない。
-function projectPicker() {
-  const select = h("select", { class: "text-button project-picker", "aria-label": "新しいスレッドのリポジトリ" }, h("option", { value: "", selected: true, disabled: true }, "新しいスレッド")) as HTMLSelectElement;
-  call<string[]>("/api/projects").then((names) => {
-    if (names.length === 0) select.append(h("option", { value: "", disabled: true }, "リポジトリが登録されていません"));
-    for (const n of names) select.append(h("option", { value: n }, n));
-  });
-  select.addEventListener("change", () => select.value && go(`#/new/${encodeURIComponent(select.value)}`));
-  return select;
 }
 
 function composer(onSend: (text: string, files: File[]) => Promise<void>, placeholder: string) {
@@ -681,10 +672,9 @@ async function uploadAll(threadId: string, files: File[]) {
   return parts;
 }
 
-// id がないときは、まだ作っていないスレッドの画面で、最初の投稿を送った時点で draftProject のスレッドを作る。
-async function threadScreen(id: string | null, focusSeq?: number, draftProject?: string) {
+// id がないときは、まだ作っていないスレッドの画面で、最初の投稿を送った時点でスレッドを作る。
+async function threadScreen(id: string | null, focusSeq?: number) {
   const { thread, posts } = id ? await call<{ thread: Thread; posts: Post[] }>(`/api/threads/${id}`) : { thread: null, posts: [] as Post[] };
-  const project = thread?.project ?? draftProject ?? null;
   let last = 0;
   let state = thread?.state ?? "open";
   const list = h("div", { class: "posts" });
@@ -717,7 +707,7 @@ async function threadScreen(id: string | null, focusSeq?: number, draftProject?:
 
   const box = composer(async (text, files) => {
     const created = !id;
-    if (!id) id = (await postJson<{ thread: Thread }>("/api/threads", { project })).thread.id;
+    if (!id) id = (await postJson<{ thread: Thread }>("/api/threads", {})).thread.id;
     const embeds = await uploadAll(id, files);
     const body = [text, ...embeds].filter(Boolean).join("\n\n");
     const p = await postJson<Post>(`/api/threads/${id}/posts`, { body });
@@ -755,8 +745,8 @@ async function threadScreen(id: string | null, focusSeq?: number, draftProject?:
     "header",
     { class: "bar" },
     iconButton("back", "一覧へ戻る", () => go("#/")),
-    h("h1", { class: "bar-title" }, id ? titleOf(posts[0]?.body ?? null) : "新しいスレッド", project ? h("span", { class: "bar-sub" }, project) : null),
-    id ? stateButton : h("span"),
+    h("h1", { class: "bar-title" }, id ? titleOf(posts[0]?.body ?? null) : "新しいスレッド"),
+    id ? h("div", { class: "bar-actions" }, linkButton(id), stateButton) : h("span"),
   );
   mount(h("div", { class: "screen" }, bar, scroller, h("footer", {}, box.el, closedNote)), () => listeners.delete(onFrame));
   syncState();
@@ -765,6 +755,12 @@ async function threadScreen(id: string | null, focusSeq?: number, draftProject?:
   if (target) target.scrollIntoView({ block: "center" });
   else scroller.scrollTop = scroller.scrollHeight;
   if (!id) box.focus();
+}
+
+// エージェントに渡すスレッドのURL。アプリにはアドレスバーがないので、画面からコピーさせる。
+function linkButton(id: string) {
+  const b = iconButton("link", "リンクをコピー", () => void copyWithFeedback(`${location.origin}/#/t/${id}`, b));
+  return b;
 }
 
 async function route() {
@@ -780,8 +776,7 @@ async function route() {
   connectFeed();
   const m = here().match(/^#\/t\/([\w]+)(?:\?seq=(\d+))?/);
   if (m) return threadScreen(m[1], m[2] ? Number(m[2]) : undefined);
-  const draft = here().match(/^#\/new\/(.+)$/);
-  if (draft) return threadScreen(null, undefined, decodeURIComponent(draft[1]));
+  if (here() === "#/new") return threadScreen(null);
   if (here() === "#/settings" && me.session === "client") return settingsScreen();
   return listScreen();
 }

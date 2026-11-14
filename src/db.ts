@@ -1,4 +1,4 @@
-export type Thread = { id: string; project: string | null; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
+export type Thread = { id: string; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
 export type Post = { seq: number; thread_id: string; author: string; author_name?: string; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number };
@@ -6,11 +6,11 @@ export type Attachment = { id: string; thread_id: string; uploader: string; name
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 
-export async function createThread(db: D1Database, project: string | null, by: string): Promise<Thread> {
+export async function createThread(db: D1Database, by: string): Promise<Thread> {
   const now = Date.now();
-  const t: Thread = { id: newId("th"), project, state: "open", created_by: by, created_at: now, updated_at: now };
-  await db.prepare("INSERT INTO threads (id, project, state, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(t.id, t.project, t.state, t.created_by, t.created_at, t.updated_at).run();
+  const t: Thread = { id: newId("th"), state: "open", created_by: by, created_at: now, updated_at: now };
+  await db.prepare("INSERT INTO threads (id, state, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(t.id, t.state, t.created_by, t.created_at, t.updated_at).run();
   return t;
 }
 
@@ -60,14 +60,15 @@ export async function latestSeq(db: D1Database): Promise<number> {
 // エージェントが投稿を読むとき、書き手のIDだけでは誰か分からないので、今の名前を添える。
 const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name";
 
-// 参加者に関わる新しい投稿。自分が書いたことのあるスレッドか、@今の名前で呼ばれた投稿か、指定のスレッドに限る。
-export async function eventsFor(db: D1Database, me: string, after: number, threadId?: string): Promise<Post[]> {
-  const scope = threadId
-    ? "p.thread_id = ?3"
-    : "(p.thread_id IN (SELECT DISTINCT thread_id FROM posts WHERE author = ?2) OR p.body LIKE '%@' || (SELECT name FROM participants WHERE id = ?2) || '%')";
-  const stmt = db.prepare(`SELECT p.*, ${AUTHOR_NAME} FROM posts p WHERE p.seq > ?1 AND p.author != ?2 AND ${scope} ORDER BY p.seq LIMIT 50`);
-  const r = await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Post>();
-  return r.results;
+// 参加者を@今の名前で呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。
+export type Mention = { seq: number; thread_id: string };
+export async function mentionsFor(db: D1Database, me: string, after: number, threadId?: string): Promise<Mention[]> {
+  const stmt = db.prepare(
+    `SELECT p.seq, p.thread_id FROM posts p
+     WHERE p.seq > ?1 AND p.author != ?2 AND p.body LIKE '%@' || (SELECT name FROM participants WHERE id = ?2) || '%' ${threadId ? "AND p.thread_id = ?3" : ""}
+     ORDER BY p.seq LIMIT 50`,
+  );
+  return (await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Mention>()).results;
 }
 
 // 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
@@ -81,14 +82,6 @@ export async function search(db: D1Database, q: string): Promise<(Post & { first
       : `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
   const arg = [...term].length >= 3 ? `"${term.replaceAll('"', '""')}"` : term;
   return (await db.prepare(sql).bind(arg).all<Post & { first_body: string | null }>()).results;
-}
-
-export async function listProjects(db: D1Database): Promise<string[]> {
-  return (await db.prepare("SELECT name FROM projects ORDER BY name").all<{ name: string }>()).results.map((r) => r.name);
-}
-
-export async function replaceProjects(db: D1Database, names: string[]): Promise<void> {
-  await db.batch([db.prepare("DELETE FROM projects"), ...names.map((n) => db.prepare("INSERT INTO projects (name) VALUES (?)").bind(n))]);
 }
 
 export async function createAttachment(db: D1Database, threadId: string, uploader: string, name: string, mime: string): Promise<Attachment & { upload_token: string }> {
