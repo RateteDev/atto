@@ -24,6 +24,22 @@
       calc(0.75rem + max(var(--inset-bottom), var(--inset-ime)));
   }
 
+  /* 見出しのボタンは画面の上に浮かぶので、開いた直後に重ならない分だけ空けて始め、スクロールするとボタンの下を通す。 */
+  .chat-board {
+    flex: 1;
+    min-height: 0;
+    padding: calc(var(--inset-top) + 4.25rem) 1rem
+      calc(1.5rem + var(--inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .chat-board[hidden],
+  .chat-footer[hidden] {
+    display: none;
+  }
+
   .chat-empty-space {
     display: flex;
     flex: 1;
@@ -43,6 +59,11 @@
   @media (min-width: 52rem) {
     .chat-footer {
       width: 48rem;
+      margin-inline: auto;
+    }
+
+    .chat-board > * {
+      max-width: 48rem;
       margin-inline: auto;
     }
   }

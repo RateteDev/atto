@@ -3,7 +3,6 @@ package dev.ratete.itoguchi
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -44,12 +43,13 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Meplyのアプリと同じく、システムバーは画面の背景と同じ黒にし、アイコンは暗い背景に合わせて明るくする。
-        val bars = SystemBarStyle.dark(Color.BLACK)
+        // システムバーは画面の地と同じ色にし、アイコンは暗い地に合わせて明るくする。色は画面の色の定義からGradleが作る。
+        val background = getColor(R.color.app_background)
+        val bars = SystemBarStyle.dark(background)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
 
         web = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(background)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             // Meplyのアプリと同じく、端末の文字の大きさで画面の寸法が崩れないようにする。

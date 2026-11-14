@@ -40,14 +40,20 @@
     flex: none;
   }
 
+  /* 並べた行の高さがそろうよう、補助は1行に収めて末尾を省く。全文は行を押した先のページで示す。 */
   .settings-row-description {
+    overflow: hidden;
     color: var(--color-muted);
     font-size: 0.875rem;
     line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* 長い値（リポジトリ名など）は、行を押し広げずに末尾を省く。 */
   .settings-row-value {
+    flex-shrink: 0;
+    max-width: 50%;
     min-width: 0;
     overflow: hidden;
     color: var(--color-muted);

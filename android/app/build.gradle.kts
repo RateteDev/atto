@@ -17,6 +17,12 @@ val appUrl = (JsonSlurper().setType(JsonParserType.LAX).parseText(providers.file
     .let { config -> ((config["routes"] as List<*>).first() as Map<*, *>)["pattern"] as String }
     .let { host -> URI("https://$host").let { require(!it.host.isNullOrBlank() && it.path.isNullOrEmpty()) { "routes[0].pattern in wrangler.jsonc must be a bare host" }; "https://${it.host}" } }
 
+// 画面の地の色。正本は画面の色の定義（ui/styles/tokens.css の --color-background）で、WebViewが描くまでの地とシステムバーに使う。
+val backgroundColor = Regex("""--color-background:\s*(#[0-9a-fA-F]{6})\s*;""")
+    .find(providers.fileContents(rootProject.layout.projectDirectory.file("../ui/styles/tokens.css")).asText.get())
+    ?.groupValues?.get(1)
+    ?: error("--color-background in ui/styles/tokens.css must be a #rrggbb color")
+
 android {
     namespace = "dev.ratete.itoguchi"
     compileSdk = 36
@@ -28,6 +34,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "APP_URL", JsonOutput.toJson(appUrl))
+        resValue("color", "app_background", backgroundColor)
     }
 
     buildFeatures { buildConfig = true }

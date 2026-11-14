@@ -40,12 +40,12 @@
     width: 32px;
     height: 32px;
     justify-self: center;
-    background: var(--color-text);
-    color: var(--color-background);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
   }
 
   .composer-submit:disabled {
-    background: var(--color-border);
+    background: var(--color-segment);
     color: var(--color-muted);
   }
 
@@ -88,6 +88,7 @@
 @layer design {
   .composer {
     border-radius: 26px;
+    box-shadow: 0 6px 20px var(--color-card-shadow);
   }
 
   /* 大きくした分だけ線を細くし、線の太さはほかのアイコンと揃える。 */

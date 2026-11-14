@@ -2,7 +2,8 @@
   .conversation {
     flex: 1;
     min-height: 0;
-    padding: calc(4.5rem + var(--inset-top)) 1rem 0.5rem;
+    /* 上に浮かぶボタン（上端から0.75rem・高さ44px）と、開いた直後に重ならない分だけ空けて始める。 */
+    padding: calc(var(--inset-top) + 4.25rem) 1rem 0.5rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -58,6 +59,11 @@
     overflow: hidden;
     font-size: 0.8125rem;
     font-weight: 600;
+  }
+
+  .avatar > svg {
+    width: 62%;
+    height: 62%;
   }
 
   .avatar img {
@@ -119,10 +125,40 @@
   .avatar {
     border-radius: 50%;
     background: var(--color-sidebar);
-    color: var(--color-text-secondary);
+    color: var(--color-text);
   }
+
+  .avatar:not(:has(img))[data-tone="0"] { background: var(--color-avatar-0); }
+  .avatar:not(:has(img))[data-tone="1"] { background: var(--color-avatar-1); }
+  .avatar:not(:has(img))[data-tone="2"] { background: var(--color-avatar-2); }
+  .avatar:not(:has(img))[data-tone="3"] { background: var(--color-avatar-3); }
+  .avatar:not(:has(img))[data-tone="4"] { background: var(--color-avatar-4); }
+  .avatar:not(:has(img))[data-tone="5"] { background: var(--color-avatar-5); }
+  .avatar:not(:has(img))[data-kind="human"] { background: var(--color-avatar-owner); }
 
   .file-link {
     border-radius: 999px;
+  }
+}
+
+@layer structure {
+  /* 本文の@呼びかけ。自分（所有者）宛ては塗りで目立たせ、ほかの参加者宛ては淡い色で誰を呼んだかだけを示す。 */
+  .mention {
+    padding: 0 0.3em;
+    font-weight: 600;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    color: var(--color-accent);
+  }
+
+  .mention[data-me="true"] {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+}
+
+@layer design {
+  .mention {
+    border-radius: 6px;
   }
 }

@@ -21,7 +21,7 @@
     "typescript": "5.9.3"
   },
   "scripts": {
-    "dev": "bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0",
+    "dev": "bun run build:ui && wrangler dev --port 8799 --ip 0.0.0.0 --local-upstream localhost:8799",
     "login": "bun tools/login.ts",
     "dev:logins": "bun tools/dev-logins.ts",
     "build:ui": "bun build ui/main.ts --outdir public --minify --target browser",

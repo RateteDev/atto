@@ -12,7 +12,7 @@ export type SettingsRowDefinition = {
   /** 最上位の一覧の行だけが持つ。下位ページの行は文字だけで並べる。 */
   icon?: IconName;
   label: string;
-  /** 題の下に添える補助。折り返して全文を示す。 */
+  /** 題の下に添える補助。並べた行の高さをそろえるため1行に収め、はみ出しは省く。 */
   description?: string;
   /** 右端に添える現在の値。 */
   value?: string;

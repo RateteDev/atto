@@ -7,32 +7,50 @@ import arrowDown from "../assets/icons/arrow-down.svg" with { type: "text" };
 import arrowLeft from "../assets/icons/arrow-left.svg" with { type: "text" };
 import arrowUp from "../assets/icons/arrow-up.svg" with { type: "text" };
 import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
+import bell from "../assets/icons/bell.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
 import chevronDown from "../assets/icons/chevron-down.svg" with { type: "text" };
 import chevronRight from "../assets/icons/chevron-right.svg" with { type: "text" };
 import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "text" };
+import clock from "../assets/icons/clock.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
 import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
+import deviceDesktop from "../assets/icons/device-desktop.svg" with { type: "text" };
 import edit from "../assets/icons/edit.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
+import home from "../assets/icons/home.svg" with { type: "text" };
+import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
+import list from "../assets/icons/list.svg" with { type: "text" };
 import logout from "../assets/icons/logout.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
+import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
 import plug from "../assets/icons/plug.svg" with { type: "text" };
 import plus from "../assets/icons/plus.svg" with { type: "text" };
 import refresh from "../assets/icons/refresh.svg" with { type: "text" };
+import robot from "../assets/icons/robot.svg" with { type: "text" };
 import search from "../assets/icons/search.svg" with { type: "text" };
 import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
+import person from "../assets/icons/user.svg" with { type: "text" };
 import userCircle from "../assets/icons/user-circle.svg" with { type: "text" };
 import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
 
 const sources = {
+  bell,
+  home,
+  waiting: messageDots,
+  robot,
+  person,
+  desktop: deviceDesktop,
+  hourglass,
+  clock,
+  list,
   menu: menu2,
   send: arrowUp,
   down: arrowDown,

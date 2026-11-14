@@ -36,15 +36,15 @@
     white-space: nowrap;
   }
 
+  /* 並べた行の高さがそろうよう、題と抜粋をそれぞれ1行に収め、行を2行より高くしない。 */
   .search-result-snippet {
-    display: -webkit-box;
     margin-top: 0.125rem;
     overflow: hidden;
     color: var(--color-muted);
     font-size: 0.9375rem;
     line-height: 1.45;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .search-result-snippet mark {

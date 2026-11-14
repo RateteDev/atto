@@ -1,16 +1,14 @@
 @layer structure {
+  /* 見出しは高さを取らずに画面の上に浮かべ、ボタンのほかは指の操作を下の中身へ通す。 */
   .chat-header {
     position: absolute;
-    top: var(--inset-top);
-    right: var(--inset-right);
-    left: var(--inset-left);
+    top: calc(var(--inset-top) + 0.75rem);
+    right: calc(var(--inset-right) + 0.875rem);
+    left: calc(var(--inset-left) + 0.875rem);
     z-index: 1;
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
-    column-gap: 0.5rem;
+    display: flex;
     align-items: center;
-    height: 4.5rem;
-    padding-inline: 0.875rem;
+    justify-content: space-between;
     pointer-events: none;
   }
 
@@ -18,38 +16,18 @@
     pointer-events: auto;
   }
 
-  .header-button {
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--color-border);
-    background: var(--color-button);
-  }
-}
-
-@layer design {
-  .chat-header::before {
-    content: "";
-    position: absolute;
-    inset: calc(-1 * var(--inset-top)) 0 -1.5rem;
-    z-index: -1;
-    background: linear-gradient(var(--color-background) 35%, transparent);
-    pointer-events: none;
-  }
-}
-
-@layer structure {
-  .chat-header-title {
-    margin: 0;
-    overflow: hidden;
-    font-size: 1.0625rem;
-    font-weight: 600;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .chat-header-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
   }
 
   .header-button {
     position: relative;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-button) 92%, transparent);
   }
 
   .header-button-dot {
@@ -63,6 +41,12 @@
 }
 
 @layer design {
+  /* 下を流れる中身と重なっても見分けられるよう、影を落として地をぼかす。 */
+  .header-button {
+    box-shadow: 0 2px 8px var(--color-card-shadow);
+    backdrop-filter: blur(6px);
+  }
+
   .header-button-dot {
     border-radius: 999px;
   }

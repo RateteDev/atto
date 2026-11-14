@@ -78,11 +78,12 @@
 
   .confirm-dialog-confirm {
     background: var(--color-accent);
-    color: var(--color-text);
+    color: var(--color-on-accent);
   }
 
   .confirm-dialog-confirm[data-danger="true"] {
     background: var(--color-danger-button);
+    color: var(--color-text);
   }
 }
 

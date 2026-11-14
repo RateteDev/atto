@@ -1,8 +1,11 @@
+import { STATE_LABEL } from "../client/overview";
 import type { ThreadState } from "../client/types";
 import { createMenuItem } from "./MenuItem";
 import { createIconButton } from "./IconButton";
-import { createPopupMenu, hasOpenMenu } from "./PopupMenu";
+import { createBottomSheet, hasOpenSheet } from "./BottomSheet";
+import { bindLongPress } from "./LongPress";
 import { createSidebarProfile } from "./SidebarProfile";
+import { createSidebarRow } from "./SidebarRow";
 import { createSidebarSection } from "./SidebarSection";
 import "./Sidebar.css";
 
@@ -29,13 +32,13 @@ export type Sidebar = {
    * 横に送れる表やコード、入力欄、スライダー、文字を選んでいる間は、その操作を優先して開かない。
    */
   bindSwipe: (surface: HTMLElement, canOpen: () => boolean) => void;
-  /** スレッドの一覧。開いているものと閉じたものを節に分けて並べる。 */
+  /** スレッドの一覧。開いているものだけを並べ、閉じたものは一覧の画面で見る。 */
   setThreads: (threads: readonly SidebarThread[]) => void;
   /** 承認を待っているログインの要求の数。 */
   setPending: (count: number) => void;
 };
 
-type SectionKey = "open" | "closed";
+type SectionKey = "open";
 
 const FOLD_KEY = "itoguchi.sidebar.collapsed";
 
@@ -76,7 +79,7 @@ function foldStore(): {
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
   if (
     target.closest(
-      "input, textarea, select, [contenteditable], [role=slider], .popup-menu",
+      "input, textarea, select, [contenteditable], [role=slider]",
     )
   )
     return true;
@@ -95,8 +98,13 @@ function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
   return false;
 }
 
-/** 開いている・閉じたの順に節を並べる。行を長押しすると、そのスレッドの操作を開く。 */
+/**
+ * 上にダッシュボードと一覧への行、その下に開いているスレッドを並べる。行を長押しすると、そのスレッドの操作を開く。
+ * 閉じたスレッドまで並べると一覧の画面と同じものが2か所にできるので、ここには置かない。
+ */
 export function createSidebar(callbacks: {
+  onDashboard: () => void;
+  onList: () => void;
   onOpenThread: (id: string) => void;
   onNewThread: () => void;
   onSearch: () => void;
@@ -135,9 +143,21 @@ export function createSidebar(callbacks: {
   header.append(title, search);
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";
+  const places = document.createElement("nav");
+  places.className = "sidebar-places";
+  places.setAttribute("aria-label", "画面");
+  const place = (icon: "home" | "list", label: string, onSelect: () => void) =>
+    createSidebarRow(icon, label, {
+      navigation: true,
+      onSelect: () => {
+        close();
+        onSelect();
+      },
+    });
+  places.append(place("home", "ホーム", callbacks.onDashboard), place("list", "スレッド一覧", callbacks.onList));
   const threads = document.createElement("nav");
-  threads.setAttribute("aria-label", "スレッド");
-  scroll.append(threads);
+  threads.setAttribute("aria-label", "開いているスレッド");
+  scroll.append(places, threads);
   const { onSettings } = callbacks;
   const profile = createSidebarProfile(
     () => {
@@ -152,7 +172,8 @@ export function createSidebar(callbacks: {
       : null,
   );
   drawer.append(header, scroll, profile.element);
-  dialog.append(scrim, drawer);
+  const sheet = createBottomSheet("スレッドの操作");
+  dialog.append(scrim, drawer, sheet.element);
 
   const folds = foldStore();
 
@@ -187,35 +208,28 @@ export function createSidebar(callbacks: {
     ];
   }
 
-  /** 投稿を直す・消す操作は持たないので、MeplyのメニューのうちItoguchiにある操作だけを置く。 */
+  /**
+   * 行を長押しすると、そのスレッドの操作を下から上がるシートで開く。
+   * 投稿を直す・消す操作は持たないので、MeplyのメニューのうちItoguchiにある操作だけを置く。
+   */
   function contextMenu(thread: SidebarThread): (anchor: HTMLElement) => void {
-    return (anchor) => {
-      const popup = createPopupMenu(anchor, {
-        label: thread.title,
-        placement: "pointer",
-        context: true,
-      });
-      const copy = createMenuItem({
-        icon: "copy",
-        label: "リンクをコピー",
-        onSelect: () => void callbacks.onCopyLink(thread.id, copy).then(popup.close),
-      });
-      popup.element.append(
-        copy,
-        createMenuItem({
+    return (anchor) =>
+      bindLongPress(anchor, () => {
+        const copy = createMenuItem({
+          icon: "copy",
+          label: "リンクをコピー",
+          onSelect: () => void callbacks.onCopyLink(thread.id, copy).then(sheet.close),
+        });
+        const stateAction = createMenuItem({
           icon: "archive",
           label: thread.state === "closed" ? "開き直す" : "閉じる",
           onSelect: () => {
-            popup.close();
-            callbacks.onSetState(
-              thread.id,
-              thread.state === "closed" ? "open" : "closed",
-            );
+            sheet.close();
+            callbacks.onSetState(thread.id, thread.state === "closed" ? "open" : "closed");
           },
-        }),
-      );
-      anchor.parentElement?.append(popup.element);
-    };
+        });
+        sheet.open([copy, stateAction]);
+      });
   }
 
   /** 開いている割合。0で閉じ、1で開く。 */
@@ -275,7 +289,7 @@ export function createSidebar(callbacks: {
       const touch = event.touches[0];
       const target = event.target;
       if (!touch || event.touches.length !== 1) return;
-      if (!(target instanceof Element) || hasOpenMenu()) return;
+      if (!(target instanceof Element) || hasOpenSheet()) return;
       let from: 0 | 1;
       if (dialog.open) {
         if (closing !== undefined || !dialog.contains(target)) return;
@@ -408,13 +422,8 @@ export function createSidebar(callbacks: {
       threads.replaceChildren(
         ...section(
           "open",
-          "開いている",
+          STATE_LABEL.open,
           all.filter((thread) => thread.state === "open"),
-        ),
-        ...section(
-          "closed",
-          "閉じた",
-          all.filter((thread) => thread.state === "closed"),
         ),
       );
     },
