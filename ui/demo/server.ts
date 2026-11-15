@@ -1,7 +1,8 @@
 // Artifactで画面を試すための、ブラウザの中だけで動く代わりのサーバー。
 // 本物のハーネス（Workers）と同じ /api/* の応答と出来事の配信を返し、エージェントの返事は決まった文で真似る。
 import { embedMarkdown, markdownToHtml } from "../article/markdown";
-import { type PreparedBody, prepareBody, type YomiloApi } from "../article/prepare";
+import type { Yomilo } from "@yomilo/wasm/web";
+import { type PreparedBody, prepareBody } from "../article/prepare";
 import { CC_GOALS, CC_R2, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
@@ -28,8 +29,8 @@ function publish(f: Frame) {
   for (const s of sockets) setTimeout(() => s.onmessage?.({ data } as MessageEvent), 0);
 }
 
-let yomilo: YomiloApi | undefined;
-export function setYomilo(api: YomiloApi) {
+let yomilo: Yomilo | undefined;
+export function setYomilo(api: Yomilo) {
   yomilo = api;
 }
 

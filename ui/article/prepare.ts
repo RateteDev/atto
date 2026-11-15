@@ -1,40 +1,11 @@
 // 投稿の本文を、画面が描く描画用文書へ準備する。Meplyのハーネスの prepareAnswer と同じ流れで、判断はYomiloのWASMに委ねる。
 // この部品はサーバーで動かす（試作ではWorker、Artifactのデモではブラウザの中の代わりのサーバー）。
 // 添付は本文から attachments/<ID>/<名前> の相対パスで参照し、素材の渡し方は呼び出し側が決める。
-import type { MediaDelivery, PreparationInputs, RenderSegment, Segment } from "@yomilo/wasm";
+import type { MediaDelivery, PreparationInputs, RenderSegment } from "@yomilo/wasm";
+import type { Yomilo } from "@yomilo/wasm/web";
 import { normalizeStrictMarkdown } from "./strict-compat";
 
 type UrlCardFetch = PreparationInputs["urlCards"][string];
-
-export type YomiloApi = {
-  segment(source: string, cursor: null, input: "complete"): { segments: Segment[] };
-  requiredInputs(segment: Segment): { images: string[]; videos: string[]; urlCards: string[]; tweetCards: string[] };
-  prepareSegment(segment: Segment, inputs: unknown): RenderSegment;
-  defaultPreparationInputs(): {
-    images: Record<string, MediaDelivery>;
-    videos: Record<string, MediaDelivery>;
-    urlCards: Record<string, UrlCardFetch>;
-    tweetCards: Record<string, unknown>;
-  };
-};
-
-/** wasm-bindgen の読み込み口（文字列のJSONを出し入れする）。WorkerとArtifactのデモが同じものを使う。 */
-type RawYomilo = {
-  segment(source: string, cursor: string, input: string): string;
-  requiredInputs(segment: string): string;
-  prepareSegment(segment: string, inputs: string): string;
-  defaultPreparationInputs(): string;
-};
-
-/** 読み込み口を、Node向けの @yomilo/wasm と同じ呼び方（値の出し入れ）に包む。 */
-export function wrapYomilo(raw: RawYomilo): YomiloApi {
-  return {
-    segment: (source, cursor, input) => JSON.parse(raw.segment(source, JSON.stringify(cursor), input)),
-    requiredInputs: (segment) => JSON.parse(raw.requiredInputs(JSON.stringify(segment))),
-    prepareSegment: (segment, inputs) => JSON.parse(raw.prepareSegment(JSON.stringify(segment), JSON.stringify(inputs))),
-    defaultPreparationInputs: () => JSON.parse(raw.defaultPreparationInputs()),
-  };
-}
 
 export type PreparedBody = { segments: RenderSegment[]; rejected: { index: number; html: string }[] };
 
@@ -46,7 +17,7 @@ export type PrepareHost = {
   markdownToHtml(source: string): string;
 };
 
-export async function prepareBody(api: YomiloApi, body: string, host: PrepareHost): Promise<PreparedBody> {
+export async function prepareBody(api: Yomilo, body: string, host: PrepareHost): Promise<PreparedBody> {
   const source = normalizeStrictMarkdown(body).text;
   const segments = api.segment(source, null, "complete").segments;
   const inputs = api.defaultPreparationInputs();

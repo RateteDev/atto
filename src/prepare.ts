@@ -1,10 +1,9 @@
 // エージェントの投稿を、画面が描く描画用文書へ準備する。判断はyomiloのWASMに委ね、準備の流れは画面のデモと同じ部品を使う。
 // 準備は投稿を受けたときに1回だけ行い、D1に残す。開くたびに準備し直さず、URLカードの取得もブラウザからはできないため。
-import yomiloWasm from "../shared/yomilo/yomilo_wasm_bg.wasm";
-import * as raw from "../shared/yomilo/yomilo_wasm.js";
+import * as yomilo from "@yomilo/wasm";
 import { renderArticleBody } from "@yomilo/html/engine";
 import { markdownToHtml } from "../ui/article/markdown";
-import { type PreparedBody, type PrepareHost, prepareBody, wrapYomilo, type YomiloApi } from "../ui/article/prepare";
+import { type PreparedBody, type PrepareHost, prepareBody } from "../ui/article/prepare";
 import { normalizeStrictMarkdown } from "../ui/article/strict-compat";
 import * as db from "./db";
 
@@ -14,16 +13,6 @@ type PrepareEnv = { DB: D1Database };
 const URL_CARD_TIMEOUT_MS = 5000;
 /** スレッドを開いたときに、まだ準備していない古い投稿をいくつまで準備するか。1回の応答の計算を抑えるため、残りは次に開いたときに回す。 */
 export const BACKFILL_PER_REQUEST = 3;
-
-let api: YomiloApi | null = null;
-function yomilo(): YomiloApi {
-  // WASMと読み込み口は tools/build-yomilo-web.sh が同じ作りから置く。食い違えば、ここで読み込みに失敗する。
-  if (!api) {
-    raw.initSync({ module: yomiloWasm });
-    api = wrapYomilo(raw);
-  }
-  return api;
-}
 
 function host(env: PrepareEnv): PrepareHost {
   return {
@@ -37,7 +26,7 @@ function host(env: PrepareEnv): PrepareHost {
       try {
         const res = await fetch(href, { signal: AbortSignal.timeout(URL_CARD_TIMEOUT_MS), headers: { "User-Agent": "Itoguchi URL card" } });
         if (!res.ok) return { title: { state: "failed", value: { message: `HTTP ${res.status}` } }, icon: { state: "not-requested" } };
-        const title = JSON.parse(raw.interpretUrlCardPage(await res.text())) as string | null;
+        const title = yomilo.interpretUrlCardPage(await res.text());
         return { title: title ? { state: "available", value: title } : { state: "missing" }, icon: { state: "not-requested" } };
       } catch (error) {
         return { title: { state: "failed", value: { message: String(error) } }, icon: { state: "not-requested" } };
@@ -57,7 +46,7 @@ export type Problem = { lines: Span; message: string };
  * 要素ごとの記法の判定に加え、素材が添付として届くか、描画部が受け付けるかまで見る。後の2つは失敗すると投稿全体が通常のMarkdownに落ちるため。
  */
 export async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: PreparedBody } | { problems: Problem[] }> {
-  const api = yomilo();
+  const api = yomilo;
   const segments = api.segment(normalizeStrictMarkdown(body).text, null, "complete").segments;
   const problems: Problem[] = [];
   const fromDiagnostics = (diagnostics: Diagnostic[]) => problems.push(...diagnostics.map((d) => ({ lines: d.span, message: d.message })));
@@ -117,7 +106,7 @@ export async function preparePost(env: PrepareEnv, post: { seq: number; author: 
   if (post.author === OWNER) return;
   if (!(await db.claimPreparation(env.DB, post.seq))) return;
   try {
-    const prepared = await prepareBody(yomilo(), post.body, host(env));
+    const prepared = await prepareBody(yomilo, post.body, host(env));
     await db.savePrepared(env.DB, post.seq, JSON.stringify(prepared));
   } catch (error) {
     console.error("prepare failed", post.seq, error);

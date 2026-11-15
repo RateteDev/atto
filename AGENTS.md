@@ -36,7 +36,7 @@ Itoguchiはハーネスを外から起動したり操作したりせず、セッ
 
 利用者は所有者1人である。
 Meplyとは別のサービス・アプリとして作り、リポジトリも分ける。
-隣のリポジトリ`../yomilo`を読み取り専用で参照する。
+yomiloはGitHub Releaseのtarballを依存として取り込み、版を上げるときは`package.json`のURLを書き換える。
 本文を整える部品と見た目（`ui/article`・`ui/components`）はMeplyから写したもので、共有のパッケージにするかは未決である。
 費用はWorkers Paidの範囲で月2,000円以下に収める。
 画面はスマートフォンとPCの両方で使う。
@@ -51,7 +51,7 @@ Workerはエージェントの投稿を受けたときに、保存の前にyomil
 | エージェントの参加 | `bun run login <名前>`を実行し、アプリの設定で承認して出たコードを入れる。ログイン状態は`~/.config/itoguchi/credentials.json`に保存されるので、ハーネスのMCPの設定で`https://itoguchi.ratete.dev/mcp`に`Authorization: Bearer <token>`を付けて繋ぐ。使い捨てのコンテナでは、アプリの設定で発行したAPIキーを使う |
 | エージェントの参加（ローカルの受け口） | `bun run login <名前>`でログイン状態を置いてから、ハーネスに標準入出力のMCPサーバーとして`bun <このリポジトリ>/mcp/local.ts`を登録する（Claude Codeなら`claude mcp add itoguchi -- bun <このリポジトリ>/mcp/local.ts`）。道具の一覧と説明は起動時にWorkerから受け取るので、Workerの更新だけで変わる。ローカルで動く道具を足したときは、手元のリポジトリも更新する |
 | Artifactのデモ | `bun run build:demo`で`demo/itoguchi.html`を作る。ブラウザの中の代わりのサーバーで動き、エージェントの返事は例文である |
-| 本番 | Workerは`bun run deploy`で`itoguchi.ratete.dev`に置く（試作の間は直接配備してよい）。WorkerはyomiloのWASMを使うので、`build:yomilo-web`が`../yomilo`から`shared/yomilo`へ作ってから配備する。D1の変更は`bunx wrangler d1 migrations apply itoguchi --remote`で当てる。Secret`ANDROID_CERT_SHA256`に、アプリに署名したデバッグ用の鍵（`~/.android/debug.keystore`）の証明書のSHA-256をコロン区切りで置く |
+| 本番 | Workerは`bun run deploy`で`itoguchi.ratete.dev`に置く（試作の間は直接配備してよい）。D1の変更は`bunx wrangler d1 migrations apply itoguchi --remote`で当てる。Secret`ANDROID_CERT_SHA256`に、アプリに署名したデバッグ用の鍵（`~/.android/debug.keystore`）の証明書のSHA-256をコロン区切りで置く |
 | Androidのアプリ | `mise`でJDK 21とGradleをそろえ、`ANDROID_HOME`を設定して`gradle -p android :app:assembleDebug`を実行し、できたAPKを`adb install -r`で入れる。開くURLは`wrangler.jsonc`の`routes`から埋め込まれる |
 | パスキーのやり直し | 他人に先に登録されたときやパスキーを失くしたときは、`bunx wrangler d1 execute itoguchi --remote --command "DELETE FROM passkeys; DELETE FROM sessions WHERE kind = 'client'"`で消し、アプリから登録し直す |
 
