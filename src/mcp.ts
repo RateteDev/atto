@@ -70,10 +70,18 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
   server.registerTool(
     "read_thread",
     {
-      description: "Read a thread's posts after a sequence number (0 = from the start).",
+      description:
+        "Read a thread's posts after a sequence number (0 = from the start). " +
+        "The owner sees which posts you have read, so a post that mentions you shows as read once you call this.",
       inputSchema: z.object({ thread: z.string(), after: z.number().int().default(0) }),
     },
-    async ({ thread, after }) => json({ thread: await db.getThread(env.DB, thread), posts: await db.readPosts(env.DB, thread, after) }),
+    async ({ thread, after }) => {
+      const t = await db.getThread(env.DB, thread);
+      if (!t) throw new Error(`No thread ${thread}`);
+      const posts = await db.readPosts(env.DB, thread, after);
+      if (await db.markRead(env.DB, me, posts)) await hubOf(env.HUB).publish({ type: "read", thread_id: thread });
+      return json({ thread: t, posts });
+    },
   );
 
   server.registerTool(
