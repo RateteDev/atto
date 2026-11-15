@@ -1,33 +1,42 @@
 import { createIcon } from "./Icon";
-import { createIconButton } from "./IconButton";
 import "./SearchField.css";
 
+export type SearchField = {
+  element: HTMLElement;
+  focus: () => void;
+};
+
+/**
+ * 角の丸い検索の欄。入れた文字は打つたびに onInput へ渡し、右の消すボタンで空にする。
+ * trailing は欄の右端に置く操作で、検索と組み合わせて使うもの（一覧の絞り込みなど）を渡す。
+ */
 export function createSearchField(options: {
+  placeholder: string;
   onInput: (value: string) => void;
-  onClose: () => void;
-}): { element: HTMLElement; focus: () => void } {
-  const field = document.createElement("div");
-  field.className = "search-field";
+  trailing?: HTMLElement;
+}): SearchField {
   const box = document.createElement("label");
-  box.className = "search-field-box";
+  box.className = "search-field";
   const input = document.createElement("input");
   input.type = "text";
   input.className = "search-field-input";
-  input.placeholder = "検索";
+  input.placeholder = options.placeholder;
   input.enterKeyHint = "search";
   input.autocomplete = "off";
-  input.setAttribute("aria-label", "投稿を検索");
+  input.setAttribute("aria-label", options.placeholder);
   const clear = document.createElement("button");
   clear.type = "button";
   clear.className = "search-field-clear";
   clear.hidden = true;
   clear.setAttribute("aria-label", "入力を消す");
   clear.append(createIcon("clear"));
-  const close = createIconButton("close", "検索を閉じる", "search-field-close");
-  close.addEventListener("click", options.onClose);
   input.addEventListener("input", () => {
     clear.hidden = input.value === "";
     options.onInput(input.value);
+  });
+  // 確定するとキーボードを閉じ、結果を見渡せるようにする。
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) input.blur();
   });
   clear.addEventListener("click", () => {
     input.value = "";
@@ -35,7 +44,6 @@ export function createSearchField(options: {
     options.onInput("");
     input.focus();
   });
-  box.append(createIcon("search"), input, clear);
-  field.append(box, close);
-  return { element: field, focus: () => input.focus() };
+  box.append(createIcon("search"), input, clear, ...(options.trailing ? [options.trailing] : []));
+  return { element: box, focus: () => input.focus() };
 }

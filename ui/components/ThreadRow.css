@@ -81,6 +81,13 @@
     color: var(--color-text-secondary);
   }
 
+  /* 検索で当たった語。抜粋の淡い文字の中で、本文の色と太さで示す。 */
+  .thread-row-excerpt mark {
+    background: transparent;
+    color: var(--color-text);
+    font-weight: 700;
+  }
+
   .thread-row-excerpt[data-empty="true"] {
     color: var(--color-text-tertiary);
   }

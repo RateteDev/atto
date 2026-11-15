@@ -7,6 +7,15 @@
     padding-bottom: 4.5rem;
   }
 
+  /* 検索の欄はタブと間を詰め、ひとまとまりの操作として見せる。 */
+  .thread-list > .search-field {
+    margin-top: -0.5rem;
+  }
+
+  .thread-list-filter[data-active="true"] {
+    color: var(--color-accent);
+  }
+
   .thread-list-filters {
     display: flex;
     flex-wrap: wrap;

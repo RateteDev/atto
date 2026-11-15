@@ -2,7 +2,7 @@ import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
 import { relativeTime } from "./format";
 import { plainText, titleOf } from "./posts";
 import { createAvatar, displayName, isHuman } from "./profiles";
-import type { ThreadState, ThreadSummary } from "./types";
+import type { Post, ThreadState, ThreadSummary } from "./types";
 
 /** スレッドの状態の呼び名。GitHubのIssueと同じ英語の方が、状態として一目で読める。 */
 export const STATE_LABEL: Record<ThreadState, string> = { open: "Open", closed: "Closed" };
@@ -30,6 +30,32 @@ export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowDat
             excerpt: excerptOf(thread),
           },
     updated: relativeTime(thread.updated_at, now),
+  };
+}
+
+/** 一致した語の前後を抜き出し、語を強調する。 */
+function snippetOf(body: string, query: string): Node {
+  const text = plainText(body);
+  const fragment = document.createDocumentFragment();
+  const i = text.toLowerCase().indexOf(query.toLowerCase());
+  if (i < 0) {
+    fragment.append(text.slice(0, 160));
+    return fragment;
+  }
+  // 抜粋は1行に収めるので、一致した語が行の外へ押し出されないよう、前に置く文脈を短くする。
+  const start = Math.max(0, i - 8);
+  const mark = document.createElement("mark");
+  mark.textContent = text.slice(i, i + query.length);
+  fragment.append(start > 0 ? "…" : "", text.slice(start, i), mark, text.slice(i + query.length, i + query.length + 140));
+  return fragment;
+}
+
+/** 検索で当たったスレッドの行。2行目と顔と時刻は、最後の投稿の代わりに当たった投稿のものにする。 */
+export function hitRowDataOf(thread: ThreadSummary, hit: Post, query: string, now = Date.now()): ThreadRowData {
+  return {
+    title: titleOf(thread.first_body),
+    last: { name: isHuman(hit.author) ? null : displayName(hit.author), avatar: createAvatar(hit.author), excerpt: snippetOf(hit.body, query) },
+    updated: relativeTime(hit.created_at, now),
   };
 }
 

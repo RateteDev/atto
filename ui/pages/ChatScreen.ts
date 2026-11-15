@@ -3,7 +3,7 @@ import { call, errorText, postJson } from "../client/api";
 import { onFrame } from "../client/feed";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
-import { titleOf, uploadAll } from "../client/posts";
+import { uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
@@ -17,10 +17,9 @@ import { createDocumentViewer } from "../components/DocumentViewer";
 import { createFigureViewer } from "../components/FigureViewer";
 import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
 import { createScrollToBottom } from "../components/ScrollToBottom";
-import { createSidebar, type SidebarThread } from "../components/Sidebar";
+import { createSidebar } from "../components/Sidebar";
 import { createDashboardPage } from "./DashboardPage";
 import { createNotificationsPage, type NotificationsPage } from "./NotificationsPage";
-import { createSearchPage, type SearchPage } from "./SearchPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
 import { createThreadFilterPage } from "./ThreadFilterPage";
 import { createThreadListPage } from "./ThreadListPage";
@@ -49,11 +48,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   screen.setAttribute("aria-label", "Itoguchi");
 
   let summaries: ThreadSummary[] = [];
-  let threads: SidebarThread[] = [];
   /** 開いているスレッド。スレッドの画面のほかではnull。 */
   let open: { id: string; state: ThreadState } | null = null;
   let filter: ThreadFilter = NO_FILTER;
-  let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage; notifications?: NotificationsPage; leave?: () => void } | null = null;
+  let page: { element: HTMLElement; settings?: SettingsPage; notifications?: NotificationsPage; leave?: () => void } | null = null;
   let requests: LoginRequest[] = [];
 
   const viewer = createFigureViewer(() => {});
@@ -98,14 +96,14 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (open) void setState(open.id, state);
     },
     onSearch: openSearch,
-    onFilter: openFilter,
   });
   const dashboard = createDashboardPage(me.id, {
     onOpenThread: (id) => go({ view: "thread", id }),
     onOpenList: (state) => go({ view: "list", state }),
   });
   const list = createThreadListPage(me.id, {
-    onOpenThread: (id) => go({ view: "thread", id }),
+    onOpenThread: (id, seq) => go({ view: "thread", id, ...(seq ? { seq } : {}) }),
+    onOpenFilter: openFilter,
     onSelectState: (state) => go({ view: "list", state }, { replace: true }),
     onNewThread: () => go({ view: "new" }),
     onChangeFilter: setFilter,
@@ -228,6 +226,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       showState("open");
       board.scrollTop = 0;
       renderBoard();
+      if (route.view === "list" && focusSearch) focusListSearch();
+      focusSearch = false;
       return;
     }
     try {
@@ -262,18 +262,20 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = false;
   }
 
-  function openSearch(): void {
-    const search = createSearchPage(threads, {
-      onClose: closePage,
-      onOpenThread: (id, seq) => {
-        closePage();
-        go({ view: "thread", id, ...(seq ? { seq } : {}) });
-      },
-    });
-    openPage({ element: search.element, search });
+  /** 検索は一覧の検索の欄で行う。ほかの画面から来たときは、一覧へ移ってから欄に焦点を置く。 */
+  let focusSearch = false;
+  function focusListSearch(): void {
     // サイドバーが閉じ終わるまでは、その外の要素に焦点を移せない。
-    if (sidebar.isOpen()) sidebar.element.addEventListener("close", search.focus, { once: true });
-    else search.focus();
+    if (sidebar.isOpen()) sidebar.element.addEventListener("close", list.focusSearch, { once: true });
+    else list.focusSearch();
+  }
+  function openSearch(): void {
+    closePage();
+    if (view === "list") focusListSearch();
+    else {
+      focusSearch = true;
+      go({ view: "list", state: listState });
+    }
   }
 
   function openFilter(): void {
@@ -306,8 +308,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   async function refreshThreads(): Promise<void> {
     summaries = await call<ThreadSummary[]>("/api/threads?state=all");
     if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();
-    threads = summaries.map((t) => ({ id: t.id, title: titleOf(t.first_body), state: t.state }));
-    page?.search?.setThreads(threads);
     // エージェントがタグを直したら、開いているスレッドの頭にも映す。
     const current = open && summaries.find((t) => t.id === open!.id);
     if (current) showTags(current.tags, current.state);

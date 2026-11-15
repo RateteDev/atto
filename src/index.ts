@@ -122,7 +122,7 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     if (!obj) return bad(404, "no icon");
     return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "private, max-age=31536000, immutable" } });
   }
-  if (parts[0] === "search") return Response.json(await db.search(env.DB, url.searchParams.get("q") ?? ""));
+  if (parts[0] === "search") return Response.json(await db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return Response.json(await db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
     // 画面は最初の投稿の前に添付を上げるため、投稿のないスレッドを先に作れる。
