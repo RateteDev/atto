@@ -1,16 +1,23 @@
-export type Thread = { id: string; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
+export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 export type Post = { seq: number; thread_id: string; author: string; author_name?: string; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null };
-export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number };
+export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 
-export async function createThread(db: D1Database, by: string): Promise<Thread> {
+/** D1は配列をJSONの文字列で返すので、配列に直す。 */
+type Stored<T, K extends keyof T> = Omit<T, K> & Record<K, string>;
+const parseList = (text: string) => JSON.parse(text) as string[];
+
+/** 前後の空白を除き、空のものと重なりを落とす。 */
+export const normalizeTags = (tags: readonly string[]) => [...new Set(tags.map((t) => t.trim()).filter(Boolean))];
+
+export async function createThread(db: D1Database, by: string, tags: readonly string[] = []): Promise<Thread> {
   const now = Date.now();
-  const t: Thread = { id: newId("th"), state: "open", created_by: by, created_at: now, updated_at: now };
-  await db.prepare("INSERT INTO threads (id, state, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
-    .bind(t.id, t.state, t.created_by, t.created_at, t.updated_at).run();
+  const t: Thread = { id: newId("th"), state: "open", tags: normalizeTags(tags), created_by: by, created_at: now, updated_at: now };
+  await db.prepare("INSERT INTO threads (id, state, tags, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(t.id, t.state, JSON.stringify(t.tags), t.created_by, t.created_at, t.updated_at).run();
   return t;
 }
 
@@ -21,16 +28,25 @@ export async function listThreads(db: D1Database, state: "open" | "closed" | "al
   const where = state === "all" ? "" : "WHERE t.state = ?1";
   const stmt = db.prepare(
     `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
-       (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count
+       (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count,
+       (SELECT json_group_array(DISTINCT author) FROM posts WHERE thread_id = t.id) AS authors
      FROM threads t LEFT JOIN posts p ON p.seq = (SELECT max(seq) FROM posts WHERE thread_id = t.id)
      ${where} ORDER BY t.updated_at DESC LIMIT 200`,
   );
-  const r = await (state === "all" ? stmt : stmt.bind(state)).all<ThreadSummary>();
-  return r.results;
+  const r = await (state === "all" ? stmt : stmt.bind(state)).all<Stored<ThreadSummary, "tags" | "authors">>();
+  return r.results.map((row) => ({ ...row, tags: parseList(row.tags), authors: parseList(row.authors) }));
 }
 
 export async function getThread(db: D1Database, id: string): Promise<Thread | null> {
-  return db.prepare("SELECT * FROM threads WHERE id = ?").bind(id).first<Thread>();
+  const row = await db.prepare("SELECT * FROM threads WHERE id = ?").bind(id).first<Stored<Thread, "tags">>();
+  return row && { ...row, tags: parseList(row.tags) };
+}
+
+/** タグを渡したものに置き換える。一覧は更新の新しい順で、タグを直しただけでは話が進んでいないので、updated_at は動かさない。 */
+export async function setThreadTags(db: D1Database, id: string, tags: readonly string[]): Promise<string[]> {
+  const next = normalizeTags(tags);
+  await db.prepare("UPDATE threads SET tags = ? WHERE id = ?").bind(JSON.stringify(next), id).run();
+  return next;
 }
 
 export async function setThreadState(db: D1Database, id: string, state: "open" | "closed"): Promise<void> {
