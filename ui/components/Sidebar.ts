@@ -29,9 +29,11 @@ export type Sidebar = {
   bindSwipe: (surface: HTMLElement, canOpen: () => boolean) => void;
   /** いま見ている画面の行を目立たせる。どの行の画面でもない（スレッドを開いている）ときはnull。 */
   setCurrent: (place: SidebarPlace | null) => void;
+  /** 承認を待っているログインの要求があれば、通知の行の右端にランプを灯す。 */
+  setPending: (pending: boolean) => void;
 };
 
-export type SidebarPlace = "home" | "list" | "search" | "settings";
+export type SidebarPlace = "home" | "list" | "search" | "notifications" | "settings";
 
 /** 指の下に、横へ送れる要素や、横の動きを自分で使う要素があるか。 */
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
@@ -57,14 +59,15 @@ function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
 }
 
 /**
- * 画面を移る4つの行だけを置く。スレッドはホームと一覧で選び、サイドバーには並べない。
- * 設定を開けない（アプリでない）ときは、設定の行を置かない。
+ * 画面を移る行だけを置く。スレッドはホームと一覧で選び、サイドバーには並べない。
+ * 通知と設定は所有者のアプリでだけ開けるので、ほかでは行を置かない。
  */
 export function createSidebar(callbacks: {
   onDashboard: () => void;
   onList: () => void;
   onSearch: () => void;
-  /** 設定を開けない（アプリでない）ときはnull。 */
+  /** 通知と設定を開けない（アプリでない）ときはnull。 */
+  onNotifications: (() => void) | null;
   onSettings: (() => void) | null;
   onVisibilityChange: () => void;
 }): Sidebar {
@@ -105,6 +108,14 @@ export function createSidebar(callbacks: {
     place("list", "list", "一覧", callbacks.onList),
     place("search", "search", "検索", callbacks.onSearch),
   );
+  const lamp = document.createElement("span");
+  lamp.className = "sidebar-row-lamp";
+  lamp.hidden = true;
+  if (callbacks.onNotifications) {
+    const row = place("notifications", "bell", "通知", callbacks.onNotifications);
+    row.querySelector(".sidebar-row-main")!.append(lamp);
+    places.append(row);
+  }
   if (callbacks.onSettings) places.append(place("settings", "settings", "設定", callbacks.onSettings));
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";
@@ -300,6 +311,9 @@ export function createSidebar(callbacks: {
         if (key === current) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
       }
+    },
+    setPending(pending) {
+      lamp.hidden = !pending;
     },
   };
 }

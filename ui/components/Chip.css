@@ -1,0 +1,52 @@
+@layer structure {
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    background: var(--color-button);
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .chip > svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .chip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chip[data-removable="true"] {
+    border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-button));
+    color: var(--color-text);
+  }
+
+  /* ×は文字より小さく淡くし、右の余白を詰めて札の中で左右の釣り合いをとる。 */
+  .chip > .chip-remove {
+    width: 16px;
+    height: 16px;
+    margin-right: -4px;
+    color: var(--color-muted);
+  }
+}
+
+@layer design {
+  .chip {
+    border-radius: 999px;
+    transition: background-color 120ms ease-out;
+  }
+
+  .chip:active {
+    background: var(--color-segment);
+  }
+}

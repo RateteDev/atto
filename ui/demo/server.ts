@@ -5,7 +5,7 @@ import { type PreparedBody, prepareBody, type YomiloApi } from "../article/prepa
 import { CC_GOALS, CC_R2, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
-type Thread = { id: string; state: "open" | "closed"; created_by: string; created_at: number; updated_at: number };
+type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; thread_id: string; name: string; mime: string; blob: Blob };
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
 
@@ -80,7 +80,7 @@ async function addPost(threadId: string, author: string, body: string, at = Date
 }
 
 function createThread(by: string, at = Date.now()): Thread {
-  const t: Thread = { id: newId("th"), state: "open", created_by: by, created_at: at, updated_at: at };
+  const t: Thread = { id: newId("th"), state: "open", tags: [], created_by: by, created_at: at, updated_at: at };
   threads.set(t.id, t);
   return t;
 }
@@ -94,7 +94,7 @@ function summaries(state: string) {
     .map((t) => {
       const ps = posts.filter((p) => p.thread_id === t.id);
       const last = ps.at(-1);
-      return { ...t, first_body: firstBody(t.id), last_seq: last?.seq ?? null, last_author: last?.author ?? null, last_body: last?.body.slice(0, 1000) ?? null, post_count: ps.length };
+      return { ...t, first_body: firstBody(t.id), last_seq: last?.seq ?? null, last_author: last?.author ?? null, last_body: last?.body.slice(0, 1000) ?? null, post_count: ps.length, authors: [...new Set(ps.map((p) => p.author))] };
     });
 }
 

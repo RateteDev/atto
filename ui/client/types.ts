@@ -2,8 +2,8 @@ import type { PreparedBody } from "../article/prepare";
 
 export type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared?: PreparedBody | null };
 export type ThreadState = "open" | "closed";
-export type Thread = { id: string; state: ThreadState };
-export type ThreadSummary = Thread & { updated_at: number; first_body: string | null; last_author: string | null; last_body: string | null; post_count: number };
+export type Thread = { id: string; state: ThreadState; tags: string[] };
+export type ThreadSummary = Thread & { updated_at: number; first_body: string | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Hit = Post & { first_body: string | null };
 export type Me = { id: string; name: string; session: "client" | "browser" | "agent" | "api_key" };
 export type LoginRequest = { id: string; kind: "browser" | "agent"; name: string; approved: boolean; created_at: number };

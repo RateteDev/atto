@@ -40,6 +40,15 @@
     font-weight: 700;
   }
 
+  /* 通知の行で、承認を待っている要求があることを示す。件数は出さない。 */
+  .sidebar-row-lamp {
+    width: 10px;
+    height: 10px;
+    margin-left: auto;
+    flex-shrink: 0;
+    background: var(--color-accent);
+  }
+
   @media (max-width: 480px) {
     .sidebar-row-main {
       margin-inline: -1rem;
@@ -51,6 +60,10 @@
 @layer design {
   .sidebar-row-main {
     transition: background-color 120ms ease-out;
+  }
+
+  .sidebar-row-lamp {
+    border-radius: 999px;
   }
 
   .sidebar-row-main[aria-current="page"] {

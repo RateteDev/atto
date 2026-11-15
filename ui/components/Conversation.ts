@@ -25,13 +25,14 @@ export type Conversation = {
 /**
  * スレッドの投稿の並び。所有者の投稿はMeplyの発言と同じ右の吹き出しに、エージェントの投稿は名前を添えて幅いっぱいに置く。
  * Meplyと違って書き手が複数いるので、エージェントの投稿には書き手と時刻を、所有者の投稿には時刻だけを添える。
+ * leadは投稿の並びの前に置く要素で、スレッドのタグのように投稿と一緒にスクロールさせたいものを渡す。
  */
-export function createConversation(zoom: (target: ZoomTarget) => void): Conversation {
+export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTMLElement): Conversation {
   const scroller = document.createElement("div");
   scroller.className = "conversation";
   const list = document.createElement("div");
   list.className = "posts";
-  scroller.append(list);
+  scroller.append(lead, list);
   let last = 0;
   let authors: string[] = [];
 

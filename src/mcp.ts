@@ -18,6 +18,15 @@ export function eventsResult(mentions: db.Mention[], after: number) {
   return json({ cursor, mentions: mentions.map((m) => ({ thread: m.thread_id, seq: m.seq })) });
 }
 
+// タグは所有者が一覧を絞り込む手がかりになる。種類を頭に書いた形は、画面が種類をアイコンに替えて見せる。
+const TAGS = z
+  .array(z.string().min(1).max(100))
+  .max(20)
+  .describe(
+    "Tags the owner filters the thread list by. Name the repository the work is about as github:owner/repo, " +
+      "and the topic in a few short words such as design or ui.",
+  );
+
 export function buildMcpServer(env: McpEnv, me: string, origin: string) {
   const server = new McpServer(
     { name: "itoguchi", version: "0.1.0" },
@@ -46,10 +55,10 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
       description:
         "Start a new thread with a first post. Threads have no title; the first line of the first post is shown as one, " +
         "so open with the topic in one line, then the material the discussion starts from: what you know so far, a proposal, or the questions to settle.",
-      inputSchema: z.object({ body: z.string().min(1) }),
+      inputSchema: z.object({ body: z.string().min(1), tags: TAGS.default([]) }),
     },
-    async ({ body }) => {
-      const t = await db.createThread(env.DB, me);
+    async ({ body, tags }) => {
+      const t = await db.createThread(env.DB, me, tags);
       const p = await db.addPost(env.DB, t.id, me, body);
       // 画面が知らせを受けて読みに来たときに描画準備がそろっているよう、準備してから知らせる。
       await preparePost(env, p);
@@ -127,12 +136,18 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string) {
   );
 
   server.registerTool(
-    "set_thread_state",
-    { description: "Open or close a thread.", inputSchema: z.object({ thread: z.string(), state: z.enum(["open", "closed"]) }) },
-    async ({ thread, state }) => {
-      await db.setThreadState(env.DB, thread, state);
-      await hubOf(env.HUB).publish({ type: "thread", id: thread, state });
-      return json({ thread, state });
+    "update_thread",
+    {
+      description: "Change a thread's state (open or closed) and its tags. Tags given here replace the current ones; read_thread shows them.",
+      inputSchema: z.object({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
+    },
+    async ({ thread, state, tags }) => {
+      if (!(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
+      if (state) await db.setThreadState(env.DB, thread, state);
+      if (tags) await db.setThreadTags(env.DB, thread, tags);
+      const t = (await db.getThread(env.DB, thread))!;
+      await hubOf(env.HUB).publish({ type: "thread", id: t.id, state: t.state });
+      return json(t);
     },
   );
 
