@@ -1,4 +1,4 @@
-import { formatTime } from "../../client/format";
+import { relativeTime } from "../../client/format";
 import type { LoginRequest } from "../../client/types";
 import { createSettingsGroup } from "../../components/SettingsGroup";
 import { createSettingsRow, type SettingsRow } from "../../components/SettingsRow";
@@ -44,7 +44,7 @@ export function createRootScreen(callbacks: {
               {
                 kind: "navigate",
                 label: r.name,
-                description: `${KIND_LABEL[r.kind]}・${formatTime(r.created_at)}`,
+                description: `${KIND_LABEL[r.kind]}・${relativeTime(r.created_at)}`,
                 value: codes.has(r.id) || r.approved ? "承認済み" : "承認待ち",
               },
               () => callbacks.openRequest(r.id),

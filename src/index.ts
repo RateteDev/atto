@@ -136,8 +136,9 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     if (!thread) return bad(404, "no such thread");
     if (parts.length === 2 && m === "GET") {
       const posts = await db.readPosts(env.DB, thread.id, Number(url.searchParams.get("after") ?? 0));
-      return Response.json({ thread, posts: await withPrepared(env, posts) });
+      return Response.json({ thread, posts: await withPrepared(env, posts), reads: await db.readsOf(env.DB, thread.id) });
     }
+    if (parts[2] === "reads" && m === "GET") return Response.json(await db.readsOf(env.DB, thread.id));
     if (parts[2] === "posts" && m === "POST") {
       const { body } = (await request.json()) as { body: string };
       if (!body?.trim()) return bad(400, "body is required");

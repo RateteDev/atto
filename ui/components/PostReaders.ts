@@ -1,0 +1,66 @@
+import { createRelativeTime } from "../client/format";
+import { createAvatar, displayName } from "../client/profiles";
+import { createBottomSheet } from "./BottomSheet";
+import "./PostReaders.css";
+
+export type Reader = { participant: string; read_at: number };
+
+/** 時刻の右に並べる顔の数。1つのスレッドで同時に呼ぶ相手はたいてい1〜2体で、増えたときだけ…で省き、時刻の横が伸び続けないようにする。 */
+const MAX_FACES = 3;
+
+export type PostReaders = {
+  element: HTMLButtonElement;
+  set: (readers: readonly Reader[]) => void;
+};
+
+/**
+ * 投稿の時刻の右に、読んだ相手の顔を読んだ順に重ねて並べる。読んだ相手がいなければ何も出さない。
+ * 押すと onOpen を呼び、読んだ相手と時刻の一覧を開く。
+ */
+export function createPostReaders(onOpen: () => void): PostReaders {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "post-readers";
+  button.hidden = true;
+  button.addEventListener("click", onOpen);
+  return {
+    element: button,
+    set(readers) {
+      button.hidden = readers.length === 0;
+      button.setAttribute("aria-label", `読んだ相手：${readers.map((r) => displayName(r.participant)).join("、")}`);
+      const faces = readers.slice(0, MAX_FACES).map((r) => createAvatar(r.participant));
+      const more = document.createElement("span");
+      more.className = "post-readers-more";
+      more.textContent = "…";
+      button.replaceChildren(...faces, ...(readers.length > MAX_FACES ? [more] : []));
+    },
+  };
+}
+
+/** 読んだ相手の一覧を下から出す。呼びかけたのにまだ読んでいない相手も「まだ」として並べ、誰を待っているかが分かるようにする。 */
+export function createReadersSheet(): { element: HTMLDialogElement; open: (readers: readonly Reader[], mentioned: readonly string[]) => void } {
+  const sheet = createBottomSheet("この投稿を読んだ相手");
+  function row(participant: string, readAt: number | null): HTMLElement {
+    const item = document.createElement("div");
+    item.className = "reader-row";
+    item.dataset.read = String(readAt !== null);
+    const name = document.createElement("span");
+    name.className = "reader-row-name";
+    name.textContent = displayName(participant);
+    let when: HTMLElement;
+    if (readAt === null) {
+      when = document.createElement("span");
+      when.textContent = "まだ";
+    } else when = createRelativeTime(readAt);
+    when.classList.add("reader-row-time");
+    item.append(createAvatar(participant), name, when);
+    return item;
+  }
+  return {
+    element: sheet.element,
+    open(readers, mentioned) {
+      const read = new Set(readers.map((r) => r.participant));
+      sheet.open([...readers.map((r) => row(r.participant, r.read_at)), ...mentioned.filter((id) => !read.has(id)).map((id) => row(id, null))]);
+    },
+  };
+}

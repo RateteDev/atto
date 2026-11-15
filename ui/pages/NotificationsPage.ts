@@ -1,4 +1,4 @@
-import { relativeTime } from "../client/format";
+import { createRelativeTime } from "../client/format";
 import type { LoginRequest } from "../client/types";
 import { createIcon } from "../components/Icon";
 import { createPageHeader } from "../components/PageHeader";
@@ -53,9 +53,7 @@ export function createNotificationsPage(callbacks: {
     const label = document.createElement("span");
     label.className = "notification-item-label";
     label.textContent = "ログインの承認待ち";
-    const time = document.createElement("span");
-    time.className = "notification-item-time";
-    time.textContent = relativeTime(request.created_at);
+    const time = createRelativeTime(request.created_at, "notification-item-time");
     top.append(label, time);
     const name = document.createElement("span");
     name.className = "notification-item-name";

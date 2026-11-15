@@ -1,8 +1,9 @@
 import type { ZoomTarget } from "../article/figures";
-import { formatTime } from "../client/format";
+import { createRelativeTime } from "../client/format";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
-import { createAvatar, displayName, isHuman } from "../client/profiles";
+import { createAvatar, displayName, isHuman, mentionedAgents } from "../client/profiles";
 import type { Post } from "../client/types";
+import { createPostReaders, createReadersSheet, type PostReaders, type Reader } from "./PostReaders";
 import "./Conversation.css";
 import "./UserMessage.css";
 
@@ -20,6 +21,8 @@ export type Conversation = {
   nearBottom: () => boolean;
   /** 指定の投稿を中央へ、無ければ最下部へ送る。 */
   reveal: (seq?: number) => void;
+  /** スレッドの投稿を読んだ記録を差し替え、時刻の右の顔を描き直す。 */
+  setReads: (reads: readonly (Reader & { seq: number })[]) => void;
 };
 
 /**
@@ -32,9 +35,13 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   scroller.className = "conversation";
   const list = document.createElement("div");
   list.className = "posts";
-  scroller.append(lead, list);
+  const readersSheet = createReadersSheet();
+  scroller.append(lead, list, readersSheet.element);
   let last = 0;
   let authors: string[] = [];
+  /** 投稿ごとの、読んだ相手（読んだ順）と、時刻の右の顔。 */
+  let reads = new Map<number, Reader[]>();
+  const shown = new Map<number, PostReaders>();
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   // 画像が後から読み込まれて高さが変わっても、最下部を見ていたなら最下部に留める。
@@ -56,15 +63,16 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     post.id = `p${p.seq}`;
     const head = document.createElement("div");
     head.className = "post-head";
-    const time = document.createElement("time");
-    time.dateTime = new Date(p.created_at).toISOString();
-    time.textContent = formatTime(p.created_at);
-    if (human) head.append(time);
+    const time = createRelativeTime(p.created_at);
+    const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
+    readers.set(reads.get(p.seq) ?? []);
+    shown.set(p.seq, readers);
+    if (human) head.append(time, readers.element);
     else {
       const name = document.createElement("span");
       name.className = "post-author";
       name.textContent = displayName(p.author);
-      head.append(createAvatar(p.author), name, time);
+      head.append(createAvatar(p.author), name, time, readers.element);
     }
     post.append(head, human ? renderHumanBody(p, zoom) : renderAgentBody(p, zoom));
     return post;
@@ -74,6 +82,8 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     element: scroller,
     clear() {
       list.replaceChildren();
+      reads = new Map();
+      shown.clear();
       last = 0;
       authors = [];
       stick = true;
@@ -90,6 +100,11 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     authors: () => authors,
     last: () => last,
     nearBottom,
+    setReads(list) {
+      reads = new Map();
+      for (const r of list) reads.set(r.seq, [...(reads.get(r.seq) ?? []), r]);
+      for (const [seq, readers] of shown) readers.set(reads.get(seq) ?? []);
+    },
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;
       stick = !target;

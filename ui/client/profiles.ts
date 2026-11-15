@@ -50,6 +50,14 @@ export function mentionPattern(): RegExp | null {
   return new RegExp(`@(${names.map((n) => escapeRegExp(n.name)).join("|")})(?![\\w-])`, "gi");
 }
 
+/** 本文で@呼びかけたエージェントのID。既読の一覧で、呼んだのにまだ読んでいない相手を示すのに使う。 */
+export function mentionedAgents(body: string): string[] {
+  const pattern = mentionPattern();
+  if (!pattern) return [];
+  const byName = new Map(agentProfiles().map((p) => [p.name.toLowerCase(), p.id]));
+  return [...new Set([...body.matchAll(pattern)].flatMap((m) => byName.get(m[1]!.toLowerCase()) ?? []))];
+}
+
 /** 顔の画像を持たない参加者は、所有者なら人、エージェントならロボットのアイコンで示す。地の色はCSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */
 const AVATAR_TONES = 6;
 function toneOf(id: string): number {

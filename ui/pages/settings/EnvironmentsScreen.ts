@@ -1,4 +1,4 @@
-import { shortDate } from "../../client/format";
+import { dateText } from "../../client/format";
 import type { Environment } from "../../client/types";
 import type { ConfirmRequest } from "../../components/ConfirmDialog";
 import { createSettingsGroup } from "../../components/SettingsGroup";
@@ -26,7 +26,7 @@ export function createEnvironmentsScreen(onOpen: (id: string) => void): Environm
               {
                 kind: "navigate",
                 label: e.name,
-                description: `${KIND_LABEL[e.kind]}・最終利用 ${shortDate(e.last_used_at)}${e.stale ? `・${STALE_NOTE}` : ""}`,
+                description: `${KIND_LABEL[e.kind]}・最終利用 ${dateText(e.last_used_at)}${e.stale ? `・${STALE_NOTE}` : ""}`,
               },
               () => onOpen(e.id),
             ).element,
@@ -50,8 +50,8 @@ export function createEnvironmentDetailScreen(
   const info = createSettingsGroup({
     rows: [
       createSettingsInfoRow({ label: "種類", value: KIND_LABEL[entry.kind] }).element,
-      createSettingsInfoRow({ label: "登録", value: shortDate(entry.created_at) }).element,
-      createSettingsInfoRow({ label: "最終利用", value: shortDate(entry.last_used_at) }).element,
+      createSettingsInfoRow({ label: "登録", value: dateText(entry.created_at) }).element,
+      createSettingsInfoRow({ label: "最終利用", value: dateText(entry.last_used_at) }).element,
     ],
     note: entry.stale ? `${STALE_NOTE}。使わないなら外してください。` : "",
   });

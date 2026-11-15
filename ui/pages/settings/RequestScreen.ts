@@ -1,4 +1,4 @@
-import { formatTime } from "../../client/format";
+import { relativeTime } from "../../client/format";
 import type { LoginRequest } from "../../client/types";
 import { createSettingsButton } from "../../components/SettingsButton";
 import { createSettingsGroup } from "../../components/SettingsGroup";
@@ -22,7 +22,7 @@ export function createRequestScreen(
   const info = createSettingsGroup({
     rows: [
       createSettingsInfoRow({ label: "種類", value: KIND_LABEL[request.kind] }).element,
-      createSettingsInfoRow({ label: "要求", value: formatTime(request.created_at) }).element,
+      createSettingsInfoRow({ label: "要求", value: relativeTime(request.created_at) }).element,
     ],
   });
   const approve = createSettingsButton("承認", () => {

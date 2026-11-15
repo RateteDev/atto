@@ -68,6 +68,31 @@ export async function readPosts(db: D1Database, threadId: string, after: number,
   return r.results;
 }
 
+export type Read = { seq: number; participant: string; read_at: number };
+
+/**
+ * 渡した投稿を participant が読んだと記録する。自分の投稿は除き、前に読んだ投稿は最初に読んだ時刻を残す。
+ * 新しく記録した投稿があれば true を返す。
+ */
+export async function markRead(db: D1Database, participant: string, posts: readonly Post[]): Promise<boolean> {
+  const seqs = posts.filter((p) => p.author !== participant).map((p) => p.seq);
+  if (seqs.length === 0) return false;
+  const r = await db
+    .prepare("INSERT OR IGNORE INTO post_reads (seq, participant, read_at) SELECT value, ?, ? FROM json_each(?)")
+    .bind(participant, Date.now(), JSON.stringify(seqs))
+    .run();
+  return r.meta.changes > 0;
+}
+
+/** スレッドの投稿を読んだ記録。読んだ順に並べる。 */
+export async function readsOf(db: D1Database, threadId: string): Promise<Read[]> {
+  const r = await db
+    .prepare("SELECT r.seq, r.participant, r.read_at FROM post_reads r JOIN posts p ON p.seq = r.seq WHERE p.thread_id = ? ORDER BY r.read_at, r.participant")
+    .bind(threadId)
+    .all<Read>();
+  return r.results;
+}
+
 /** 描画準備を試す権利を取る。すでに試した投稿なら false を返し、同じ投稿を二度準備しない。 */
 export async function claimPreparation(db: D1Database, seq: number): Promise<boolean> {
   const r = await db.prepare("INSERT OR IGNORE INTO prepared_posts (seq, prepared, attempted_at) VALUES (?, NULL, ?)").bind(seq, Date.now()).run();

@@ -1,5 +1,4 @@
 import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
-import { relativeTime } from "./format";
 import { plainText, titleOf } from "./posts";
 import { createAvatar, displayName, isHuman } from "./profiles";
 import type { Post, ThreadState, ThreadSummary } from "./types";
@@ -17,7 +16,7 @@ function excerptOf(thread: ThreadSummary): string {
 }
 
 /** 一覧のAPIが返す要約を、ダッシュボードと一覧の行に描く形へ直す。 */
-export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowData {
+export function rowDataOf(thread: ThreadSummary): ThreadRowData {
   return {
     title: titleOf(thread.first_body),
     last:
@@ -29,7 +28,7 @@ export function rowDataOf(thread: ThreadSummary, now = Date.now()): ThreadRowDat
             avatar: createAvatar(thread.last_author),
             excerpt: excerptOf(thread),
           },
-    updated: relativeTime(thread.updated_at, now),
+    updated: thread.updated_at,
   };
 }
 
@@ -51,11 +50,11 @@ function snippetOf(body: string, query: string): Node {
 }
 
 /** 検索で当たったスレッドの行。2行目と顔と時刻は、最後の投稿の代わりに当たった投稿のものにする。 */
-export function hitRowDataOf(thread: ThreadSummary, hit: Post, query: string, now = Date.now()): ThreadRowData {
+export function hitRowDataOf(thread: ThreadSummary, hit: Post, query: string): ThreadRowData {
   return {
     title: titleOf(thread.first_body),
     last: { name: isHuman(hit.author) ? null : displayName(hit.author), avatar: createAvatar(hit.author), excerpt: snippetOf(hit.body, query) },
-    updated: relativeTime(hit.created_at, now),
+    updated: hit.created_at,
   };
 }
 
