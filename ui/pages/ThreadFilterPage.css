@@ -1,0 +1,75 @@
+@layer structure {
+  .filter-page {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+    background: var(--color-background);
+  }
+
+  .filter-page-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-height: 0;
+    padding: 1rem 1rem 2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  /* 顔はアイコンと同じ幅の枠に収め、名前の書き出しをアイコンの行とそろえる。 */
+  .filter-option > .avatar {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .filter-option > .avatar > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .filter-option > .filter-option-check {
+    color: var(--color-accent);
+  }
+
+  .filter-tag-search {
+    width: 100%;
+    height: 44px;
+    margin-bottom: 0.5rem;
+    padding: 0 1rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-composer);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  @media (min-width: 52rem) {
+    .filter-page-scroll > * {
+      width: 100%;
+      max-width: 40rem;
+      margin-inline: auto;
+    }
+  }
+}
+
+@layer design {
+  /* 設定のページと同じく、スクロールの上端と下端で内容が硬く切れないよう、端で薄れさせる。 */
+  .filter-page-scroll {
+    mask-image: linear-gradient(to bottom, transparent, #000 1rem, #000 calc(100% - 1rem), transparent);
+  }
+
+  .filter-tag-search {
+    border-radius: 999px;
+    outline: none;
+  }
+
+  .filter-tag-search:focus-visible {
+    border-color: var(--color-focus);
+  }
+}

@@ -7,6 +7,12 @@
     padding-bottom: 4.5rem;
   }
 
+  .thread-list-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
   .thread-list-new {
     position: fixed;
     right: calc(1.25rem + var(--inset-right));

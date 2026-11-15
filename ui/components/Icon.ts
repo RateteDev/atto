@@ -8,6 +8,7 @@ import arrowLeft from "../assets/icons/arrow-left.svg" with { type: "text" };
 import arrowUp from "../assets/icons/arrow-up.svg" with { type: "text" };
 import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
 import bell from "../assets/icons/bell.svg" with { type: "text" };
+import brandGithub from "../assets/icons/brand-github.svg" with { type: "text" };
 import camera from "../assets/icons/camera.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
 import chevronDown from "../assets/icons/chevron-down.svg" with { type: "text" };
@@ -21,6 +22,7 @@ import download from "../assets/icons/download.svg" with { type: "text" };
 import fileGeneric from "../assets/icons/file.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
 import fileZip from "../assets/icons/file-zip.svg" with { type: "text" };
+import filter from "../assets/icons/filter.svg" with { type: "text" };
 import folder from "../assets/icons/folder.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
 import home from "../assets/icons/home.svg" with { type: "text" };
@@ -41,6 +43,7 @@ import robot from "../assets/icons/robot.svg" with { type: "text" };
 import search from "../assets/icons/search.svg" with { type: "text" };
 import settings from "../assets/icons/settings.svg" with { type: "text" };
 import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
+import tag from "../assets/icons/tag.svg" with { type: "text" };
 import person from "../assets/icons/user.svg" with { type: "text" };
 import userCircle from "../assets/icons/user-circle.svg" with { type: "text" };
 import world from "../assets/icons/world.svg" with { type: "text" };
@@ -93,6 +96,9 @@ const sources = {
   shield: shieldLock,
   logout,
   settings,
+  filter,
+  tag,
+  github: brandGithub,
 } as const;
 
 export type IconName = keyof typeof sources;

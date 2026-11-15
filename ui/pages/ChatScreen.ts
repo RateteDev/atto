@@ -1,18 +1,20 @@
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, postJson } from "../client/api";
 import { onFrame } from "../client/feed";
+import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
 import { titleOf, uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
+import { tagView } from "../client/tags";
 import type { LoginRequest, Me, Post, Thread, ThreadState, ThreadSummary } from "../client/types";
 import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
 import { createComposer, type Draft } from "../components/Composer";
+import { createChip } from "../components/Chip";
 import { createConfirmDialog } from "../components/ConfirmDialog";
 import { createConversation } from "../components/Conversation";
 import { createDocumentViewer } from "../components/DocumentViewer";
 import { createFigureViewer } from "../components/FigureViewer";
-import { createNotificationButton } from "../components/NotificationButton";
 import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar, type SidebarThread } from "../components/Sidebar";
@@ -20,6 +22,7 @@ import { createDashboardPage } from "./DashboardPage";
 import { createNotificationsPage, type NotificationsPage } from "./NotificationsPage";
 import { createSearchPage, type SearchPage } from "./SearchPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
+import { createThreadFilterPage } from "./ThreadFilterPage";
 import { createThreadListPage } from "./ThreadListPage";
 import "./ChatScreen.css";
 
@@ -49,6 +52,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   let threads: SidebarThread[] = [];
   /** 開いているスレッド。スレッドの画面のほかではnull。 */
   let open: { id: string; state: ThreadState } | null = null;
+  let filter: ThreadFilter = NO_FILTER;
   let page: { element: HTMLElement; search?: SearchPage; settings?: SettingsPage; notifications?: NotificationsPage; leave?: () => void } | null = null;
   let requests: LoginRequest[] = [];
 
@@ -83,6 +87,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onDashboard: () => go({ view: "dashboard" }),
     onList: () => go({ view: "list", state: "open" }),
     onSearch: openSearch,
+    onNotifications: client ? openNotifications : null,
     onSettings: client ? () => openSettings() : null,
     onVisibilityChange: () => {},
   });
@@ -93,7 +98,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       if (open) void setState(open.id, state);
     },
     onSearch: openSearch,
-    notifications: client ? createNotificationButton(openNotifications) : null,
+    onFilter: openFilter,
   });
   const dashboard = createDashboardPage(me.id, {
     onOpenThread: (id) => go({ view: "thread", id }),
@@ -103,6 +108,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onOpenThread: (id) => go({ view: "thread", id }),
     onSelectState: (state) => go({ view: "list", state }, { replace: true }),
     onNewThread: () => go({ view: "new" }),
+    onChangeFilter: setFilter,
   });
   /** ダッシュボードと一覧を描く欄。見出しの下からスクロールする。 */
   const board = document.createElement("div");
@@ -110,9 +116,35 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   let listState: ThreadState = "open";
   function renderBoard(): void {
     if (view === "dashboard") dashboard.render(summaries);
-    if (view === "list") list.render(summaries, listState);
+    if (view === "list") list.render(summaries, listState, filter);
   }
-  const conversation = createConversation((target) => viewer.open(target));
+  function setFilter(next: ThreadFilter): void {
+    filter = next;
+    renderBoard();
+  }
+
+  /** 開いているスレッドのタグ。押すと、そのタグだけで絞り込んだ一覧へ移る。 */
+  const tagRow = document.createElement("div");
+  tagRow.className = "thread-tags";
+  tagRow.setAttribute("aria-label", "タグ");
+  function showTags(tags: readonly string[], state: ThreadState): void {
+    tagRow.replaceChildren(
+      ...tags.map((tag) => {
+        const view = tagView(tag);
+        return createChip({
+          label: view.label,
+          icon: view.icon,
+          ariaLabel: `タグ「${tag}」で一覧を絞り込む`,
+          onSelect: () => {
+            filter = { ...NO_FILTER, tags: [tag] };
+            go({ view: "list", state });
+          },
+        });
+      }),
+    );
+    tagRow.hidden = tags.length === 0;
+  }
+  const conversation = createConversation((target) => viewer.open(target), tagRow);
   const composer = createComposer(async (text, files) => {
     notice.hidden = true;
     try {
@@ -205,6 +237,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       open = { id: thread.id, state: thread.state };
       setView("thread");
       showState(thread.state);
+      showTags(thread.tags, thread.state);
       conversation.clear();
       conversation.append(posts, false);
       conversation.reveal(route.seq);
@@ -243,6 +276,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     else search.focus();
   }
 
+  function openFilter(): void {
+    openPage({ element: createThreadFilterPage(summaries, filter, { onChange: setFilter, onBack: closePage }) });
+  }
+
   function openNotifications(): void {
     const notifications = createNotificationsPage({
       onBack: closePage,
@@ -271,6 +308,9 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();
     threads = summaries.map((t) => ({ id: t.id, title: titleOf(t.first_body), state: t.state }));
     page?.search?.setThreads(threads);
+    // エージェントがタグを直したら、開いているスレッドの頭にも映す。
+    const current = open && summaries.find((t) => t.id === open!.id);
+    if (current) showTags(current.tags, current.state);
     renderBoard();
   }
   const scheduleRefresh = () => {
@@ -283,7 +323,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     requests = await call<LoginRequest[]>("/api/auth/requests");
     const pending = requests.filter((r) => !r.approved).length;
     header.setPending(pending > 0);
-    header.setRequests(requests);
+    sidebar.setPending(pending > 0);
     page?.notifications?.setRequests(requests);
   }
 
