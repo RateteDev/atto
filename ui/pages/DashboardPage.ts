@@ -95,7 +95,6 @@ export function createDashboardPage(
   return {
     element: page,
     render(threads) {
-      const now = Date.now();
       const recentThreads = [...threads].sort(byUpdated).slice(0, RECENT_COUNT);
       all.hidden = recentThreads.length === 0;
       if (recentThreads.length === 0) {
@@ -103,7 +102,7 @@ export function createDashboardPage(
         return;
       }
       const card = createCard();
-      card.append(...recentThreads.map((t) => createThreadRow(rowDataOf(t, now), { mark: markOf(t, me), onSelect: () => callbacks.onOpenThread(t.id) })));
+      card.append(...recentThreads.map((t) => createThreadRow(rowDataOf(t), { mark: markOf(t, me), onSelect: () => callbacks.onOpenThread(t.id) })));
       recentBody.replaceChildren(card);
     },
   };

@@ -89,7 +89,7 @@ export function createThreadListPage(me: string, callbacks: {
     group.setRows(
       rows.map((t) => {
         const hit = hits?.get(t.id);
-        const data = hit ? hitRowDataOf(t, hit, query, now) : rowDataOf(t, now);
+        const data = hit ? hitRowDataOf(t, hit, query) : rowDataOf(t);
         return createThreadRow(data, { mark: state === "open" ? markOf(t, me) : null, onSelect: () => callbacks.onOpenThread(t.id, hit?.seq) });
       }),
     );

@@ -7,7 +7,7 @@ import { uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
-import type { LoginRequest, Me, Post, Thread, ThreadState, ThreadSummary } from "../client/types";
+import type { LoginRequest, Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
 import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
 import { createComposer, type Draft } from "../components/Composer";
 import { createChip } from "../components/Chip";
@@ -231,7 +231,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       return;
     }
     try {
-      const { thread, posts } = await call<{ thread: Thread; posts: Post[] }>(`/api/threads/${route.id}`);
+      const { thread, posts, reads } = await call<{ thread: Thread; posts: Post[]; reads: Read[] }>(`/api/threads/${route.id}`);
       if (ticket !== loading) return;
       if (posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
       open = { id: thread.id, state: thread.state };
@@ -240,6 +240,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       showTags(thread.tags, thread.state);
       conversation.clear();
       conversation.append(posts, false);
+      conversation.setReads(reads);
       conversation.reveal(route.seq);
     } catch (e) {
       if (ticket === loading) showError(e);
@@ -330,6 +331,11 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const stop = onFrame(async (f) => {
     if (f.type === "requests") void refreshPending();
     if (f.type === "post" || f.type === "thread") scheduleRefresh();
+    if (f.type === "read" && open && f.thread_id === open.id) {
+      const id = open.id;
+      const reads = await call<Read[]>(`/api/threads/${id}/reads`);
+      if (open?.id === id) conversation.setReads(reads);
+    }
     if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) {
       const id = open.id;
       const stick = conversation.nearBottom();

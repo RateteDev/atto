@@ -1,3 +1,4 @@
+import { createRelativeTime } from "../client/format";
 import { STATE_LABEL } from "../client/overview";
 import { createIcon, type IconName } from "./Icon";
 import "./ThreadRow.css";
@@ -15,7 +16,8 @@ export type ThreadRowData = {
   title: string;
   /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。検索で絞っている間は、語が当たった投稿を入れ、抜粋の語を強調する。 */
   last: { name: string | null; avatar: HTMLElement; excerpt: string | Node } | null;
-  updated: string;
+  /** 行に添える時刻。スレッドの更新、検索で絞っている間は当たった投稿の時刻。 */
+  updated: number;
 };
 
 /**
@@ -39,9 +41,7 @@ export function createThreadRow(
   const title = document.createElement("span");
   title.className = "thread-row-title";
   title.textContent = data.title;
-  const time = document.createElement("span");
-  time.className = "thread-row-time";
-  time.textContent = data.updated;
+  const time = createRelativeTime(data.updated, "thread-row-time");
   top.append(title, time);
 
   const bottom = document.createElement("span");

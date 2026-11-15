@@ -1,0 +1,77 @@
+@layer structure {
+  .post-readers {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    /* 顔は小さいので、押せる範囲だけ上下に広げる。見た目の行の高さは変えない。 */
+    margin-block: -8px;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-tertiary);
+  }
+
+  .post-readers > .avatar {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 重ねた顔は、後ろの顔を少し隠して並べ、時刻の横が伸びないようにする。 */
+  .post-readers > .avatar + .avatar {
+    margin-left: -6px;
+  }
+
+  .post-readers > .avatar > svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .post-readers-more {
+    margin-left: 3px;
+  }
+
+  .reader-row {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 52px;
+    padding: 0.5rem 0.75rem;
+    color: var(--color-text);
+    font-size: 1.0625rem;
+  }
+
+  .reader-row > .avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .reader-row > .avatar > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .reader-row-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reader-row[data-read="false"] > .reader-row-name {
+    color: var(--color-muted);
+  }
+
+  .reader-row-time {
+    flex-shrink: 0;
+    color: var(--color-text-tertiary);
+    font-size: 0.9375rem;
+  }
+}
+
+@layer design {
+  /* 重ねた顔の境目を、背景の色の縁で切り分ける。 */
+  .post-readers > .avatar {
+    box-shadow: 0 0 0 2px var(--color-background);
+  }
+}

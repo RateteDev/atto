@@ -149,7 +149,8 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     if (!t) return json({ error: "no such thread" }, 404);
     if (parts.length === 2) {
       const after = Number(url.searchParams.get("after") ?? 0);
-      return json({ thread: t, posts: posts.filter((p) => p.thread_id === t.id && p.seq > after) });
+      // デモのエージェントは本文を読まずに返すので、既読は付けない。
+      return json({ thread: t, posts: posts.filter((p) => p.thread_id === t.id && p.seq > after), reads: [] });
     }
     if (parts[2] === "posts") {
       const { body: b } = await body();
