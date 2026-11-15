@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
             // 画面はこの印でアプリだと知り、パスキーのログインを出す。
             settings.userAgentString = "${settings.userAgentString} ItoguchiAndroid"
             webViewClient = AppClient()
-            webChromeClient = FilePicker()
+            webChromeClient = ChromeClient()
             // 画面の保存のボタンは、添付を attachment の指定で返すURLへ移る。WebViewは自分では保存しないので、端末の保存の仕組みに渡す。
             setDownloadListener { url, userAgent, disposition, mime, _ -> download(url, userAgent, disposition, mime) }
         }
@@ -197,7 +198,13 @@ class MainActivity : ComponentActivity() {
      * 画面の添付のボタンは、accept と capture で開く先を伝える。撮影を求められたらカメラを、写真と動画だけなら写真の選択を、
      * それ以外は端末のファイルの選択を開く。WebViewの createIntent は capture を見ずにファイルの選択を開くので、ここで開き分ける。
      */
-    private inner class FilePicker : WebChromeClient() {
+    private inner class ChromeClient : WebChromeClient() {
+        /**
+         * 動画に表紙の画像が無いと、WebViewは最初の場面の代わりに既定の灰色の再生アイコンを重ねる。
+         * 透明な画像を返し、読み込んだ最初の場面をそのまま見せる。
+         */
+        override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             pendingFiles?.onReceiveValue(null)
             pendingFiles = callback

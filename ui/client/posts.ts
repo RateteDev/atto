@@ -5,9 +5,10 @@ import type { ZoomTarget } from "../article/figures";
 import { embedMarkdown } from "../article/markdown";
 import { createAttachmentPreview } from "../components/AttachmentPreview";
 import { createAttachmentTile } from "../components/AttachmentTray";
+import { createFileNameLabel } from "../components/FileNameLabel";
 import { call } from "./api";
-import { attachmentId, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
-import { mentionNames, mentionPattern } from "./profiles";
+import { attachmentId, attachmentInfo, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
+import { mentionPattern } from "./profiles";
 import type { Post } from "./types";
 
 /** 添付を上げ、本文に埋め込む行を返す。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
@@ -24,11 +25,10 @@ export async function uploadAll(threadId: string, files: File[]): Promise<string
   return lines;
 }
 
-/** 本文の@呼びかけを目立たせる。コードとリンクの中は呼びかけとして扱わない。所有者への呼びかけは、返事を求められている印として別の形にする。 */
+/** 本文の@呼びかけを目立たせる。コードとリンクの中は呼びかけとして扱わない。 */
 export function highlightMentions(root: HTMLElement): void {
   const pattern = mentionPattern();
   if (!pattern) return;
-  const owners = new Set(mentionNames().filter((n) => n.owner).map((n) => n.name.toLowerCase()));
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const targets: Text[] = [];
   while (walker.nextNode()) {
@@ -42,7 +42,6 @@ export function highlightMentions(root: HTMLElement): void {
       parts.push(node.data.slice(last, m.index));
       const mention = document.createElement("span");
       mention.className = "mention";
-      mention.dataset.me = String(owners.has(m[1]!.toLowerCase()));
       mention.textContent = m[0];
       parts.push(mention);
       last = m.index + m[0].length;
@@ -160,6 +159,7 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
     input.disabled = true;
   }
   highlightMentions(div);
+  labelFigureImages(div);
   const placements: Placement[] = [];
   for (const el of div.querySelectorAll<HTMLImageElement | HTMLVideoElement | HTMLSourceElement>(
     "img[src], video[src], source[src], [data-attachment-src]",
@@ -191,6 +191,29 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
   }
   placePreviews(placements);
   return div;
+}
+
+/**
+ * 図として置いた添付の画像の右下に、ファイル名の札を重ねる。ほかの添付のプレビューと同じく、右下を見れば名前が分かるようにする。
+ * 札を画像の上だけに重ねるため、画像を枠で包む。図の説明は枠の外の下に残る。
+ * 描画準備を通った画像は、鍵付きで読むURL（/api/attachments/ID）になっていて名前を持たないので、添付の情報から名前を読む。
+ */
+function labelFigureImages(root: HTMLElement): void {
+  for (const img of root.querySelectorAll<HTMLImageElement>("figure.media > img")) {
+    const src = img.getAttribute("src") ?? img.dataset.attachmentSrc ?? "";
+    const id = attachmentId(src) ?? /^\/api\/attachments\/(\w+)/.exec(src)?.[1];
+    if (!id) continue;
+    const frame = document.createElement("span");
+    frame.className = "media-frame";
+    img.replaceWith(frame);
+    frame.append(img);
+    const written = /^attachments\/\w+\/([^?#]+)/.exec(src)?.[1];
+    if (written) frame.append(createFileNameLabel(decodeURIComponent(written)));
+    else
+      void attachmentInfo(id)
+        .then((info) => frame.append(createFileNameLabel(info.name)))
+        .catch((error) => console.warn("attachment name failed", id, error));
+  }
 }
 
 type Placement = { ref: HTMLElement; preview: HTMLElement };

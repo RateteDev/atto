@@ -131,22 +131,12 @@
 }
 
 @layer structure {
-  /* 本文の@呼びかけ。自分（所有者）宛ては塗りで目立たせ、ほかの参加者宛ては淡い色で誰を呼んだかだけを示す。 */
+  /*
+   * 本文の@呼びかけ。所有者宛てもエージェント宛ても同じ青い文字にする。所有者宛てを塗りで目立たせると本文の中で強すぎるため、
+   * 自分の番かどうかは、一覧のWaitingの印と通知で知らせる。
+   */
   .mention {
     white-space: nowrap;
     color: var(--color-mention);
-  }
-
-  .mention[data-me="true"] {
-    padding: 0 0.3em;
-    font-weight: 600;
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-}
-
-@layer design {
-  .mention[data-me="true"] {
-    border-radius: 6px;
   }
 }

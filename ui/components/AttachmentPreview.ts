@@ -12,6 +12,7 @@ import {
   PREVIEW_MAX_BYTES,
 } from "../client/attachments";
 import { createIcon } from "./Icon";
+import { createFileNameLabel } from "./FileNameLabel";
 import "./AttachmentPreview.css";
 
 /** 文字のプレビューに入れる行の数。4:3の枠に収まる分より多めに取り、下は薄れさせて切る。 */
@@ -31,10 +32,7 @@ export function createAttachmentPreview(id: string, name: string): HTMLElement {
   tile.tabIndex = 0;
   tile.setAttribute("role", "button");
   tile.setAttribute("aria-label", `${name}を開く`);
-  const label = document.createElement("span");
-  label.className = "attachment-preview-name";
-  label.textContent = name;
-  tile.append(label);
+  tile.append(createFileNameLabel(name));
   const open = () => void openAttachment(id, name, kind);
   tile.addEventListener("click", open);
   tile.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open()));
