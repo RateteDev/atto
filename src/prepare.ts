@@ -2,8 +2,10 @@
 // 準備は投稿を受けたときに1回だけ行い、D1に残す。開くたびに準備し直さず、URLカードの取得もブラウザからはできないため。
 import yomiloWasm from "../shared/yomilo/yomilo_wasm_bg.wasm";
 import * as raw from "../shared/yomilo/yomilo_wasm.js";
+import { renderArticleBody } from "@yomilo/html/engine";
 import { markdownToHtml } from "../ui/article/markdown";
-import { type PrepareHost, prepareBody, wrapYomilo, type YomiloApi } from "../ui/article/prepare";
+import { type PreparedBody, type PrepareHost, prepareBody, wrapYomilo, type YomiloApi } from "../ui/article/prepare";
+import { normalizeStrictMarkdown } from "../ui/article/strict-compat";
 import * as db from "./db";
 
 /** 所有者の投稿は吹き出しで、Markdownとして描かないので準備しない。所有者の参加者のidは固定である。 */
@@ -43,6 +45,68 @@ function host(env: PrepareEnv): PrepareHost {
     },
     markdownToHtml,
   };
+}
+
+type Span = { start: { line: number }; end: { line: number } };
+type Diagnostic = { message: string; span: Span };
+/** 本文のうち、画面で描けない部分。行は本文の行で、下ごしらえ（strict-compat）は行の数を変えない。 */
+export type Problem = { lines: Span; message: string };
+
+/**
+ * エージェントの本文を、保存する前に画面と同じ部品で準備し、描けるかを確かめる。
+ * 要素ごとの記法の判定に加え、素材が添付として届くか、描画部が受け付けるかまで見る。後の2つは失敗すると投稿全体が通常のMarkdownに落ちるため。
+ */
+export async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: PreparedBody } | { problems: Problem[] }> {
+  const api = yomilo();
+  const segments = api.segment(normalizeStrictMarkdown(body).text, null, "complete").segments;
+  const problems: Problem[] = [];
+  const fromDiagnostics = (diagnostics: Diagnostic[]) => problems.push(...diagnostics.map((d) => ({ lines: d.span, message: d.message })));
+  // 誤りを1回で全部返すため、要素ごとに描けるところまで確かめる。URLカードは取りに行かず、取れなかった形で描けるかだけを見る。
+  for (const item of segments) {
+    if (item.content.kind === "rejected") {
+      fromDiagnostics((item.content.value as { diagnostics: Diagnostic[] }).diagnostics);
+      continue;
+    }
+    const need = api.requiredInputs(item);
+    const inputs = api.defaultPreparationInputs();
+    let missing = false;
+    for (const [kind, names, slot] of [["image", need.images, inputs.images], ["video", need.videos, inputs.videos]] as const) {
+      for (const name of names) {
+        const delivery = await host(env).media(name, kind);
+        if (delivery) slot[name] = delivery;
+        else {
+          problems.push({ lines: item.span, message: `${name} is not an uploaded attachment of this board` });
+          missing = true;
+        }
+      }
+    }
+    if (missing) continue;
+    for (const href of need.urlCards) inputs.urlCards[href] = { title: { state: "missing" }, icon: { state: "not-requested" } };
+    try {
+      renderArticleBody([api.prepareSegment(item, inputs)] as Parameters<typeof renderArticleBody>[0]);
+    } catch (error) {
+      // 準備の誤りは診断を文字列のJSONにして投げ、描画部の誤りは文の誤りを投げる。
+      const parsed = parseJson(String(error).replace(/^Error: /, "")) as { diagnostics?: Diagnostic[] } | undefined;
+      if (parsed?.diagnostics?.length) fromDiagnostics(parsed.diagnostics);
+      else problems.push({ lines: item.span, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  if (problems.length > 0) return { problems };
+  return { prepared: await prepareBody(api, body, host(env)) };
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/** 確かめ済みの準備を、保存した投稿に結び付けて残す。 */
+export async function savePrepared(env: PrepareEnv, seq: number, prepared: PreparedBody): Promise<void> {
+  await db.claimPreparation(env.DB, seq);
+  await db.savePrepared(env.DB, seq, JSON.stringify(prepared));
 }
 
 /**
