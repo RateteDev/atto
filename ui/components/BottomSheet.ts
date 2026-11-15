@@ -1,3 +1,4 @@
+import { haptic } from "../client/haptics";
 import "./BottomSheet.css";
 
 /** 下へこれだけ引いて離すと閉じる。 */
@@ -62,6 +63,7 @@ export function createBottomSheet(label: string): BottomSheet {
       body.replaceChildren(...items);
       dialog.showModal();
       openSheets.add(sheet);
+      haptic("tick");
     },
     close() {
       if (!dialog.open || dialog.dataset.closing) return;

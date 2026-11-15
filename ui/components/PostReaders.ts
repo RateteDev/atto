@@ -1,4 +1,5 @@
 import { createRelativeTime } from "../client/format";
+import { play } from "../client/motion";
 import { createAvatar, displayName } from "../client/profiles";
 import { createBottomSheet } from "./BottomSheet";
 import "./PostReaders.css";
@@ -23,9 +24,13 @@ export function createPostReaders(onOpen: () => void): PostReaders {
   button.className = "post-readers";
   button.hidden = true;
   button.addEventListener("click", onOpen);
+  /** 前に描いたときの人数。最初に描くときは動かさず、開いている間に読んだ相手が増えたときだけ顔を弾ませる。 */
+  let count: number | null = null;
   return {
     element: button,
     set(readers) {
+      const grew = count !== null && readers.length > count;
+      count = readers.length;
       button.hidden = readers.length === 0;
       button.setAttribute("aria-label", `読んだ相手：${readers.map((r) => displayName(r.participant)).join("、")}`);
       const faces = readers.slice(0, MAX_FACES).map((r) => createAvatar(r.participant));
@@ -33,6 +38,7 @@ export function createPostReaders(onOpen: () => void): PostReaders {
       more.className = "post-readers-more";
       more.textContent = "…";
       button.replaceChildren(...faces, ...(readers.length > MAX_FACES ? [more] : []));
+      if (grew) play(button, "pop");
     },
   };
 }

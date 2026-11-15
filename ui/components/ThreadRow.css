@@ -95,10 +95,18 @@
 
 @layer design {
   .thread-row {
-    transition: background-color 120ms ease-out;
+    transition: background-color var(--motion-quick) ease-out;
   }
 
   .thread-row:active {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+}
+
+@layer design {
+  @media (hover: hover) {
+    .thread-row:hover:not(:active) {
+      background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    }
   }
 }

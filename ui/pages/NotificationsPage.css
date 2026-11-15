@@ -143,10 +143,18 @@
   }
 
   .notification-item {
-    transition: background-color 120ms ease-out;
+    transition: background-color var(--motion-quick) ease-out;
   }
 
   .notification-item:active {
     background: var(--color-context-active);
+  }
+}
+
+@layer design {
+  @media (hover: hover) {
+    .notification-item:hover:not(:active) {
+      background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    }
   }
 }

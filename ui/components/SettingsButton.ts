@@ -7,7 +7,7 @@ export function createSettingsButton(
 ): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "settings-button";
+  button.className = "settings-button pressable";
   button.textContent = label;
   button.addEventListener("click", onClick);
   return button;

@@ -13,7 +13,7 @@ export type Navigation<T> = {
 
 export function createNavigation<T>(
   root: T,
-  onChange: (current: T) => void,
+  onChange: (current: T, direction: "forward" | "back") => void,
 ): Navigation<T> {
   const stack: T[] = [root];
   const current = (): T => stack[stack.length - 1] as T;
@@ -21,18 +21,18 @@ export function createNavigation<T>(
     current,
     push(screen) {
       stack.push(screen);
-      onChange(screen);
+      onChange(screen, "forward");
     },
     back() {
       if (stack.length === 1) return false;
       stack.pop();
-      onChange(current());
+      onChange(current(), "back");
       return true;
     },
     toRoot() {
       if (stack.length === 1) return;
       stack.length = 1;
-      onChange(root);
+      onChange(root, "back");
     },
   };
 }

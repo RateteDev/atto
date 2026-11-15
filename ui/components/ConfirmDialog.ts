@@ -48,11 +48,11 @@ export function createConfirmDialog(
   actions.className = "confirm-dialog-actions";
   const cancel = document.createElement("button");
   cancel.type = "button";
-  cancel.className = "confirm-dialog-cancel";
+  cancel.className = "confirm-dialog-cancel pressable";
   cancel.textContent = "キャンセル";
   const confirm = document.createElement("button");
   confirm.type = "button";
-  confirm.className = "confirm-dialog-confirm";
+  confirm.className = "confirm-dialog-confirm pressable";
   actions.append(cancel, confirm);
   body.append(title, message, remember, actions);
   dialog.append(body);

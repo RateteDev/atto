@@ -42,11 +42,8 @@
 
 @layer design {
   .chip {
-    border-radius: 999px;
-    transition: background-color 120ms ease-out;
-  }
+    --press-scale: 0.95;
 
-  .chip:active {
-    background: var(--color-segment);
+    border-radius: 999px;
   }
 }

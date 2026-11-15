@@ -7,7 +7,7 @@ function copyButton(
 ): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "code-copy";
+  button.className = "code-copy pressable";
   button.setAttribute("aria-label", label);
   button.title = label;
   button.append(createIcon("copy"));

@@ -142,11 +142,15 @@
     border-radius: 20px;
   }
 
+}
+
+@layer design {
+  /* 大きな部品は、小さなボタンと同じ割合で縮めると動きが大きすぎるので、縮みを浅くする。 */
   .dashboard-count {
-    transition: background-color 120ms ease-out;
+    --press-scale: 0.97;
   }
 
-  .dashboard-count:active {
-    background: var(--color-segment);
+  .dashboard-link {
+    border-radius: 999px;
   }
 }

@@ -50,3 +50,18 @@
     box-shadow: 0 6px 20px var(--color-card-shadow);
   }
 }
+
+@layer design {
+  /* 右下の＋は、一覧を開いたときに少し遅れて弾んで出る。 */
+  .thread-list-new {
+    animation: pop-in var(--motion-slow) var(--ease-settle) 120ms backwards;
+  }
+
+  .thread-list-filter {
+    transition: color var(--motion-base) ease-out;
+  }
+
+  .thread-list-filters > .chip {
+    animation: pop-in var(--motion-base) var(--ease-settle);
+  }
+}

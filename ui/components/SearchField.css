@@ -66,3 +66,14 @@
     border-color: color-mix(in srgb, var(--color-focus) 45%, transparent);
   }
 }
+
+@layer design {
+  .search-field {
+    transition: border-color var(--motion-base) ease-out;
+  }
+
+  .search-field-clear {
+    border-radius: 999px;
+    animation: pop-in var(--motion-base) var(--ease-settle);
+  }
+}

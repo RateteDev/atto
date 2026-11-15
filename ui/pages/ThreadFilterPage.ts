@@ -1,3 +1,4 @@
+import { haptic } from "../client/haptics";
 import { type Period, PERIOD_LABEL, PERIODS, NO_FILTER, type ThreadFilter } from "../client/filter";
 import { agentProfiles, createAvatar } from "../client/profiles";
 import { sortTags, tagView } from "../client/tags";
@@ -58,7 +59,9 @@ export function createThreadFilterPage(
   scroll.append(state.element, people.element, tagGroup.element, period.element, reset.element);
 
   /** 選ぶ行。頭にアイコンか顔を置き、選んでいれば右端に印を付ける。 */
-  function option(lead: IconName | HTMLElement, label: string, checked: boolean, role: "checkbox" | "radio", onSelect: () => void): HTMLElement {
+  /** 最後に押した行。選ぶたびに全部の行を作り直すので、いま付いた印だけを弾ませるために覚える。 */
+  let touched: string | null = null;
+  function option(key: string, lead: IconName | HTMLElement, label: string, checked: boolean, role: "checkbox" | "radio", onSelect: () => void): HTMLElement {
     const row = document.createElement("button");
     row.type = "button";
     row.className = "settings-row filter-option";
@@ -71,26 +74,31 @@ export function createThreadFilterPage(
     if (checked) {
       const mark = createIcon("check");
       mark.classList.add("filter-option-check");
+      if (touched === key) mark.dataset.motion = "pop";
       row.append(mark);
     }
-    row.addEventListener("click", onSelect);
+    row.addEventListener("click", () => {
+      touched = key;
+      haptic("tick");
+      onSelect();
+    });
     return row;
   }
 
   function render(): void {
-    state.setRows([option("waiting", "Waitingだけ", filter.waiting, "checkbox", () => update({ ...filter, waiting: !filter.waiting }))]);
+    state.setRows([option("waiting", "waiting", "Waitingだけ", filter.waiting, "checkbox", () => update({ ...filter, waiting: !filter.waiting }))]);
     people.setRows(
-      agents.map((p) => option(createAvatar(p.id), p.name, filter.participants.includes(p.id), "checkbox", () => update({ ...filter, participants: toggle(filter.participants, p.id) }))),
+      agents.map((p) => option(`participant:${p.id}`, createAvatar(p.id), p.name, filter.participants.includes(p.id), "checkbox", () => update({ ...filter, participants: toggle(filter.participants, p.id) }))),
     );
     const shown = tags.filter((tag) => !tagQuery || tag.toLowerCase().includes(tagQuery));
     tagGroup.setRows(
       shown.map((tag) => {
         const view = tagView(tag);
-        return option(view.icon ?? "tag", view.label, filter.tags.includes(tag), "checkbox", () => update({ ...filter, tags: toggle(filter.tags, tag) }));
+        return option(`tag:${tag}`, view.icon ?? "tag", view.label, filter.tags.includes(tag), "checkbox", () => update({ ...filter, tags: toggle(filter.tags, tag) }));
       }),
     );
     tagGroup.setNote(tags.length === 0 ? "タグの付いたスレッドはまだありません。" : shown.length === 0 ? "当てはまるタグはありません。" : "");
-    period.setRows(PERIODS.map((p: Period) => option("clock", PERIOD_LABEL[p], filter.period === p, "radio", () => update({ ...filter, period: p }))));
+    period.setRows(PERIODS.map((p: Period) => option(`period:${p}`, "clock", PERIOD_LABEL[p], filter.period === p, "radio", () => update({ ...filter, period: p }))));
     const clear = document.createElement("button");
     clear.type = "button";
     clear.className = "settings-row";

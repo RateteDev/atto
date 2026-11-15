@@ -30,7 +30,7 @@ export function enhanceFigures(
     if (!image && !svg) continue;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "figure-zoom";
+    button.className = "figure-zoom pressable";
     button.setAttribute("aria-label", "拡大して見る");
     button.title = "拡大して見る";
     button.append(createIcon("zoom"));

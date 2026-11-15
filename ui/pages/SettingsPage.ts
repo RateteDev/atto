@@ -1,5 +1,7 @@
 import { call, errorText, postJson } from "../client/api";
 import { onFrame } from "../client/feed";
+import { haptic } from "../client/haptics";
+import { play } from "../client/motion";
 import { onProfilesChange, profileOf } from "../client/profiles";
 import type { Environment, LoginRequest } from "../client/types";
 import type { ConfirmRequest } from "../components/ConfirmDialog";
@@ -48,6 +50,8 @@ export function createSettingsPage(callbacks: {
   const showError = (e: unknown) => {
     problem.textContent = errorText(e);
     problem.hidden = false;
+    play(problem, "shake");
+    haptic("reject");
   };
 
   /** 承認して出たコード。要求した側が入れるまで、この画面で示し続ける。 */
@@ -81,6 +85,7 @@ export function createSettingsPage(callbacks: {
         try {
           const { code } = await postJson<{ code: string }>(`/api/auth/requests/${id}/approve`, {});
           codes.set(id, code);
+          haptic("confirm");
           screen.setCode(code);
           root.setRequests(requests, codes);
         } catch (e) {
@@ -154,11 +159,13 @@ export function createSettingsPage(callbacks: {
   /** 一覧へ戻ったときに、スクロールの位置を元へ戻す。 */
   const positions = new Map<SettingsScreen, number>();
   let shown: SettingsScreen = root;
-  function show(next: SettingsScreen): void {
+  function show(next: SettingsScreen, direction: "forward" | "back"): void {
     positions.set(shown, scroll.scrollTop);
     shown = next;
     header.setTitle(next.title);
     scroll.replaceChildren(next.element);
+    // 下位ページは右から入り、戻るときは左から入って、どちらへ進んだかを動きで示す。
+    play(next.element, direction);
     scroll.scrollTop = positions.get(next) ?? 0;
     problem.hidden = true;
   }

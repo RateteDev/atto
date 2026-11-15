@@ -1,5 +1,7 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { errorText, postPublic, request } from "../client/api";
+import { haptic } from "../client/haptics";
+import { play } from "../client/motion";
 import "./LoginPage.css";
 
 const PENDING = "パスキーの画面で確かめてください…";
@@ -26,16 +28,19 @@ export function createLoginPage(inApp: boolean, onSignedIn: () => void): HTMLEle
   const showError = (e: unknown) => {
     status.classList.add("login-page-error");
     status.textContent = errorText(e);
+    play(status, "shake");
+    haptic("reject");
   };
   const showStatus = (text: string) => {
     status.classList.remove("login-page-error");
+    delete status.dataset.motion;
     status.textContent = text;
   };
   body.append(title);
   page.append(body);
 
   if (inApp) {
-    const signIn = element("button", "login-page-primary", "パスキーでログイン");
+    const signIn = element("button", "login-page-primary pressable", "パスキーでログイン");
     signIn.type = "button";
     signIn.disabled = true;
     body.append(signIn, status);
@@ -73,7 +78,7 @@ export function createLoginPage(inApp: boolean, onSignedIn: () => void): HTMLEle
   name.value = "PCのブラウザ";
   name.maxLength = 40;
   name.autocomplete = "off";
-  const requestButton = element("button", "login-page-primary", "ログインを要求");
+  const requestButton = element("button", "login-page-primary pressable", "ログインを要求");
   requestButton.type = "submit";
   ask.append(nameLabel, name, requestButton);
 
@@ -87,7 +92,7 @@ export function createLoginPage(inApp: boolean, onSignedIn: () => void): HTMLEle
   code.inputMode = "numeric";
   code.autocomplete = "one-time-code";
   code.maxLength = 6;
-  const redeem = element("button", "login-page-primary", "ログイン");
+  const redeem = element("button", "login-page-primary pressable", "ログイン");
   redeem.type = "submit";
   enter.append(codeLabel, code, redeem);
 

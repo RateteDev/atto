@@ -1,5 +1,6 @@
 import type { ZoomTarget } from "../article/figures";
 import { createRelativeTime } from "../client/format";
+import { play } from "../client/motion";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
 import { createAvatar, displayName, isHuman, mentionedAgents } from "../client/profiles";
 import type { Post } from "../client/types";
@@ -89,9 +90,14 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       stick = true;
     },
     append(posts, toBottom) {
+      // 開いたときの投稿は並び全体をまとめて出し、開いている間に届いた投稿は1つずつ下から出して、増えたことが分かるようにする。
+      const arriving = last > 0;
+      if (!arriving && posts.length > 0) play(list, "rise");
       for (const p of posts) {
         if (p.seq <= last) continue;
-        list.append(renderPost(p));
+        const post = renderPost(p);
+        if (arriving) post.dataset.motion = "rise";
+        list.append(post);
         last = p.seq;
         authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
@@ -108,7 +114,11 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;
       stick = !target;
-      if (target) target.scrollIntoView({ block: "center" });
+      if (target) {
+        target.scrollIntoView({ block: "center" });
+        // 飛んできた先の投稿を一度照らし、どれが当たった投稿かを示す。
+        play(target, "flash");
+      }
       else scroller.scrollTop = scroller.scrollHeight;
     },
   };

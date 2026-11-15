@@ -22,3 +22,9 @@
     border-radius: 999px;
   }
 }
+
+@layer design {
+  .settings-button {
+    --press-scale: 0.97;
+  }
+}

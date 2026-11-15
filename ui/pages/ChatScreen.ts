@@ -1,6 +1,7 @@
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, postJson } from "../client/api";
 import { onFrame } from "../client/feed";
+import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
 import { uploadAll } from "../client/posts";
@@ -65,6 +66,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const showError = (e: unknown) => {
     notice.textContent = errorText(e);
     notice.hidden = false;
+    play(notice, "shake");
   };
 
   const linkOf = (id: string) => `${location.origin}/#/t/${id}`;
@@ -85,7 +87,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onDashboard: () => go({ view: "dashboard" }),
     onList: () => go({ view: "list", state: "open" }),
     onSearch: openSearch,
-    onNotifications: client ? openNotifications : null,
+    onNotifications: client ? () => openNotifications() : null,
     onSettings: client ? () => openSettings() : null,
     onVisibilityChange: () => {},
   });
@@ -166,13 +168,18 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const closed = document.createElement("p");
   closed.className = "chat-closed";
   closed.textContent = "閉じたスレッドです";
+  const toBottom = createScrollToBottom(conversation.element);
   const footer = document.createElement("div");
   footer.className = "chat-footer";
-  footer.append(notice, createScrollToBottom(conversation.element), composer.element, closed);
+  footer.append(notice, toBottom.element, composer.element, closed);
+  /** スレッドを読み込んでいる間、画面の上端を流れる細い線。押した行が受け付けられたことを、画面が替わる前に示す。 */
+  const progress = document.createElement("div");
+  progress.className = "chat-progress";
+  progress.setAttribute("aria-hidden", "true");
   const empty = document.createElement("div");
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
-  screen.append(header.element, board, conversation.element, empty, footer, sidebar.element, viewer.element, documentViewer.element, confirm.element);
+  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element);
 
   function showState(state: ThreadState): void {
     if (open) open.state = state;
@@ -218,6 +225,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const ticket = ++loading;
     notice.hidden = true;
     switchDraft(route);
+    screen.dataset.loading = String(route.view === "thread");
     if (route.view !== "thread") {
       open = null;
       conversation.clear();
@@ -244,21 +252,34 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       conversation.reveal(route.seq);
     } catch (e) {
       if (ticket === loading) showError(e);
+    } finally {
+      if (ticket === loading) screen.dataset.loading = "false";
     }
   }
 
-  /** 検索と設定は、いまの画面の上に重ねて開く。開いている間、下の画面は操作できない。 */
-  function openPage(next: NonNullable<typeof page>): void {
-    closePage();
+  /**
+   * 検索と設定は、いまの画面の上に重ねて開く。開いている間、下の画面は操作できない。
+   * 開くページは右から入る。前のページへ戻って開き直すとき（設定から通知へ戻るときなど）は、directionをbackにして左から入れる。
+   */
+  function openPage(next: NonNullable<typeof page>, direction: "forward" | "back" = "forward"): void {
+    removePage(false);
     page = next;
     for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = true;
     screen.insertBefore(next.element, sidebar.element);
+    play(next.element, direction);
   }
 
+  /** 重ねたページを閉じる。下の画面へ戻るときは、ページを右へ送り出してから取り除く。 */
   function closePage(): void {
+    removePage(true);
+  }
+
+  /** 別のページに替わるときは、入ってくるページと重ならないよう、送り出さずにすぐ取り除く。 */
+  function removePage(animate: boolean): void {
     if (!page) return;
     page.settings?.dispose();
-    page.element.remove();
+    if (animate) leave(page.element);
+    else page.element.remove();
     page = null;
     for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = false;
   }
@@ -271,7 +292,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     else list.focusSearch();
   }
   function openSearch(): void {
-    closePage();
+    removePage(false);
     if (view === "list") focusListSearch();
     else {
       focusSearch = true;
@@ -283,25 +304,25 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     openPage({ element: createThreadFilterPage(summaries, filter, { onChange: setFilter, onBack: closePage }) });
   }
 
-  function openNotifications(): void {
+  function openNotifications(direction: "forward" | "back" = "forward"): void {
     const notifications = createNotificationsPage({
       onBack: closePage,
       onOpenRequest: (id) => openSettings(id),
     });
     notifications.setRequests(requests);
-    openPage({ element: notifications.element, notifications });
+    openPage({ element: notifications.element, notifications }, direction);
   }
 
   /** requestを渡すと、そのログインの要求の承認の画面まで進めて開く。通知から来たときは、設定を閉じると通知へ戻る。 */
   function openSettings(request?: string): void {
-    const leave = request ? openNotifications : closePage;
+    const back = request ? () => openNotifications("back") : closePage;
     const settings = createSettingsPage({
       ...(request ? { initialRequest: request } : {}),
-      onBack: leave,
+      onBack: back,
       onLogout: callbacks.onLogout,
       confirm: (request) => confirm.open(request),
     });
-    openPage({ element: settings.element, settings, leave });
+    openPage({ element: settings.element, settings, leave: back });
   }
 
   /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
@@ -344,6 +365,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
       if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
       conversation.append(r.posts, stick);
+      if (!stick) toBottom.notify();
     }
     if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
   });
@@ -375,7 +397,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     },
     dispose() {
       stop();
-      closePage();
+      removePage(false);
       window.clearTimeout(refreshTimer);
       window.clearInterval(clock);
     },

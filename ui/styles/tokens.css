@@ -68,5 +68,17 @@
     --color-preview-label-text: rgb(255 255 255 / 85%);
     /* 添付のHTMLを開く枠の地。HTMLの既定に合わせて白にする。 */
     --color-document-paper: #fff;
+    /*
+     * 動きの長さと緩急。押した反応は短く、画面や面の出入りは少し長くする。
+     * 出るものは速く現れてゆっくり止まる緩急にし、指で動かした面（シートなど）は少し弾むように止める。
+     */
+    --motion-quick: 120ms;
+    --motion-base: 200ms;
+    --motion-slow: 260ms;
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* 押している間と、PCで指し示している間に、部品の上へ重ねる濃さ。 */
+    --press-tint: 12%;
+    --hover-tint: 6%;
   }
 }

@@ -62,3 +62,25 @@
     overflow-wrap: normal;
   }
 }
+
+@layer design {
+  /* 開くときは少し小さく薄い状態から広げ、閉じるときは薄れて消す。閉じる動きは、消えるまで表示を保てるブラウザでだけ流れる。 */
+  .document-viewer {
+    opacity: 0;
+    transition:
+      opacity var(--motion-base) ease-out,
+      scale var(--motion-base) var(--ease-out),
+      overlay var(--motion-base) allow-discrete,
+      display var(--motion-base) allow-discrete;
+  }
+
+  .document-viewer[open] {
+    opacity: 1;
+    scale: 1;
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+}

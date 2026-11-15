@@ -65,3 +65,13 @@
     text-underline-offset: 0.2em;
   }
 }
+
+@layer design {
+  .user-message-attachments > .attachment-tile {
+    transition: scale var(--motion-quick) ease-out;
+  }
+
+  .user-message-attachments > .attachment-tile:active {
+    scale: 0.96;
+  }
+}
