@@ -120,6 +120,21 @@ export async function search(db: D1Database, q: string): Promise<(Post & { first
   return (await db.prepare(sql).bind(arg).all<Post & { first_body: string | null }>()).results;
 }
 
+/**
+ * 本文に語を含むスレッドと、その中で一番新しく当たった投稿。画面の一覧はスレッドを単位に並べるので、投稿の当たりをスレッドごとにまとめる。
+ * 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
+ */
+export async function searchThreads(db: D1Database, q: string): Promise<Post[]> {
+  const term = q.trim();
+  if (!term) return [];
+  const trigram = [...term].length >= 3;
+  const matched = trigram
+    ? "SELECT p.thread_id, max(p.seq) AS seq FROM posts_fts f JOIN posts p ON p.seq = f.rowid WHERE posts_fts MATCH ?1 GROUP BY p.thread_id"
+    : "SELECT thread_id, max(seq) AS seq FROM posts WHERE body LIKE '%' || ?1 || '%' GROUP BY thread_id";
+  const arg = trigram ? `"${term.replaceAll('"', '""')}"` : term;
+  return (await db.prepare(`SELECT p.* FROM (${matched}) m JOIN posts p ON p.seq = m.seq ORDER BY p.seq DESC LIMIT 200`).bind(arg).all<Post>()).results;
+}
+
 export async function createAttachment(db: D1Database, threadId: string, uploader: string, name: string, mime: string): Promise<Attachment & { upload_token: string }> {
   const a = { id: newId("at"), thread_id: threadId, uploader, name, mime, size: null, created_at: Date.now(), upload_token: crypto.randomUUID() };
   await db.prepare("INSERT INTO attachments (id, thread_id, uploader, name, mime, size, upload_token, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)")

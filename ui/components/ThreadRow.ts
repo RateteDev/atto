@@ -13,8 +13,8 @@ const MARKS: Record<ThreadRowMark, { icon: IconName; label: string }> = {
 
 export type ThreadRowData = {
   title: string;
-  /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。 */
-  last: { name: string | null; avatar: HTMLElement; excerpt: string } | null;
+  /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。検索で絞っている間は、語が当たった投稿を入れ、抜粋の語を強調する。 */
+  last: { name: string | null; avatar: HTMLElement; excerpt: string | Node } | null;
   updated: string;
 };
 

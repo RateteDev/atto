@@ -1,10 +1,7 @@
-import type { ThreadState } from "../client/types";
 import { hasOpenSheet } from "./BottomSheet";
 import type { IconName } from "./Icon";
 import { createSidebarRow } from "./SidebarRow";
 import "./Sidebar.css";
-
-export type SidebarThread = { id: string; title: string; state: ThreadState };
 
 /**
  * 指の向きを判断する距離。WebViewは数px動いた時点でスクロールを始めるかを決め、以後の指の動きを止められなくなるため、それより前に判断する。

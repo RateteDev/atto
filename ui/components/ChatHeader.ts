@@ -16,14 +16,13 @@ export type ChatHeader = {
 /**
  * 画面の上に浮かぶボタンだけの見出し。高さを取らず、中身は画面の上端から描いてボタンの下を通す。
  * 左にサイドバーを開くボタン、右にスレッドの操作を置き、間には何も書かない。新しいスレッドは一覧の右下の＋から立てる。
- * ダッシュボードと一覧では、右にスレッドの操作の代わりに検索を置き、一覧には絞り込みも置く。
+ * ダッシュボードでは、右にスレッドの操作の代わりに検索を置く。一覧は検索の欄と絞り込みを中に持つので、右には何も置かない。
  */
 export function createChatHeader(options: {
   onOpenSidebar: () => void;
   onCopyLink: (item: HTMLElement) => Promise<void>;
   onSetState: (state: ThreadState) => void;
   onSearch: () => void;
-  onFilter: () => void;
 }): ChatHeader {
   const header = document.createElement("header");
   header.className = "chat-header";
@@ -49,8 +48,6 @@ export function createChatHeader(options: {
   search.addEventListener("click", options.onSearch);
   const actions = document.createElement("div");
   actions.className = "chat-header-actions";
-  const filter = createIconButton("filter", "スレッドを絞り込む", "header-button");
-  filter.addEventListener("click", options.onFilter);
 
   return {
     element: header,
@@ -58,9 +55,9 @@ export function createChatHeader(options: {
       header.dataset.view = view;
       header.replaceChildren(
         menu,
-        ...(view === "new" ? [] : view === "thread" ? [more, conversationMenu.element] : [actions]),
+        ...(view === "thread" ? [more, conversationMenu.element] : view === "dashboard" ? [actions] : []),
       );
-      actions.replaceChildren(...(view === "list" ? [filter] : []), search);
+      actions.replaceChildren(search);
     },
     setState: conversationMenu.setState,
     setPending(pending) {

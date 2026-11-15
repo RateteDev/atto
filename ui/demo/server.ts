@@ -136,7 +136,9 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   if (parts[0] === "search") {
     const q = (url.searchParams.get("q") ?? "").trim();
     if (!q) return json([]);
-    return json(posts.filter((p) => p.body.includes(q)).reverse().slice(0, 50).map((p) => ({ ...p, first_body: firstBody(p.thread_id) })));
+    // 本番と同じく、スレッドごとに一番新しく当たった投稿だけを返す。
+    const latest = new Map(posts.filter((p) => p.body.includes(q)).map((p) => [p.thread_id, p]));
+    return json([...latest.values()].reverse());
   }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return json(summaries(url.searchParams.get("state") ?? "open"));
