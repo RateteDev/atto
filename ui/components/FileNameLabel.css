@@ -1,0 +1,25 @@
+@layer structure {
+  .file-name-label {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    z-index: 1;
+    max-width: calc(100% - 1rem);
+    padding: 0.125rem 0.5rem;
+    overflow: hidden;
+    background: var(--color-preview-label);
+    color: var(--color-preview-label-text);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+@layer design {
+  .file-name-label {
+    border-radius: 6px;
+    backdrop-filter: blur(4px);
+  }
+}

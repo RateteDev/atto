@@ -12,6 +12,12 @@
     background: var(--color-inline-code);
   }
 
+  /* 画像だけを包み、ファイル名の札を画像の右下に重ねる。図の説明は枠の外に置く。 */
+  .media-frame {
+    position: relative;
+    display: block;
+  }
+
   .media-caption {
     margin-top: 0.5rem;
     color: var(--color-muted);

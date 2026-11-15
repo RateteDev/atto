@@ -1,3 +1,4 @@
+import { createFileNameLabel } from "./FileNameLabel";
 import { createIcon } from "./Icon";
 import "./AttachmentTray.css";
 
@@ -27,7 +28,7 @@ function createFileFace(attachment: Attachment): HTMLElement {
 }
 
 /**
- * 添付1件のタイル。画像は縮小プレビュー、そのほかは名前で示す。onRemoveがあれば右上の×で外せ、無ければ送った添付の表示である。
+ * 添付1件のタイル。画像は縮小プレビューの右下に名前の札を重ね、そのほかは名前で示す。onRemoveがあれば右上の×で外せ、無ければ送った添付の表示である。
  * プレビューを取れなかった画像は、名前のタイルへ替える。
  */
 export function createAttachmentTile(
@@ -47,11 +48,13 @@ export function createAttachmentTile(
       "error",
       () => {
         tile.dataset.kind = "file";
+        // 名前のタイルは名前を中に書くので、重ねた札は外す。
+        tile.querySelector(".file-name-label")?.remove();
         preview.replaceWith(createFileFace(attachment));
       },
       { once: true },
     );
-    tile.append(preview);
+    tile.append(preview, createFileNameLabel(attachment.name));
   } else tile.append(createFileFace(attachment));
   if (onRemove) {
     const remove = document.createElement("button");

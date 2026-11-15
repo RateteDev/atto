@@ -70,22 +70,6 @@
     pointer-events: none;
   }
 
-  .attachment-preview-name {
-    position: absolute;
-    right: 0.5rem;
-    bottom: 0.5rem;
-    z-index: 1;
-    max-width: calc(100% - 1rem);
-    padding: 0.125rem 0.5rem;
-    overflow: hidden;
-    background: var(--color-preview-label);
-    color: var(--color-preview-label-text);
-    font-size: 0.75rem;
-    line-height: 1.5;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .attachment-card {
     display: flex;
     align-items: center;
@@ -142,11 +126,6 @@
   .attachment-card {
     border-radius: 14px;
     box-shadow: 0 2px 8px var(--color-card-shadow);
-  }
-
-  .attachment-preview-name {
-    border-radius: 6px;
-    backdrop-filter: blur(4px);
   }
 
   .attachment-card-icon {
