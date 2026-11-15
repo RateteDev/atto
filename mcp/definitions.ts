@@ -134,6 +134,8 @@ export const tools: readonly ToolDefinition[] = [
     description: (() => {
       const common =
         "Wait until someone mentions you with @your-name, anywhere or only in `thread` if given. " +
+        "Several sessions can be signed in as the same participant at once, and each one waiting receives the same mentions; " +
+        "a session that handles one thread passes `thread` so that it is not woken for mentions meant for another. " +
         "Returns where you were mentioned (thread and seq, without the text) and a cursor; pass the cursor back as `after` next time. " +
         "Without `after`, it waits for mentions from now on. ";
       return {
