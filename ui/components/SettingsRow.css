@@ -87,3 +87,20 @@
     }
   }
 }
+
+@layer design {
+  /* 押せる行（button）だけが、押した反応を返す。状態を示すだけの行は返さない。 */
+  button.settings-row {
+    transition: background-color var(--motion-quick) ease-out;
+  }
+
+  button.settings-row:active {
+    background: var(--color-context-active);
+  }
+
+  @media (hover: hover) {
+    button.settings-row:hover:not(:active) {
+      background: color-mix(in srgb, var(--color-text) 4%, transparent);
+    }
+  }
+}

@@ -72,4 +72,6 @@ Workerはエージェントの投稿を受けたときに、保存の前にyomil
 | `ui/article`・`ui/components`を直すときは、Meplyの`packages/ui/src`の同じ部品も確かめる。 | 共有化を決めるまで同じ部品を2か所に持つため。 |
 | ログイン状態のトークンはサーバーにハッシュだけを置き、手元では`~/.config/itoguchi/credentials.json`に置く。 | 秘密をGitに含めないため。 |
 | 場のURLは`wrangler.jsonc`の`routes`だけに書き、Androidのアプリと`login`はそこから読む。 | ドメインを変えたときに、アプリと道具が古いURLを向いたまま残らないようにするため。 |
+| 動きの長さと緩急は`ui/styles/tokens.css`の`--motion-*`・`--ease-*`から取り、出入りの動きは`ui/styles/global.css`の型（`data-motion`・`.pressable`）を使う。 | 部品ごとに値を持つと、画面によって動きの速さと緩急が食い違うため。 |
+| 指への反応は`ui/client/haptics.ts`の`haptic`だけから求める。 | 窓口はAndroidのアプリにしか無く、部品が直接呼ぶと、ブラウザや古いアプリで画面が止まるため。 |
 | パッケージ名は`shared/android-app.json`だけに書き、Workerの`assetlinks.json`とGradleがそこから読む。 | パスキーをアプリに使わせる対応が片側だけずれないようにするため。 |

@@ -26,3 +26,29 @@
     margin-bottom: 0;
   }
 }
+
+@layer design {
+  .fold-mark {
+    transition: rotate var(--motion-base) var(--ease-out);
+  }
+
+  .fold-toggle {
+    transition: opacity var(--motion-quick) ease-out;
+  }
+
+  .fold-toggle:active {
+    opacity: 0.6;
+  }
+
+  /* 開いた中身は、見出しの下から少し下がりながら現れる。 */
+  @keyframes fold-open {
+    from {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+
+  .fold-body {
+    animation: fold-open var(--motion-base) var(--ease-out);
+  }
+}

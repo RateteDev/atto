@@ -47,3 +47,11 @@
     outline-offset: -3px;
   }
 }
+
+@layer design {
+  @media (hover: hover) {
+    .menu-item:hover:not(:active, :disabled) {
+      background: color-mix(in srgb, var(--color-text) 5%, transparent);
+    }
+  }
+}

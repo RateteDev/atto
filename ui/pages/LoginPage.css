@@ -95,3 +95,24 @@
     border-radius: 26px;
   }
 }
+
+@layer design {
+  .login-page-primary {
+    --press-scale: 0.97;
+
+    transition: scale var(--motion-quick) ease-out, opacity var(--motion-base) ease-out;
+  }
+
+  .login-page-body {
+    animation: rise-in var(--motion-slow) var(--ease-out) backwards;
+  }
+
+  .login-page-input {
+    transition: border-color var(--motion-base) ease-out;
+  }
+
+  .login-page-input:focus-visible {
+    border-color: var(--color-focus);
+    outline: none;
+  }
+}

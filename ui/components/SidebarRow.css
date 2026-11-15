@@ -59,7 +59,7 @@
 
 @layer design {
   .sidebar-row-main {
-    transition: background-color 120ms ease-out;
+    transition: background-color var(--motion-quick) ease-out;
   }
 
   .sidebar-row-lamp {
@@ -72,5 +72,17 @@
 
   .sidebar-row-main:active {
     background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  }
+}
+
+@layer design {
+  @media (hover: hover) {
+    .sidebar-row-main:hover:not(:active, [aria-current="page"]) {
+      background: color-mix(in srgb, var(--color-text) 5%, transparent);
+    }
+  }
+
+  .sidebar-row-lamp {
+    animation: pop-in var(--motion-base) var(--ease-settle);
   }
 }

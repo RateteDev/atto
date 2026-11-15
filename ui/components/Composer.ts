@@ -1,3 +1,4 @@
+import { haptic } from "../client/haptics";
 import { mentionPattern, onProfilesChange } from "../client/profiles";
 import { type Attachment, createAttachmentTray } from "./AttachmentTray";
 import { createAutoGrowingTextarea } from "./AutoGrowingTextarea";
@@ -125,15 +126,22 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     if (sending || !hasContent()) return;
     sending = true;
     input.readOnly = true;
+    // 送っている間は、送信のボタンの中で輪を回して、押したことが届いていると示す。
+    submit.dataset.spinning = "true";
     updateSubmit();
     try {
       await onSend(input.value.trim(), files.map((item) => item.file));
+      haptic("confirm");
       for (const item of files) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
       files = [];
       input.value = "";
       input.blur();
+    } catch (e) {
+      haptic("reject");
+      throw e;
     } finally {
       sending = false;
+      delete submit.dataset.spinning;
       input.readOnly = false;
       syncFiles();
     }

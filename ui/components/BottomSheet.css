@@ -82,7 +82,7 @@
   .bottom-sheet-panel {
     border-radius: 28px 28px 0 0;
     box-shadow: 0 -8px 32px var(--color-card-shadow);
-    transition: translate 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: translate var(--motion-slow) var(--ease-settle);
   }
 
   .bottom-sheet[open] .bottom-sheet-panel {
@@ -102,11 +102,21 @@
   }
 
   .bottom-sheet::backdrop {
-    transition: opacity 260ms ease-out;
+    transition: opacity var(--motion-slow) ease-out;
   }
 
   .bottom-sheet[data-closing="true"]::backdrop {
     opacity: 0;
+  }
+
+  @starting-style {
+    .bottom-sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  .bottom-sheet-body > .menu-item {
+    transition: background-color var(--motion-quick) ease-out;
   }
 
   .bottom-sheet-handle {

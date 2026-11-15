@@ -205,3 +205,17 @@
     mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
   }
 }
+
+@layer design {
+  .code-copy {
+    border-radius: 8px;
+  }
+
+  .code-fold-toggle {
+    transition: background-color var(--motion-quick) ease-out;
+  }
+
+  .code-fold-toggle:active {
+    background: var(--color-context-active);
+  }
+}

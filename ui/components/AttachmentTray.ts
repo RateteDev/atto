@@ -59,7 +59,7 @@ export function createAttachmentTile(
   if (onRemove) {
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "attachment-remove";
+    remove.className = "attachment-remove pressable";
     const label = `${attachment.name}を外す`;
     remove.setAttribute("aria-label", label);
     remove.title = label;
@@ -90,14 +90,15 @@ export function createAttachmentTray(
         tile.remove();
         tiles.delete(id);
       }
-      for (const attachment of attachments) {
+      attachments.forEach((attachment, index) => {
         let tile = tiles.get(attachment.id);
         if (!tile) {
           tile = createAttachmentTile(attachment, onRemove);
           tiles.set(attachment.id, tile);
         }
-        tray.append(tile);
-      }
+        // 置き直すと出てくる動きが流れ直すので、位置が合っているタイルには触らない。
+        if (tray.children[index] !== tile) tray.insertBefore(tile, tray.children[index] ?? null);
+      });
       tray.hidden = attachments.length === 0;
     },
   };

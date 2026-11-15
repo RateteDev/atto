@@ -110,3 +110,47 @@
   }
 
 }
+
+@layer design {
+  /* 書いている間は、入力欄の縁を少し明るくして、文字がここへ入ると示す。 */
+  .composer {
+    transition: border-color var(--motion-base) ease-out;
+  }
+
+  .composer:focus-within {
+    border-color: color-mix(in srgb, var(--color-focus) 35%, transparent);
+  }
+
+  .composer-submit[data-spinning="true"]::before {
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+  }
+
+  /* 送れるようになった矢印は、色が替わるのと一緒に少し弾ませる。 */
+  .composer-submit:not(:disabled) > svg {
+    animation: pop-in var(--motion-base) var(--ease-settle);
+  }
+
+  .composer .attachment-tile {
+    animation: pop-in var(--motion-base) var(--ease-settle);
+  }
+
+  .composer .mention-suggestions {
+    animation: fade-in var(--motion-base) ease-out;
+  }
+}
+
+@layer structure {
+  /* 送っている間は、矢印の代わりに輪を回す。 */
+  .composer-submit[data-spinning="true"] > svg {
+    display: none;
+  }
+
+  .composer-submit[data-spinning="true"]::before {
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    content: "";
+  }
+}

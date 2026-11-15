@@ -1,5 +1,6 @@
 @layer structure {
   .segmented {
+    position: relative;
     display: grid;
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
@@ -9,7 +10,20 @@
     background: var(--color-composer);
   }
 
+  /* 選んでいるものの塗り。1枚を選んだ位置へ動かす。幅は、余白とすき間を除いた残りを個数で割って決める。 */
+  .segmented::before {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px - (var(--segment-count) - 1) * 4px) / var(--segment-count));
+    background: var(--color-segment);
+    content: "";
+    translate: calc(var(--segment-index, 0) * (100% + 4px)) 0;
+  }
+
   .segmented-item {
+    position: relative;
     min-height: 40px;
     padding: 0 1rem;
     border: 0;
@@ -20,18 +34,22 @@
   }
 
   .segmented-item[aria-selected="true"] {
-    background: var(--color-segment);
     color: var(--color-text);
   }
 }
 
 @layer design {
   .segmented,
+  .segmented::before,
   .segmented-item {
     border-radius: 999px;
   }
 
+  .segmented::before {
+    transition: translate var(--motion-slow) var(--ease-settle);
+  }
+
   .segmented-item {
-    transition: background-color 120ms ease-out, color 120ms ease-out;
+    transition: color var(--motion-base) ease-out;
   }
 }

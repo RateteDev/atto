@@ -41,3 +41,15 @@
     background: var(--color-segment);
   }
 }
+
+@layer design {
+  .mention-option {
+    transition: background-color var(--motion-quick) ease-out;
+  }
+
+  @media (hover: hover) {
+    .mention-option:hover:not(:active) {
+      background: color-mix(in srgb, var(--color-text) 5%, transparent);
+    }
+  }
+}

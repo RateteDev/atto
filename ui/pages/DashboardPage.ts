@@ -63,7 +63,7 @@ export function createDashboardPage(
   const recentHeading = createHeading("clock", "最近のスレッド");
   const all = document.createElement("button");
   all.type = "button";
-  all.className = "dashboard-link";
+  all.className = "dashboard-link pressable";
   all.append("すべて見る", createIcon("next"));
   all.addEventListener("click", () => callbacks.onOpenList("open"));
   recentHeading.side.append(all);
@@ -76,7 +76,7 @@ export function createDashboardPage(
   function stateTile(state: ThreadState, icon: IconName): HTMLElement {
     const tile = document.createElement("button");
     tile.type = "button";
-    tile.className = "dashboard-count";
+    tile.className = "dashboard-count pressable";
     tile.dataset.state = state;
     tile.setAttribute("aria-label", `${STATE_LABEL[state]}のスレッドを一覧で開く`);
     const mark = document.createElement("span");

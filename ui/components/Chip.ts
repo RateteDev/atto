@@ -15,7 +15,7 @@ export function createChip(options: {
 }): HTMLButtonElement {
   const chip = document.createElement("button");
   chip.type = "button";
-  chip.className = "chip";
+  chip.className = "chip pressable";
   chip.dataset.removable = String(options.removable === true);
   chip.setAttribute("aria-label", options.ariaLabel);
   if (options.icon) chip.append(createIcon(options.icon));

@@ -81,7 +81,7 @@ async function fill(tile: HTMLElement, id: string, kind: FileKind): Promise<void
 export function createAttachmentCard(id: string, name: string): HTMLElement {
   const card = document.createElement("button");
   card.type = "button";
-  card.className = "attachment-card";
+  card.className = "attachment-card pressable";
   card.setAttribute("aria-label", `${name}を保存`);
   const icon = document.createElement("span");
   icon.className = "attachment-card-icon";

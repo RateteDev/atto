@@ -6,10 +6,13 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -86,6 +89,8 @@ class MainActivity : ComponentActivity() {
             // 画面の保存のボタンは、添付を attachment の指定で返すURLへ移る。WebViewは自分では保存しないので、端末の保存の仕組みに渡す。
             setDownloadListener { url, userAgent, disposition, mime, _ -> download(url, userAgent, disposition, mime) }
         }
+        // 画面は送信・コピー・選択の切り替えのときに、この窓口で指への反応を求める（ui/client/haptics.ts）。
+        web.addJavascriptInterface(Haptics(), "ItoguchiHaptics")
         enableWebAuthentication(web)
         CookieManager.getInstance().setAcceptCookie(true)
 
@@ -233,6 +238,25 @@ class MainActivity : ComponentActivity() {
         val dir = File(cacheDir, "camera").apply { mkdirs() }
         val name = "IMG_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
         return FileProvider.getUriForFile(this, "${packageName}.files", File(dir, name))
+    }
+
+    /**
+     * 画面から呼ぶ、指への反応の窓口。震え方は端末に任せ、端末の設定で切っていれば震えない。振動の許可は要らない。
+     * 窓口は添付のHTMLを開く枠の中からも見えるが、できるのは端末を短く震わせることだけである。
+     */
+    private inner class Haptics {
+        @JavascriptInterface
+        fun perform(kind: String) {
+            val feedback = when (kind) {
+                "tick" -> HapticFeedbackConstants.CLOCK_TICK
+                // 成功と失敗の震え方はAndroid 11からで、それより前は押したときの震え方で代える。
+                "confirm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
+                "reject" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+                else -> return
+            }
+            // 画面からの呼び出しは別のスレッドで届くので、画面のスレッドへ渡す。
+            web.post { web.performHapticFeedback(feedback) }
+        }
     }
 
     private companion object {

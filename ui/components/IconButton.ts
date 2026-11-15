@@ -8,7 +8,7 @@ export function createIconButton(
 ): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `icon-button ${className}`;
+  button.className = `icon-button pressable ${className}`;
   button.setAttribute("aria-label", label);
   button.title = label;
   button.append(createIcon(icon));

@@ -1,4 +1,5 @@
 import { call } from "../client/api";
+import { play } from "../client/motion";
 import { isFiltering, matchesFilter, PERIOD_LABEL, type ThreadFilter } from "../client/filter";
 import { byUpdated, hitRowDataOf, markOf, rowDataOf, STATE_LABEL } from "../client/overview";
 import { displayName } from "../client/profiles";
@@ -50,6 +51,7 @@ export function createThreadListPage(me: string, callbacks: {
   page.append(tabs.element, search.element, chips, group.element, create);
 
   let shown: { threads: readonly ThreadSummary[]; state: ThreadState; filter: ThreadFilter } | null = null;
+  let drawnState: ThreadState | null = null;
   let query = "";
   /** 語が当たったスレッドと、その中で一番新しく当たった投稿。語を入れていない間はnull。 */
   let hits: Map<string, Post> | null = null;
@@ -81,6 +83,9 @@ export function createThreadListPage(me: string, callbacks: {
     tabs.select(state);
     renderChips(filter);
     filterButton.dataset.active = String(isFiltering(filter));
+    // Open・Closedを替えたときは、行が入れ替わったことが分かるよう一覧を下から出し直す。投稿が届いて描き直すだけのときは動かさない。
+    if (drawnState !== null && drawnState !== state) play(group.element, "rise");
+    drawnState = state;
     const rows = threads.filter((t) => t.state === state && matchesFilter(t, filter, me, now) && (!hits || hits.has(t.id)));
     if (hits) {
       const found = hits;

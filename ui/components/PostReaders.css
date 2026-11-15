@@ -75,3 +75,13 @@
     box-shadow: 0 0 0 2px var(--color-background);
   }
 }
+
+@layer design {
+  .post-readers {
+    transition: opacity var(--motion-quick) ease-out;
+  }
+
+  .post-readers:active {
+    opacity: 0.6;
+  }
+}

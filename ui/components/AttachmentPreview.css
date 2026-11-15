@@ -132,3 +132,18 @@
     color: var(--color-accent);
   }
 }
+
+@layer design {
+  /* 押すと開くプレビューは、押している間だけ少し縮めて、押せたことを返す。 */
+  .attachment-preview-tile {
+    transition: scale var(--motion-quick) ease-out;
+  }
+
+  .attachment-preview-tile:active {
+    scale: 0.98;
+  }
+
+  .attachment-card {
+    --press-scale: 0.98;
+  }
+}

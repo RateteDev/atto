@@ -26,7 +26,7 @@ export function createSearchField(options: {
   input.setAttribute("aria-label", options.placeholder);
   const clear = document.createElement("button");
   clear.type = "button";
-  clear.className = "search-field-clear";
+  clear.className = "search-field-clear pressable";
   clear.hidden = true;
   clear.setAttribute("aria-label", "入力を消す");
   clear.append(createIcon("clear"));

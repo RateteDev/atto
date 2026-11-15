@@ -50,8 +50,195 @@
     outline-offset: 3px;
   }
 
+  /* 押した反応の重ね（下の design の .pressable）の基準。位置を自分で決める部品（浮かぶボタンなど）の指定が勝つよう、詳細度を持たせない。 */
+  :where(.pressable) {
+    position: relative;
+  }
+
   /* 部品ごとにdisplayを決めていても、hiddenを付けた要素は出さない。 */
   [hidden] {
     display: none !important;
+  }
+}
+
+/*
+ * 動きの型。部品は名前で選ぶだけにし、長さと緩急は色の定義の隣のトークンから取る。
+ * data-motion は、同じ要素でもう一度流したい動きにTS（client/motion.ts）が付ける。
+ */
+@layer design {
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+
+  @keyframes slide-from-right {
+    from {
+      opacity: 0;
+      translate: 28px 0;
+    }
+  }
+
+  @keyframes slide-from-left {
+    from {
+      opacity: 0;
+      translate: -28px 0;
+    }
+  }
+
+  @keyframes slide-to-right {
+    to {
+      opacity: 0;
+      translate: 28px 0;
+    }
+  }
+
+  @keyframes shake {
+    25% {
+      translate: -5px 0;
+    }
+
+    50% {
+      translate: 4px 0;
+    }
+
+    75% {
+      translate: -2px 0;
+    }
+  }
+
+  @keyframes spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  /* 検索などから飛んできた投稿を、杏色の地で一度だけ照らす。地は投稿の外へ少し広げ、文字に貼り付いて見えないようにする。 */
+  @keyframes flash {
+    from,
+    35% {
+      background-color: color-mix(in srgb, var(--color-accent) 16%, transparent);
+      box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-accent) 16%, transparent);
+    }
+
+    to {
+      background-color: transparent;
+      box-shadow: 0 0 0 10px transparent;
+    }
+  }
+
+  [data-motion="rise"] {
+    animation: rise-in var(--motion-slow) var(--ease-out) backwards;
+  }
+
+  [data-motion="fade"] {
+    animation: fade-in var(--motion-base) ease-out backwards;
+  }
+
+  [data-motion="pop"] {
+    animation: pop-in var(--motion-base) var(--ease-settle) backwards;
+  }
+
+  [data-motion="forward"] {
+    animation: slide-from-right var(--motion-slow) var(--ease-out) backwards;
+  }
+
+  [data-motion="back"] {
+    animation: slide-from-left var(--motion-slow) var(--ease-out) backwards;
+  }
+
+  [data-motion="leave"] {
+    animation: slide-to-right 160ms ease-in forwards;
+    pointer-events: none;
+  }
+
+  [data-motion="shake"] {
+    animation: shake 320ms ease-out;
+  }
+
+  [data-motion="flash"] {
+    border-radius: 12px;
+    animation: flash 1600ms ease-out;
+  }
+
+  /* コピーの結果のアイコンは、差し替わったことが分かるよう弾ませて出す。 */
+  [data-copy] > svg {
+    animation: pop-in var(--motion-base) var(--ease-settle);
+  }
+
+  /*
+   * 押した反応。押している間は少し縮め、部品の文字の色を薄く重ねる。重ねる色を文字の色から取るので、
+   * 暗い地のボタンは明るく、杏色のボタンは濃くなる。PCでは指し示している間も薄く重ねる。
+   * 行のように縮めると隣とずれる部品は、縮めずに地の色だけを変える（各部品のCSS）。
+   */
+  .pressable {
+    transition: scale var(--motion-quick) ease-out, background-color var(--motion-quick) ease-out, color var(--motion-quick) ease-out;
+  }
+
+  .pressable::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-quick) ease-out;
+  }
+
+  .pressable:active:not(:disabled) {
+    scale: var(--press-scale, 0.92);
+  }
+
+  .pressable:active:not(:disabled)::after {
+    opacity: var(--press-tint);
+  }
+
+  @media (hover: hover) {
+    .pressable:hover:not(:disabled, :active)::after {
+      opacity: var(--hover-tint);
+    }
+  }
+
+  /* 動きを減らす設定の端末では、出入りと反応の動きを止め、状態だけを切り替える。回り続ける印は止めると壊れて見えるので残す。 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after,
+    *::backdrop {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+    }
+
+    [data-spinning],
+    [data-spinning]::before {
+      animation-duration: 0.9s !important;
+    }
+  }
+}
+
+@layer design {
+  /* 本文や画面のリンクは、押している間だけ薄くして、押せたことを返す。 */
+  a {
+    transition: opacity var(--motion-quick) ease-out;
+  }
+
+  a:active {
+    opacity: 0.6;
   }
 }

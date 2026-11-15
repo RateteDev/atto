@@ -1,3 +1,4 @@
+import { haptic } from "../client/haptics";
 import { createIcon } from "../components/Icon";
 
 async function copyText(value: string): Promise<boolean> {
@@ -44,6 +45,7 @@ export async function copyWithFeedback(
   const ticket = (latest.get(host) ?? 0) + 1;
   latest.set(host, ticket);
   const copied = await copyText(value);
+  haptic(copied ? "confirm" : "reject");
   if (latest.get(host) !== ticket) return copied;
   const previous = active.get(host);
   if (previous) {
