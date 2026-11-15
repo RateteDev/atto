@@ -29,6 +29,7 @@
     "build:yomilo-web": "bash tools/build-yomilo-web.sh",
     "build:demo": "bun run build:yomilo-web && bun build-demo.ts && python3 tools/artifact/assemble.py",
     "db:migrate": "wrangler d1 migrations apply itoguchi --local",
-    "typecheck": "wrangler types --env-interface CfEnv > /dev/null && tsc -p ."
+    "typecheck": "wrangler types --env-interface CfEnv > /dev/null && tsc -p tsconfig.typecheck.json",
+    "mcp:local": "bun mcp/local.ts"
   }
 }

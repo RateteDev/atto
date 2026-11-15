@@ -1,1 +1,1 @@
-{ "compilerOptions": { "target": "es2022", "module": "es2022", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true, "noEmit": true, "lib": ["es2022"], "types": [], "resolveJsonModule": true }, "include": ["src", "shared", "worker-configuration.d.ts"] }
+{ "compilerOptions": { "target": "es2022", "module": "es2022", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true, "noEmit": true, "lib": ["es2022"], "types": [], "resolveJsonModule": true }, "include": ["src", "shared", "mcp/definitions.ts", "worker-configuration.d.ts"] }

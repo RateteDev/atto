@@ -301,6 +301,9 @@ async function mcp(request: Request, env: Env, me: string | undefined, url: URL)
     const intercepted = await tasksIntercept(env, me, body);
     if (intercepted) return intercepted;
   }
-  const handler = createMcpHandler(() => buildMcpServer(env, me, url.origin), { onerror: (e) => console.error("mcp", e) });
+  // ローカルの受け口は ?host=local で繋ぎ、手元で扱う道具とファイルから読む引数を一覧で受け取る。
+  const host = url.searchParams.get("host") ?? "remote";
+  if (host !== "remote" && host !== "local") return bad(400, "host must be remote or local");
+  const handler = createMcpHandler(() => buildMcpServer(env, me, url.origin, host), { onerror: (e) => console.error("mcp", e) });
   return handler.fetch(text === undefined ? request : new Request(request, { body: text }), body === undefined ? undefined : { parsedBody: body });
 }

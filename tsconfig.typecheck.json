@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "paths": { "@yomilo/html/engine": ["./types/yomilo-html-engine.d.ts"] } }
+}
