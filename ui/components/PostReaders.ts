@@ -6,7 +6,7 @@ import "./PostReaders.css";
 
 export type Reader = { participant: string; read_at: number };
 
-/** 時刻の右に並べる顔の数。1つのスレッドで同時に呼ぶ相手はたいてい1〜2体で、増えたときだけ…で省き、時刻の横が伸び続けないようにする。 */
+/** 投稿の下に並べる顔の数。1つのスレッドで同時に呼ぶ相手はたいてい1〜2体で、増えたときだけ…で省く。 */
 const MAX_FACES = 3;
 
 export type PostReaders = {
@@ -15,7 +15,7 @@ export type PostReaders = {
 };
 
 /**
- * 投稿の時刻の右に、読んだ相手の顔を読んだ順に重ねて並べる。読んだ相手がいなければ何も出さない。
+ * 投稿の下に、読んだ相手の小さな顔を読んだ順に重ねて並べる。読んだ相手がいなければ何も出さない。
  * 押すと onOpen を呼び、読んだ相手と時刻の一覧を開く。
  */
 export function createPostReaders(onOpen: () => void): PostReaders {

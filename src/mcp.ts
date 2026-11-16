@@ -64,8 +64,10 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string, notify: 
     read_thread: async ({ thread, after }) => {
       const t = await db.getThread(env.DB, thread);
       if (!t) throw new Error(`No thread ${thread}`);
-      const posts = await db.readPosts(env.DB, thread, after);
+      let posts = await db.readPosts(env.DB, thread, after);
       if (await db.markRead(env.DB, me, posts)) await hubOf(env.HUB).publish({ type: "read", thread_id: thread });
+      // 所有者は読まれる前の投稿を直せる。読んだ記録を付けた後は直せないので、記録の後の本文を返し、読んだ本文と記録がずれないようにする。
+      if (posts.length > 0) posts = await db.readPosts(env.DB, thread, after, posts.length);
       return json({ thread: t, posts });
     },
     post_message: async ({ thread, body }) => {

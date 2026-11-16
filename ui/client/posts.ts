@@ -4,7 +4,7 @@ import { renderMarkdownBody, renderPreparedBody } from "../article/body";
 import type { ZoomTarget } from "../article/figures";
 import { embedMarkdown } from "../article/markdown";
 import { createAttachmentPreview } from "../components/AttachmentPreview";
-import { createAttachmentTile } from "../components/AttachmentTray";
+import { type Attachment, createAttachmentTile } from "../components/AttachmentTray";
 import { createFileNameLabel } from "../components/FileNameLabel";
 import { call } from "./api";
 import { attachmentId, attachmentInfo, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
@@ -72,16 +72,47 @@ function linkify(text: string): (string | Node)[] {
 
 // 人の投稿はMeplyの発言と同じく、改行をそのまま残した吹き出しにし、添付は吹き出しの上にタイルで並べる。
 const EMBED_LINE = /^(?:::(image|video)\{src="(attachments\/[^"]+)"[^}]*\}|!?\[([^\]]*)\]\(((?:attachments\/|attachment:)[^)\s]+)\))[ \t]*$/;
+/** 添付を埋め込む行なら、その添付のIDと行の読み取りを返す。 */
+function embedOf(line: string): { m: RegExpExecArray; id: string } | null {
+  const m = EMBED_LINE.exec(line.trim());
+  const id = m ? attachmentId(m[2] ?? m[4] ?? null) : null;
+  return m && id ? { m, id } : null;
+}
+
+/** 本文に埋め込んだ添付。行は本文に書かれたままの文で、直した本文へそのまま戻せる。 */
+export type Embed = { line: string; attachment: Attachment };
+
+/** 所有者の本文を、吹き出しに出す文と、添付を埋め込む行に分ける。投稿を直すときは、文と添付をそれぞれ入力欄へ渡す。 */
+export function splitHumanBody(body: string): { text: string; embeds: Embed[] } {
+  const text: string[] = [];
+  const embeds: Embed[] = [];
+  for (const line of body.split("\n")) {
+    const embed = embedOf(line);
+    if (!embed) {
+      text.push(line);
+      continue;
+    }
+    const { m, id } = embed;
+    const image = m[1] === "image" || (m[1] === undefined && line.trim().startsWith("!"));
+    const name = decodeURIComponent(m[3] || (m[2] ?? "").split("/").pop() || "ファイル");
+    embeds.push({ line, attachment: { id, name, kind: image ? "image" : "file", previewUrl: image ? attachmentUrl(id) : null } });
+  }
+  return { text: text.join("\n").trim(), embeds };
+}
+
+/** 直した文と残す添付の行から、本文を組み立て直す。並べ方は送るときと同じにする。 */
+export const joinHumanBody = (text: string, embeds: readonly string[]): string => [text.trim(), ...embeds].filter(Boolean).join("\n\n");
+
 export function renderHumanBody(post: Post, zoom: (target: ZoomTarget) => void): HTMLElement {
   const tiles: HTMLElement[] = [];
   const text: string[] = [];
   for (const line of post.body.split("\n")) {
-    const m = EMBED_LINE.exec(line.trim());
-    const id = m ? attachmentId(m[2] ?? m[4] ?? null) : null;
-    if (!m || !id) {
+    const embed = embedOf(line);
+    if (!embed) {
       text.push(line);
       continue;
     }
+    const { m, id } = embed;
     const name = decodeURIComponent(m[3] || (m[2] ?? "").split("/").pop() || "ファイル");
     const image = m[1] === "image" || (m[1] === undefined && line.trim().startsWith("!"));
     if (m[1] === "video") {

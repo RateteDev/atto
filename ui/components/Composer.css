@@ -154,3 +154,67 @@
     content: "";
   }
 }
+
+/* 送った投稿を直している間の、上の段。直している投稿の出だしを1行で示し、右端にやめるボタンを置く。 */
+@layer structure {
+  .composer-edit {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding-left: 0.625rem;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .composer-edit > svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--color-focus);
+  }
+
+  .composer-edit-label {
+    flex: none;
+    color: var(--color-focus);
+    font-weight: 600;
+  }
+
+  .composer-edit-excerpt {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 絵は小さく保ち、押せる範囲だけを44pxにする。段の高さは変えない。 */
+  .icon-button.composer-edit-cancel {
+    width: 44px;
+    height: 44px;
+    margin: -12px -4px -12px 0;
+    color: var(--color-muted);
+  }
+
+  .icon-button.composer-edit-cancel svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .composer-problem {
+    margin: 0;
+    padding-inline: 0.625rem;
+    color: var(--color-danger);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    white-space: pre-line;
+    word-break: auto-phrase;
+  }
+
+  /* 直している間は、入力欄の縁を直している投稿の縁と同じ色にして、2つを結び付ける。 */
+  .composer[data-editing="true"] {
+    border-color: var(--color-focus);
+  }
+}

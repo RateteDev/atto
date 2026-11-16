@@ -1,15 +1,18 @@
 import { call } from "../../client/api";
 import { createAvatar } from "../../client/profiles";
-import type { Profile } from "../../client/types";
+import { dateText } from "../../client/format";
+import type { Environment, Profile } from "../../client/types";
 import { createSettingsButton } from "../../components/SettingsButton";
 import { createSettingsTextField } from "../../components/SettingsField";
 import { createSettingsGroup } from "../../components/SettingsGroup";
 import { createSettingsRow } from "../../components/SettingsRow";
-import { createScreenBody, type SettingsScreen } from "./types";
+import { createScreenBody, STALE_NOTE, type SettingsScreen } from "./types";
 
 export type ParticipantScreen = SettingsScreen & {
   /** 名前やアイコンが変わったら、示し直す。 */
   setProfile: (profile: Profile) => void;
+  /** ログインしている環境。所有者の画面だけが、その中のブラウザを並べる。 */
+  setEnvironments: (list: readonly Environment[]) => void;
 };
 
 /** アイコンは長辺256pxのPNGに縮めてから送り、スマートフォンの写真をそのまま置かない。 */
@@ -24,7 +27,12 @@ async function shrinkIcon(file: File): Promise<Blob> {
 }
 
 /** 参加者の名前とアイコン。投稿の書き手として出る名前で、エージェントは@この名前で呼ばれる。 */
-export function createParticipantScreen(initial: Profile, onError: (e: unknown) => void): ParticipantScreen {
+export function createParticipantScreen(
+  initial: Profile,
+  onError: (e: unknown) => void,
+  /** 所有者の画面で渡す。所有者として書くPCのブラウザのログインを名前の下に並べ、押すとそのログインのページを開く。 */
+  openBrowser?: (id: string) => void,
+): ParticipantScreen {
   let profile = initial;
   const picker = document.createElement("input");
   picker.type = "file";
@@ -69,7 +77,10 @@ export function createParticipantScreen(initial: Profile, onError: (e: unknown) 
       save.disabled = false;
     }
   });
-  const body = createScreenBody(icon.element, nameGroup.element, save);
+  const browsers = createSettingsGroup({ title: "ログイン中のブラウザ" });
+  if (openBrowser) browsers.setNote("読み込んでいます…");
+  else browsers.element.hidden = true;
+  const body = createScreenBody(icon.element, nameGroup.element, save, browsers.element);
   body.append(picker);
   return {
     title: profile.name,
@@ -79,6 +90,20 @@ export function createParticipantScreen(initial: Profile, onError: (e: unknown) 
       profile = next;
       if (!edited) name.input.value = next.name;
       showAvatar();
+    },
+    setEnvironments(list) {
+      if (!openBrowser) return;
+      const logins = list.filter((e) => e.kind === "browser");
+      browsers.setRows(
+        logins.map(
+          (e) =>
+            createSettingsRow(
+              { kind: "navigate", label: e.name, description: e.stale ? STALE_NOTE : `最終利用 ${dateText(e.last_used_at)}` },
+              () => openBrowser(e.id),
+            ).element,
+        ),
+      );
+      browsers.setNote(logins.length === 0 ? "ログインしているブラウザはありません。" : "");
     },
   };
 }

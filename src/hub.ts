@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 
 export type Frame =
   | { type: "post"; seq: number; thread_id: string; author: string }
+  | { type: "edit"; seq: number; thread_id: string }
   | { type: "thread"; id: string; state: string }
   | { type: "read"; thread_id: string }
   | { type: "participants" }

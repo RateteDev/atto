@@ -2,7 +2,7 @@ import { createIcon } from "../components/Icon";
 import { call } from "./api";
 import { onFrame } from "./feed";
 import type { Profile } from "./types";
-import { mentionedNames, mentionPattern as sharedMentionPattern } from "../../shared/mentions";
+import { mentionedNames, mentionPattern as sharedMentionPattern, sameMentions as sharedSameMentions } from "../../shared/mentions";
 
 // 投稿の書き手はIDで持ち、名前とアイコンは所有者が後から付け直せる。
 let profiles = new Map<string, Profile>();
@@ -36,6 +36,9 @@ const mentionNames = () => [...profiles.values()].filter((p) => p.kind !== "syst
 
 /** 本文の@呼びかけを見つける式。判定はサーバーと同じもの（shared/mentions.ts）を使い、色の付いた呼びかけは必ず相手に届くようにする。 */
 export const mentionPattern = (): RegExp | null => sharedMentionPattern(mentionNames());
+
+/** 2つの本文が呼びかける相手が同じか。判定はサーバーと同じもの（shared/mentions.ts）を使う。 */
+export const sameMentions = (before: string, after: string): boolean => sharedSameMentions(before, after, mentionNames());
 
 /** 本文で@呼びかけたエージェントのID。既読の一覧で、呼んだのにまだ読んでいない相手を示すのに使う。 */
 export function mentionedAgents(body: string): string[] {

@@ -6,8 +6,9 @@ import { onProfilesChange, profileOf } from "../client/profiles";
 import type { Environment, Integration, LoginRequest } from "../client/types";
 import type { ConfirmRequest } from "../components/ConfirmDialog";
 import { createPageHeader } from "../components/PageHeader";
+import { createAgentLoginScreen, createAgentsScreen } from "./settings/AgentsScreen";
 import { createApiKeyScreen } from "./settings/ApiKeyScreen";
-import { createEnvironmentDetailScreen, createEnvironmentsScreen } from "./settings/EnvironmentsScreen";
+import { createEnvironmentDetailScreen } from "./settings/EnvironmentDetailScreen";
 import {
   createIntegrationAddScreen,
   createIntegrationDetailScreen,
@@ -31,7 +32,7 @@ export type SettingsPage = {
 
 /**
  * 所有者のアプリだけが開ける設定。一覧と下位ページは同じ領域へ入れ替えて示し、戻る操作は下位ページから一覧へ、一覧から設定の外へ進む。
- * ログインの要求と環境は場の出来事で読み直し、開いたままでも最新にする。
+ * ログインの要求と、接続済みのエージェント・ログイン中のブラウザは場の出来事で読み直し、開いたままでも最新にする。
  */
 export function createSettingsPage(callbacks: {
   /** 開いてすぐ、このログインの要求の承認の画面へ進む。通知から開いたときに使う。 */
@@ -70,7 +71,12 @@ export function createSettingsPage(callbacks: {
   let integrationList: Integration[] = [];
   let integrationPage: { id: string; screen: IntegrationDetailScreen } | null = null;
 
-  const environmentsScreen = createEnvironmentsScreen(openEnvironment);
+  const agentLoginScreen = createAgentLoginScreen(openRequest);
+  const agentsScreen = createAgentsScreen({
+    openApiKey: () => navigation.push(createApiKeyScreen(showError)),
+    openLogin: () => navigation.push(agentLoginScreen),
+    open: openEnvironment,
+  });
   const integrationsScreen = createIntegrationsScreen({
     open: openIntegration,
     add: () => navigation.push(createIntegrationAddScreen(showError)),
@@ -78,8 +84,7 @@ export function createSettingsPage(callbacks: {
   const root = createRootScreen({
     openRequest,
     openSelf: () => openParticipant("owner"),
-    openEnvironments: () => navigation.push(environmentsScreen),
-    openApiKey: () => navigation.push(createApiKeyScreen(showError)),
+    openAgents: () => navigation.push(agentsScreen),
     openIntegrations: () => {
       navigation.push(integrationsScreen);
       void showIntegrations().catch(showError);
@@ -122,7 +127,9 @@ export function createSettingsPage(callbacks: {
   }
 
   function openParticipant(id: string): void {
-    const screen = createParticipantScreen(profileOf(id), showError);
+    // 所有者として書くPCのブラウザのログインは、所有者の画面に並べる。
+    const screen = createParticipantScreen(profileOf(id), showError, profileOf(id).kind === "owner" ? openEnvironment : undefined);
+    screen.setEnvironments(environments);
     participantPage = { id, screen };
     navigation.push(screen);
   }
@@ -181,6 +188,7 @@ export function createSettingsPage(callbacks: {
   async function showRequests(): Promise<void> {
     requests = await call<LoginRequest[]>("/api/auth/requests");
     root.setRequests(requests, codes);
+    agentLoginScreen.setRequests(requests);
     // 断った・使われた要求のページは、承認してコードを示している間を除いて閉じる。
     if (requestPage && !requests.some((r) => r.id === requestPage?.id) && !codes.has(requestPage.id)) {
       const { screen } = requestPage;
@@ -191,7 +199,8 @@ export function createSettingsPage(callbacks: {
 
   async function showEnvironments(): Promise<void> {
     environments = await call<Environment[]>("/api/environments");
-    environmentsScreen.setList(environments);
+    agentsScreen.setList(environments);
+    participantPage?.screen.setEnvironments(environments);
     if (environmentPage && !environments.some((e) => e.id === environmentPage?.id)) {
       const { screen } = environmentPage;
       environmentPage = null;

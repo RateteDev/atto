@@ -11,13 +11,12 @@ export type RootScreen = SettingsScreen & {
 
 /**
  * 設定の一覧。Meplyの設定と同じく、見出し付きのグループに行を並べ、押すと下位ページへ進む。
- * 通知を持たないので、環境のログインの要求は一覧のいちばん上に出す。
+ * 通知を持たないので、ブラウザとエージェントのログインの要求は一覧のいちばん上に出す。
  */
 export function createRootScreen(callbacks: {
   openRequest: (id: string) => void;
   openSelf: () => void;
-  openEnvironments: () => void;
-  openApiKey: () => void;
+  openAgents: () => void;
   openIntegrations: () => void;
   logout: () => void;
 }): RootScreen {
@@ -28,7 +27,7 @@ export function createRootScreen(callbacks: {
   const groups = [
     requests,
     createSettingsGroup({
-      rows: [self.element, row("plugin", "環境", callbacks.openEnvironments).element, row("key", "APIキーを発行", callbacks.openApiKey).element, row("web", "連携", callbacks.openIntegrations).element],
+      rows: [self.element, row("robot", "エージェント", callbacks.openAgents).element, row("web", "連携", callbacks.openIntegrations).element],
     }),
     createSettingsGroup({
       rows: [createSettingsRow({ kind: "danger", icon: "logout", label: "ログアウト" }, callbacks.logout).element],
