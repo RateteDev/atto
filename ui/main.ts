@@ -11,7 +11,6 @@ import { createLoginPage } from "./pages/LoginPage";
 // テーマのCSSは部品のCSSの後に読み込み、同じ強さの指定ではテーマが勝つようにする。
 import "./themes/game.css";
 import "./themes/pixel.css";
-import "./themes/x.css";
 
 // ログイン状態はサーバーが置くHttpOnlyのCookieにあり、画面は持たない。
 // Androidのアプリは、WebViewの名乗りにこの印を足す。パスキーでログインできるのはアプリだけである。

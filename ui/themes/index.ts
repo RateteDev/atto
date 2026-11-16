@@ -4,7 +4,7 @@
 import { startGameEffects } from "./game";
 import { startPixelEffects } from "./pixel";
 
-export type ThemeId = "default" | "game" | "pixel" | "x";
+export type ThemeId = "default" | "game" | "pixel";
 
 type Theme = {
   id: ThemeId;
@@ -24,7 +24,6 @@ export const THEMES: readonly Theme[] = [
     start: startGameEffects,
   },
   { id: "pixel", label: "ドット", fonts: "https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@500;700&display=swap", start: startPixelEffects },
-  { id: "x", label: "X" },
 ];
 
 // public/index.html は、描く前にこの名前で読んで data-theme を付ける。
