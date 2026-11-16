@@ -24,6 +24,12 @@ export type IntegrationEvent =
       type: "thread.created";
       thread: { id: string; url: string; tags: string[]; created_by: { id: string; name: string }; first_post: string };
     }
+  | {
+      /** 参加者の発言が保存された。本文は載せず、呼ばれた名前（待つ道具で起きる相手と同じ判定）を載せる。 */
+      type: "post.created";
+      thread: { id: string; url: string };
+      post: { seq: number; author: { id: string; name: string; kind: "owner" | "agent" }; mentions: string[] };
+    }
   | { type: "thread.closed"; thread: { id: string } }
   | { type: "test" };
 
@@ -147,7 +153,7 @@ export async function test(env: IntegrationEnv, id: string) {
 
 /** 投稿やスレッドの操作のあとに呼ぶ。送るのは応答を返したあとで、操作した側を待たせない。 */
 export type Notifier = {
-  /** 参加者の発言を保存したあと。スレッドで最初の発言なら、スレッドができたと知らせる。 */
+  /** 参加者の発言を保存したあと。発言されたことを知らせ、スレッドで最初の発言なら、その前にスレッドができたと知らせる。 */
   posted: (threadId: string, seq: number) => void;
   /** 開いていたスレッドを閉じたあと。 */
   closed: (threadId: string) => void;
@@ -155,22 +161,35 @@ export type Notifier = {
 
 export function notifier(env: IntegrationEnv, waitUntil: (p: Promise<unknown>) => void, origin: string): Notifier {
   const run = (work: () => Promise<void>) => waitUntil(work().catch((e) => console.error("integrations", e)));
+  const threadUrl = (id: string) => `${origin}/#/t/${id}`;
   return {
     posted: (threadId, seq) =>
       run(async () => {
-        if (!(await db.isFirstSpoken(env.DB, threadId, seq))) return;
-        const [thread, [post]] = await Promise.all([db.getThread(env.DB, threadId), db.readPosts(env.DB, threadId, seq - 1, 1)]);
-        if (!thread || !post) return;
-        const creator = await db.getParticipant(env.DB, thread.created_by);
+        const [thread, [post], first, mentions] = await Promise.all([
+          db.getThread(env.DB, threadId),
+          db.readPosts(env.DB, threadId, seq - 1, 1),
+          db.isFirstSpoken(env.DB, threadId, seq),
+          db.calledNames(env.DB, seq),
+        ]);
+        if (!thread || !post || post.seq !== seq) return;
+        // 受け取る側が呼ばれた投稿より先にスレッドを知れるよう、作られたことを先に知らせる。
+        if (first) {
+          const creator = await db.getParticipant(env.DB, thread.created_by);
+          await deliverAll(env, {
+            type: "thread.created",
+            thread: {
+              id: thread.id,
+              url: threadUrl(thread.id),
+              tags: thread.tags,
+              created_by: { id: thread.created_by, name: creator?.name ?? thread.created_by },
+              first_post: post.body,
+            },
+          });
+        }
         await deliverAll(env, {
-          type: "thread.created",
-          thread: {
-            id: thread.id,
-            url: `${origin}/#/t/${thread.id}`,
-            tags: thread.tags,
-            created_by: { id: thread.created_by, name: creator?.name ?? thread.created_by },
-            first_post: post.body,
-          },
+          type: "post.created",
+          thread: { id: thread.id, url: threadUrl(thread.id) },
+          post: { seq, author: { id: post.author, name: post.author_name ?? post.author, kind: post.author_kind === "owner" ? "owner" : "agent" }, mentions },
         });
       }),
     closed: (threadId) => run(() => deliverAll(env, { type: "thread.closed", thread: { id: threadId } })),
