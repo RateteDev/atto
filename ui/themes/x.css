@@ -41,7 +41,8 @@
     --color-note: #1d9bf0;
     --color-mention: #1d9bf0;
     --color-user-message-text: #fff;
-    --color-user-message-mention: #fff;
+    /* 青い吹き出しの上では、青い呼びかけも白い呼びかけも地や文字に紛れるので、濃い色にする。 */
+    --color-user-message-mention: #0f1419;
     --color-warning: #ffd400;
     --color-code-block: #16181c;
     --color-code-block-border: #2f3336;
