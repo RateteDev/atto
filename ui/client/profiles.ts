@@ -2,6 +2,7 @@ import { createIcon } from "../components/Icon";
 import { call } from "./api";
 import { onFrame } from "./feed";
 import type { Profile } from "./types";
+import { mentionedNames, mentionPattern as sharedMentionPattern } from "../../shared/mentions";
 
 // 投稿の書き手はIDで持ち、名前とアイコンは所有者が後から付け直せる。
 let profiles = new Map<string, Profile>();
@@ -30,34 +31,16 @@ export const isHuman = (id: string) => profileOf(id).kind === "owner";
 export const isSystem = (id: string) => profileOf(id).kind === "system";
 export const agentProfiles = () => [...profiles.values()].filter((p) => p.kind === "agent");
 
-/**
- * 本文の@呼びかけになる名前。エージェントはサーバーが起こすときと同じく今の名前で呼ばれ、
- * 所有者は今の名前のほか、エージェントが慣例で書く「owner」でも呼ばれる。
- */
-export function mentionNames(): { name: string; owner: boolean }[] {
-  return [...profiles.values()].flatMap((p) =>
-    p.kind === "owner" ? [{ name: p.name, owner: true }, { name: "owner", owner: true }] : p.kind === "agent" ? [{ name: p.name, owner: false }] : [],
-  );
-}
+/** 本文の@呼びかけになる名前。サーバーが起こすときと同じく、所有者とエージェントの今の名前で呼ばれる。 */
+const mentionNames = () => [...profiles.values()].filter((p) => p.kind !== "system").map((p) => p.name);
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * 本文の@呼びかけを見つける式。参加者の今の名前と一致するものだけを拾い、色の付いた呼びかけは必ず相手に届くようにする。
- * サーバーは英字の大小を区別せずに名前を探すので、ここでも区別しない。長い名前を先に試し、「Claude Code」を「Claude」と取り違えない。
- */
-export function mentionPattern(): RegExp | null {
-  const names = mentionNames().sort((a, b) => b.name.length - a.name.length);
-  if (names.length === 0) return null;
-  return new RegExp(`@(${names.map((n) => escapeRegExp(n.name)).join("|")})(?![\\w-])`, "gi");
-}
+/** 本文の@呼びかけを見つける式。判定はサーバーと同じもの（shared/mentions.ts）を使い、色の付いた呼びかけは必ず相手に届くようにする。 */
+export const mentionPattern = (): RegExp | null => sharedMentionPattern(mentionNames());
 
 /** 本文で@呼びかけたエージェントのID。既読の一覧で、呼んだのにまだ読んでいない相手を示すのに使う。 */
 export function mentionedAgents(body: string): string[] {
-  const pattern = mentionPattern();
-  if (!pattern) return [];
-  const byName = new Map(agentProfiles().map((p) => [p.name.toLowerCase(), p.id]));
-  return [...new Set([...body.matchAll(pattern)].flatMap((m) => byName.get(m[1]!.toLowerCase()) ?? []))];
+  const byName = new Map(agentProfiles().map((p) => [p.name, p.id]));
+  return mentionedNames(body, mentionNames()).flatMap((name) => byName.get(name) ?? []);
 }
 
 /** 顔の画像を持たない参加者は、所有者なら人、エージェントならロボットのアイコンで示す。地の色はCSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */

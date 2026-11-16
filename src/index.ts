@@ -109,7 +109,9 @@ async function clientApi(request: Request, env: Env, parts: string[], origin: st
     if (!p) return bad(404, "no such participant");
     if (parts.length === 2 && m === "PATCH") {
       const { name } = (await request.json()) as { name?: unknown };
-      await db.renameParticipant(env.DB, p.id, auth.cleanName(name));
+      const next = auth.cleanName(name);
+      await auth.requireFreeName(env, next, p.id);
+      await db.renameParticipant(env.DB, p.id, next);
       await publish({ type: "participants" });
       return Response.json({ ok: true });
     }

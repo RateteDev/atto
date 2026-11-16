@@ -1,7 +1,7 @@
 // 外の連携。スレッドで起きたことを所有者が決めたURLへ知らせ、受け取り用のURLで届いた知らせをスレッドへ投稿する。
 // 知らせを受けて何をするか（VMを起こすなど）は連携の側が決め、ここはハーネスにも連携の中身にも依存しない出来事だけを扱う。
 // どちらの向きも、推測できない長いURLそのものを秘密とする。知らせる先のURLは所有者が連携の側で作って入れ、受け取り用のURLはここが発行してハッシュだけを置く。
-import { AuthError, cleanName, randomToken, sha256 } from "./auth";
+import { AuthError, cleanName, randomToken, requireFreeName, sha256 } from "./auth";
 import * as db from "./db";
 import { type Hub, hubOf } from "./hub";
 
@@ -90,10 +90,15 @@ export async function create(env: IntegrationEnv, body: { name?: unknown; url?: 
   const url = cleanUrl(body.url);
   const now = Date.now();
   const id = newId();
-  const participant = `pt_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
   const token = randomToken();
+  // 消した連携の書き手は、過去の知らせのために残る。同じ名前で足し直したときは、その書き手を使い直して名前を1人に保つ。
+  const holder = await db.participantNamed(env.DB, name);
+  const reusable =
+    holder?.kind === "system" && !(await env.DB.prepare("SELECT 1 FROM integrations WHERE participant_id = ?").bind(holder.id).first());
+  if (holder && !reusable) throw new AuthError(409, `name is already used by another participant: ${holder.name}`);
+  const participant = reusable ? holder!.id : `pt_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO participants (id, kind, name, icon, created_at) VALUES (?, 'system', ?, NULL, ?)").bind(participant, name, now),
+    ...(reusable ? [] : [env.DB.prepare("INSERT INTO participants (id, kind, name, icon, created_at) VALUES (?, 'system', ?, NULL, ?)").bind(participant, name, now)]),
     env.DB.prepare("INSERT INTO integrations (id, participant_id, url, hook_hash, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, participant, url, await sha256(token), now),
   ]);
   return { id, token };
@@ -101,8 +106,10 @@ export async function create(env: IntegrationEnv, body: { name?: unknown; url?: 
 
 export async function update(env: IntegrationEnv, id: string, body: { name?: unknown; url?: unknown }): Promise<void> {
   const i = await get(env, id);
+  const name = cleanName(body.name);
+  await requireFreeName(env, name, i.participant_id);
   await env.DB.batch([
-    env.DB.prepare("UPDATE participants SET name = ? WHERE id = ?").bind(cleanName(body.name), i.participant_id),
+    env.DB.prepare("UPDATE participants SET name = ? WHERE id = ?").bind(name, i.participant_id),
     env.DB.prepare("UPDATE integrations SET url = ? WHERE id = ?").bind(cleanUrl(body.url), id),
   ]);
 }
