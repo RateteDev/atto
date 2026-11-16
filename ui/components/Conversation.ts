@@ -68,13 +68,11 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
     readers.set(reads.get(p.seq) ?? []);
     shown.set(p.seq, readers);
-    if (human) head.append(time, readers.element);
-    else {
-      const name = document.createElement("span");
-      name.className = "post-author";
-      name.textContent = displayName(p.author);
-      head.append(createAvatar(p.author), name, time, readers.element);
-    }
+    // 顔と名前はどの投稿にも持たせる。所有者の投稿で見せるかどうかは見た目が決め、標準では時刻だけを見せる。
+    const name = document.createElement("span");
+    name.className = "post-author";
+    name.textContent = displayName(p.author);
+    head.append(createAvatar(p.author), name, time, readers.element);
     post.append(head, human ? renderHumanBody(p, zoom) : renderAgentBody(p, zoom));
     return post;
   }

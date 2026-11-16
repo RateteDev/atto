@@ -5,7 +5,7 @@
  */
 @layer tokens {
   /*
-   * 真っ黒の地に灰色の細い線で面を区切り、差し色と所有者の吹き出しを青にする。
+   * 真っ黒の地に灰色の細い線で面を区切り、差し色を青にする。所有者の投稿は吹き出しに入れないので、吹き出しの地を透かす。
    * 影は付けず、字体は端末の字体にする。
    */
   [data-theme="x"] {
@@ -18,7 +18,7 @@
     --color-accent: #1d9bf0;
     --color-on-accent: #fff;
     --color-focus: #8ecdf8;
-    --color-user-message: #1d9bf0;
+    --color-user-message: transparent;
     --color-inline-code: #202327;
     --color-quote-bar: #333639;
     --color-table-rule: #2f3336;
@@ -40,8 +40,8 @@
     --color-context-active: rgb(231 233 234 / 10%);
     --color-note: #1d9bf0;
     --color-mention: #1d9bf0;
-    --color-user-message-text: #fff;
-    --color-user-message-mention: #fff;
+    --color-user-message-text: var(--color-text);
+    --color-user-message-mention: var(--color-mention);
     --color-warning: #ffd400;
     --color-code-block: #16181c;
     --color-code-block-border: #2f3336;
@@ -189,12 +189,13 @@
     border-bottom: 1px solid var(--color-rule);
   }
 
-  [data-theme="x"] .post[data-human="false"] {
+  [data-theme="x"] .post {
     position: relative;
     padding-left: 52px;
   }
 
-  [data-theme="x"] .post[data-human="false"] .post-head > .avatar {
+  [data-theme="x"] .post[data-human] .post-head > .avatar {
+    display: inline-grid;
     position: absolute;
     top: 0.75rem;
     left: 0;
@@ -216,26 +217,48 @@
     content: "·";
   }
 
+  /* 所有者の投稿も吹き出しに入れず、エージェントの投稿と同じく顔と名前を添えて左から書く。 */
+  [data-theme="x"] .post[data-human="true"] .post-head {
+    justify-content: flex-start;
+  }
+
+  [data-theme="x"] .post[data-human="true"] .post-head > .post-author {
+    display: inline;
+  }
+
+  [data-theme="x"] .user-message {
+    align-items: flex-start;
+  }
+
+  [data-theme="x"] .user-message-attachments {
+    justify-content: flex-start;
+  }
+
   [data-theme="x"] .user-message-bubble {
-    font-size: 1rem;
+    max-width: 100%;
+    padding: 0;
+    font-size: 1.0625rem;
   }
 
-  /* 青い吹き出しの上では色で見分けられないので、呼びかけは白いまま太くして下線を引く。 */
-  [data-theme="x"] .user-message-bubble .mention {
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-
-  /* 入力欄は縁を見せず、書いている間だけ青い縁を出す。添付のボタンは青にする。 */
+  /* 入力欄は札にせず、上に細い線を1本引いて地にそのまま書く。添付のボタンと文字の位置の印は青にし、送るボタンは横長の丸いボタンにする。 */
   [data-theme="x"] .composer {
-    border-color: transparent;
-    background: var(--color-inline-code);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    border: 0;
+    border-top: 1px solid var(--color-rule);
+    background: transparent;
   }
 
   [data-theme="x"] .composer:focus-within {
-    border-color: var(--color-accent);
-    background: var(--color-background);
+    border-color: var(--color-rule);
+  }
+
+  [data-theme="x"] .composer-field > textarea.composer-input {
+    caret-color: var(--color-accent);
+  }
+
+  [data-theme="x"] .composer-submit {
+    width: 64px;
+    height: 36px;
   }
 
   [data-theme="x"] .composer-tools .icon-button {
@@ -328,7 +351,7 @@
     backdrop-filter: none;
   }
 
-  [data-theme="x"] :is(.dashboard-card, .settings-group-card, .segmented, .segmented-item) {
+  [data-theme="x"] :is(.dashboard-card, .settings-group-card, .segmented, .segmented-item, .composer) {
     border-radius: 0;
     box-shadow: none;
   }

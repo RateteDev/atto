@@ -46,6 +46,11 @@
     justify-content: flex-end;
   }
 
+  /* 所有者の投稿は右の吹き出しで書き手が分かるので、顔と名前を出さない。 */
+  .post[data-human="true"] .post-head > :is(.avatar, .post-author) {
+    display: none;
+  }
+
   .post[data-human="true"] .user-message {
     margin-top: 0;
   }
