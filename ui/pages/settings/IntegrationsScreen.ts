@@ -10,10 +10,7 @@ import { createSettingsGroup, type SettingsGroup } from "../../components/Settin
 import { createSettingsInfoRow, createSettingsRow } from "../../components/SettingsRow";
 import { createScreenBody, type SettingsScreen } from "./types";
 
-const ABOUT =
-  "連携は、スレッドが作られたときと閉じられたときに外のサーバーへ知らせ、そのサーバーから受け取り用のURLでスレッドへ1行の知らせを受け取ります。";
-const HOOK_NOTE = "連携のサーバーは、このURLへ thread と text を送って知らせを投稿します。";
-const SHOWN_ONCE = "この画面を離れると、二度と表示できません。";
+const SHOWN_ONCE = "この画面を離れると二度と表示できません。";
 
 const jsonInit = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -39,7 +36,7 @@ function showHookUrl(group: SettingsGroup, url: string): void {
   const copy = createSettingsRow({ kind: "action", label: "コピー" }, () => void copyWithFeedback(url, copy.element));
   copy.element.prepend(createIcon("copy"));
   group.setRows([field.element, copy.element]);
-  group.setNote(`${HOOK_NOTE}${SHOWN_ONCE}`);
+  group.setNote(SHOWN_ONCE);
   group.element.hidden = false;
 }
 
@@ -50,10 +47,9 @@ export type IntegrationsScreen = SettingsScreen & {
 export function createIntegrationsScreen(callbacks: { open: (id: string) => void; add: () => void }): IntegrationsScreen {
   const group = createSettingsGroup({});
   group.setNote("読み込んでいます…");
-  const about = createSettingsGroup({ note: ABOUT });
   return {
     title: "連携",
-    element: createScreenBody(group.element, createSettingsButton("連携を追加", callbacks.add), about.element),
+    element: createScreenBody(group.element, createSettingsButton("連携を追加", callbacks.add)),
     setList(list) {
       group.setRows(
         list.map(
@@ -77,11 +73,9 @@ function nameAndUrlFields(initial?: Integration) {
   return { name, url };
 }
 
-const FORM_NOTE = "名前は、スレッドへの知らせの送り主として出ます。知らせる先のURLは、連携のサーバーで推測できない長さにしたものを入れます。";
-
 export function createIntegrationAddScreen(onError: (e: unknown) => void): SettingsScreen {
   const { name, url } = nameAndUrlFields();
-  const form = createSettingsGroup({ rows: [name.element, url.element], note: FORM_NOTE });
+  const form = createSettingsGroup({ rows: [name.element, url.element] });
   const issued = createSettingsGroup({ title: "受け取り用のURL" });
   issued.element.hidden = true;
   const add = createSettingsButton("追加", async () => {
@@ -113,7 +107,7 @@ export function createIntegrationDetailScreen(
   callbacks: { onError: (e: unknown) => void; confirm: (request: ConfirmRequest) => void; onRemove: () => void },
 ): IntegrationDetailScreen {
   const { name, url } = nameAndUrlFields(entry);
-  const form = createSettingsGroup({ rows: [name.element, url.element], note: FORM_NOTE });
+  const form = createSettingsGroup({ rows: [name.element, url.element] });
   const save = createSettingsButton("保存", async () => {
     save.disabled = true;
     try {
@@ -126,7 +120,7 @@ export function createIntegrationDetailScreen(
     }
   });
 
-  const hook = createSettingsGroup({ title: "受け取り用のURL", note: `${HOOK_NOTE}作り直すと、前のURLはすぐに使えなくなります。` });
+  const hook = createSettingsGroup({ title: "受け取り用のURL", note: "作り直すと前のURLは使えなくなります。" });
   const issued = createSettingsGroup({});
   issued.element.hidden = true;
   const rotate = async () => {
@@ -141,7 +135,7 @@ export function createIntegrationDetailScreen(
     createSettingsRow({ kind: "action", label: "作り直す" }, () =>
       callbacks.confirm({
         title: "受け取り用のURLを作り直す",
-        message: "今のURLはすぐに使えなくなります。連携のサーバーの設定を、新しいURLに入れ替えてください。",
+        message: "今のURLはすぐに使えなくなります。",
         action: "作り直す",
         onConfirm: () => void rotate(),
       }),
@@ -169,7 +163,7 @@ export function createIntegrationDetailScreen(
       createSettingsRow({ kind: "danger", label: "連携を削除" }, () =>
         callbacks.confirm({
           title: `「${entry.name}」を削除`,
-          message: "スレッドの出来事を知らせなくなり、受け取り用のURLも使えなくなります。これまでの知らせはスレッドに残ります。",
+          message: "これまでの知らせはスレッドに残ります。",
           action: "削除",
           onConfirm: callbacks.onRemove,
         }),
