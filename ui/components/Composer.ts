@@ -25,15 +25,26 @@ export type Composer = {
   lockEdit: (reason: string) => void;
 };
 
-/** 入力欄で直す投稿。直すのは文だけで、添付は足しも外しもしない。 */
+/** 保存を断られたことを、呼び出し側が入力欄へ知らせる。理由は入力欄の上に示し、書いた文は残す。lockなら、もう保存できないので保存を止める。 */
+export class EditRefused extends Error {
+  constructor(
+    readonly reason: string,
+    readonly lock = false,
+  ) {
+    super(reason);
+  }
+}
+
+/** 入力欄で直す投稿。文と添付を直せる。添付は、元の添付を並べて外せ、新しい投稿と同じ操作で足せる。 */
 export type PostEdit = {
   /** 直す前の文。 */
   text: string;
-  /** 文を空にして保存してよいか。添付だけの投稿は、文が無くても成り立つ。 */
-  allowEmpty: boolean;
-  /** 保存の前に文を確かめ、断るならその理由を返す。 */
-  check: (text: string) => string | null;
-  onSave: (text: string) => Promise<void>;
+  /** 直す前の添付。入力欄の上に並べる。 */
+  attachments: readonly Attachment[];
+  /** 保存の前に文と残す添付を確かめ、断るならその理由を返す。 */
+  check: (text: string, kept: readonly string[]) => string | null;
+  /** 残す添付のIDと、足すファイルを渡す。断られたときは EditRefused を投げる。 */
+  onSave: (text: string, kept: readonly string[], added: File[]) => Promise<void>;
   /** 保存したか、やめたかで、直し終えたときに呼ぶ。 */
   onEnd: () => void;
 };
@@ -53,7 +64,7 @@ const PICKERS: { icon: IconName; label: string; className: string; accept?: stri
  * 選んだファイルや貼り付けた画像は、送るまで入力欄の上に並べる。
  * 送信が失敗したら、書いた文と添付を残して送り直せるようにする。
  * @を打つと、呼びかける相手の候補を同じ上の段に並べる。recentAuthorsは、開いているスレッドで最近書いた参加者のID。
- * 送った投稿を直す間は、上の段に直している投稿の出だしとやめるボタンを出し、添付のボタンを隠して、送信を保存に替える。
+ * 送った投稿を直す間は、上の段に直している投稿の出だしとやめるボタンを出し、元の添付を並べて、送信を保存に替える。添付は送るときと同じ操作で外し、足せる。
  */
 export function createComposer(onSend: (text: string, files: File[]) => Promise<void>, recentAuthors: () => string[]): Composer {
   const composer = document.createElement("section");
@@ -63,14 +74,17 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   let nextId = 0;
   let files: Draft["files"] = [];
   /** 直している投稿と、その間預かっている書きかけ。 */
-  let editing: { edit: PostEdit; draft: Draft; locked: boolean } | null = null;
+  let editing: { edit: PostEdit; draft: Draft; locked: boolean; kept: Attachment[] } | null = null;
 
   const submit = createIconButton("send", "送信", "composer-button composer-submit");
   const input = createAutoGrowingTextarea(updateSubmit);
   const tray = createAttachmentTray((id) => {
-    const removed = files.find((item) => item.attachment.id === id);
-    if (typeof removed?.attachment.previewUrl === "string") URL.revokeObjectURL(removed.attachment.previewUrl);
-    files = files.filter((item) => item !== removed);
+    if (editing?.kept.some((item) => item.id === id)) editing.kept = editing.kept.filter((item) => item.id !== id);
+    else {
+      const removed = files.find((item) => item.attachment.id === id);
+      if (typeof removed?.attachment.previewUrl === "string") URL.revokeObjectURL(removed.attachment.previewUrl);
+      files = files.filter((item) => item !== removed);
+    }
     syncFiles();
   });
   const mentions = createMentionSuggestions(input, recentAuthors, updateLayout);
@@ -129,13 +143,16 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
 
   /** 候補か添付の列を持つ間は、文字の欄の上に段を足す。 */
   function updateLayout(): void {
-    composer.dataset.top = String(files.length > 0 || mentions.isOpen() || editing !== null);
+    composer.dataset.top = String(files.length > 0 || (editing?.kept.length ?? 0) > 0 || mentions.isOpen() || editing !== null);
   }
 
   function hasContent(): boolean {
     if (editing) {
       const text = input.value.trim();
-      return !editing.locked && text !== editing.edit.text && (text.length > 0 || editing.edit.allowEmpty);
+      const attached = editing.kept.length + files.length;
+      const changed = text !== editing.edit.text || editing.kept.length !== editing.edit.attachments.length || files.length > 0;
+      // 添付だけの投稿は、文が無くても成り立つ。
+      return !editing.locked && changed && (text.length > 0 || attached > 0);
     }
     return input.value.trim().length > 0 || files.length > 0;
   }
@@ -160,8 +177,9 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     composer.dataset.editing = "false";
     editBar.hidden = true;
     problem.hidden = true;
-    tools.hidden = false;
     setSubmit("send", "送信");
+    // 直している間に足した添付は、保存したか捨てたかで、もう要らない。
+    for (const item of files) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
     files = draft.files;
     input.value = draft.text;
     syncFiles();
@@ -175,7 +193,7 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   }
 
   function syncFiles(): void {
-    tray.set(files.map((item) => item.attachment));
+    tray.set([...(editing?.kept ?? []), ...files.map((item) => item.attachment)]);
     updateLayout();
     updateSubmit();
   }
@@ -193,7 +211,7 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
 
   async function send(): Promise<void> {
     if (sending || !hasContent()) return;
-    const refused = editing?.edit.check(input.value.trim());
+    const refused = editing?.edit.check(input.value.trim(), editing.kept.map((item) => item.id));
     if (refused) {
       haptic("reject");
       showProblem(refused);
@@ -206,7 +224,7 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     updateSubmit();
     try {
       if (editing) {
-        await editing.edit.onSave(input.value.trim());
+        await editing.edit.onSave(input.value.trim(), editing.kept.map((item) => item.id), files.map((item) => item.file));
         haptic("confirm");
         input.blur();
         endEdit();
@@ -220,6 +238,10 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
       input.blur();
     } catch (e) {
       haptic("reject");
+      if (e instanceof EditRefused && editing) {
+        if (e.lock) editing.locked = true;
+        showProblem(e.reason);
+      }
       throw e;
     } finally {
       sending = false;
@@ -261,8 +283,6 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
   input.addEventListener("paste", (event) => {
     const data = event.clipboardData;
     if (!data || data.files.length === 0 || data.types.includes("text/plain")) return;
-    // 直している間は添付を足せない。
-    if (editing) return event.preventDefault();
     event.preventDefault();
     addFiles(Array.from(data.files));
   });
@@ -312,13 +332,12 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     startEdit(edit) {
       // 別の投稿を直していたら、先にやめて書きかけを戻す。
       endEdit();
-      editing = { edit, draft: { text: input.value, files }, locked: false };
+      editing = { edit, draft: { text: input.value, files }, locked: false, kept: [...edit.attachments] };
       files = [];
       input.value = edit.text;
       composer.dataset.editing = "true";
       editExcerpt.textContent = edit.text.split("\n")[0] || "添付だけの投稿";
       editBar.hidden = false;
-      tools.hidden = true;
       setSubmit("check", "保存");
       syncFiles();
       input.focus();

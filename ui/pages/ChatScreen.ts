@@ -1,5 +1,5 @@
 import { copyWithFeedback } from "../article/clipboard";
-import { call, errorText, postJson } from "../client/api";
+import { call, errorText, HttpError, postJson } from "../client/api";
 import { onFrame, onSync } from "../client/feed";
 import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
@@ -12,7 +12,7 @@ import { tagView } from "../client/tags";
 import type { LoginRequest, Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
 import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
-import { createComposer, type Draft } from "../components/Composer";
+import { createComposer, type Draft, EditRefused } from "../components/Composer";
 import { createChip } from "../components/Chip";
 import { createConfirmDialog } from "../components/ConfirmDialog";
 import { createConversation } from "../components/Conversation";
@@ -157,23 +157,33 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     canEdit: (post) => post.author === me.id && open?.state !== "closed",
     start: startEdit,
   });
-  /** 送った投稿の文を入力欄へ戻して直す。直すのは文だけで、添付の行はそのまま残す。 */
+  /** 送った投稿の文と添付を入力欄へ戻して直す。 */
   function startEdit(post: Post): void {
     notice.hidden = true;
     const { text, embeds } = splitHumanBody(post.body);
+    const lineOf = new Map(embeds.map((e) => [e.attachment.id, e.line]));
+    const bodyOf = (next: string, kept: readonly string[], added: readonly string[] = []) => joinHumanBody(next, [...kept.flatMap((id) => lineOf.get(id) ?? []), ...added]);
     composer.startEdit({
       text,
-      allowEmpty: embeds.length > 0,
-      check: (next) => (sameMentions(text, next) ? null : MENTION_CHANGED),
-      onSave: async (next) => {
+      attachments: embeds.map((e) => e.attachment),
+      check: (next, kept) => (sameMentions(post.body, bodyOf(next, kept)) ? null : MENTION_CHANGED),
+      onSave: async (next, kept, files) => {
         try {
+          const added = await uploadAll(post.thread_id, files);
           const saved = await call<Post>(`/api/threads/${post.thread_id}/posts/${post.seq}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ body: joinHumanBody(next, embeds) }),
+            body: JSON.stringify({ body: bodyOf(next, kept, added) }),
           });
           conversation.update(saved);
         } catch (e) {
+          // 断られた理由は入力欄の上に示し、画面の上の通知には出さない。
+          if (e instanceof HttpError && e.status === 422) throw new EditRefused(MENTION_CHANGED);
+          if (e instanceof HttpError && e.status === 409) {
+            // 保存と読まれるのが重なったときは読まれたほうが勝つ。読んだ記録を読み直し、編集のボタンを消す。
+            showReads(await call<Read[]>(`/api/threads/${post.thread_id}/reads`));
+            if (conversation.isRead(post.seq)) throw new EditRefused(ALREADY_READ, true);
+          }
           showError(e);
           throw e;
         }
@@ -462,7 +472,12 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   const stop = onFrame(async (f) => {
     if (f.type === "requests") void refreshPending();
-    if (f.type === "post" || f.type === "thread") scheduleRefresh();
+    if (f.type === "post" || f.type === "thread" || f.type === "edit") scheduleRefresh();
+    if (f.type === "edit" && open && f.thread_id === open.id) {
+      const id = open.id;
+      const post = await call<Post>(`/api/threads/${id}/posts/${f.seq}`);
+      if (open?.id === id) conversation.update(post);
+    }
     if (f.type === "read" && open && f.thread_id === open.id) {
       const id = open.id;
       const reads = await call<Read[]>(`/api/threads/${id}/reads`);

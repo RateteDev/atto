@@ -18,3 +18,9 @@ export function mentionedNames(body: string, names: readonly string[]): string[]
   const byKey = new Map(names.map((n) => [n.toLowerCase(), n]));
   return [...new Set([...body.matchAll(pattern)].flatMap((m) => byKey.get(m[1]!.toLowerCase()) ?? []))];
 }
+
+/** 2つの本文が呼びかける相手の顔ぶれが同じか。同じ相手の呼びかけの位置や回数と、英字の大小は問わない。投稿を直すときに、呼びかける相手が変わらないことの判定に使う。 */
+export function sameMentions(before: string, after: string, names: readonly string[]): boolean {
+  const key = (body: string) => mentionedNames(body, names).map((name) => name.toLowerCase()).sort().join("\n");
+  return key(before) === key(after);
+}

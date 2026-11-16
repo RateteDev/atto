@@ -1,6 +1,7 @@
 /** 場から届く出来事。投稿の本文は含まず、受け取った画面が読み直す。 */
 export type Frame =
   | { type: "post"; seq: number; thread_id: string; author: string }
+  | { type: "edit"; seq: number; thread_id: string }
   | { type: "thread"; id: string; state: string }
   | { type: "read"; thread_id: string }
   | { type: "participants" }

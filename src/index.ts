@@ -7,6 +7,7 @@ import * as integrations from "./integrations";
 import { buildMcpServer, eventsResult, TASKS_EXT } from "./mcp";
 import { embedMarkdown } from "../ui/article/markdown";
 import { withPrepared } from "./prepare";
+import { sameMentions } from "../shared/mentions";
 
 export { Hub };
 
@@ -173,6 +174,32 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL, 
       await publish({ type: "post", seq: p.seq, thread_id: thread.id, author: me });
       notify.posted(thread.id, p.seq);
       return Response.json(p);
+    }
+    const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
+    if (Number.isInteger(seq) && m === "GET") {
+      const post = await db.getPost(env.DB, seq);
+      if (!post || post.thread_id !== thread.id) return bad(404, "no such post");
+      return Response.json((await withPrepared(env, [post]))[0]);
+    }
+    // 所有者が、誰にも読まれていない自分の投稿を画面から直す。呼びかける相手は変えられない。MCPには直す道具を置かない。
+    if (Number.isInteger(seq) && m === "PATCH") {
+      const { body } = (await request.json().catch(() => ({}))) as { body?: unknown };
+      if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
+      const before = await db.getPost(env.DB, seq);
+      if (!before || before.thread_id !== thread.id) return bad(404, "no such post");
+      if (before.author !== me || before.author_kind !== "owner") return bad(403, "only the owner's own posts can be edited");
+      if (!sameMentions(before.body, body, await db.callableNames(env.DB))) {
+        // 読まれた後は、呼びかけの違いより先に、読まれたことを理由にする。
+        return (await db.isRead(env.DB, seq)) ? bad(409, "the post has been read and can no longer be edited") : bad(422, "the people mentioned cannot be changed");
+      }
+      const r = await db.editPost(env.DB, thread.id, seq, me, body);
+      if ("refused" in r) {
+        if (r.refused === "read") return bad(409, "the post has been read and can no longer be edited");
+        if (r.refused === "closed") return bad(409, "the thread is closed");
+        return bad(r.refused === "missing" ? 404 : 403, "the post cannot be edited");
+      }
+      await publish({ type: "edit", seq, thread_id: thread.id });
+      return Response.json(r.post);
     }
     if (parts[2] === "state" && m === "POST") {
       const { state } = (await request.json()) as { state: "open" | "closed" };

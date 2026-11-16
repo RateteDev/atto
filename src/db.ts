@@ -70,6 +70,40 @@ export async function addPost(db: D1Database, threadId: string, author: string, 
   return { seq, thread_id: threadId, author, body, created_at: now };
 }
 
+/** 1件の投稿。書き手の名前と種類を添える。 */
+export async function getPost(db: D1Database, seq: number): Promise<Post | null> {
+  return db.prepare(`SELECT p.*, ${AUTHOR_NAME} FROM posts p WHERE p.seq = ?`).bind(seq).first<Post>();
+}
+
+export type EditRefusal = "missing" | "forbidden" | "read" | "closed";
+
+/**
+ * 所有者が自分の投稿の本文を書き換える。誰かが読んだ投稿と、閉じたスレッドの投稿は直さない。
+ * 読んだ記録の確認と書き換えを1つのSQLで行うので、直すのと読まれるのが同時に起きても、読まれた投稿は直らない。
+ * 呼びかける相手が変わらないことは、呼ぶ側が shared/mentions.ts で確かめてから呼ぶ。
+ */
+export async function editPost(db: D1Database, threadId: string, seq: number, by: string, body: string): Promise<{ post: Post } | { refused: EditRefusal }> {
+  const r = await db
+    .prepare(
+      `UPDATE posts SET body = ?1 WHERE seq = ?2 AND thread_id = ?3 AND author = ?4
+       AND (SELECT kind FROM participants WHERE id = ?4) = 'owner'
+       AND NOT EXISTS (SELECT 1 FROM post_reads WHERE seq = ?2)
+       AND (SELECT state FROM threads WHERE id = ?3) = 'open'`,
+    )
+    .bind(body, seq, threadId, by)
+    .run();
+  const post = await getPost(db, seq);
+  if (r.meta.changes > 0 && post) return { post };
+  if (!post || post.thread_id !== threadId) return { refused: "missing" };
+  if (post.author !== by || post.author_kind !== "owner") return { refused: "forbidden" };
+  return { refused: (await isRead(db, seq)) ? "read" : "closed" };
+}
+
+/** 誰かが読んだ投稿か。 */
+export async function isRead(db: D1Database, seq: number): Promise<boolean> {
+  return (await db.prepare("SELECT 1 AS n FROM post_reads WHERE seq = ?").bind(seq).first()) !== null;
+}
+
 /** 連携からの知らせを投稿する。話は進んでいないので、一覧の並びを決める updated_at は動かさない。 */
 export async function addNotice(db: D1Database, threadId: string, author: string, text: string): Promise<Post> {
   const now = Date.now();
@@ -143,7 +177,7 @@ export async function latestSeq(db: D1Database): Promise<number> {
 const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
 
 /** 呼びかけられる名前。連携からの知らせの書き手は待たないので含めない。 */
-async function callableNames(db: D1Database): Promise<string[]> {
+export async function callableNames(db: D1Database): Promise<string[]> {
   return (await listParticipants(db)).filter((p) => p.kind !== "system").map((p) => p.name);
 }
 
