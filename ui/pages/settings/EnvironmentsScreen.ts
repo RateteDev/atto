@@ -3,41 +3,9 @@ import type { Environment } from "../../client/types";
 import type { ConfirmRequest } from "../../components/ConfirmDialog";
 import { createSettingsGroup } from "../../components/SettingsGroup";
 import { createSettingsInfoRow, createSettingsRow } from "../../components/SettingsRow";
-import { createScreenBody, KIND_LABEL, type SettingsScreen } from "./types";
+import { createScreenBody, KIND_LABEL, STALE_NOTE, type SettingsScreen } from "./types";
 
-const STALE_NOTE = "30日以上使われていません";
-
-export type EnvironmentsScreen = SettingsScreen & {
-  setList: (list: readonly Environment[]) => void;
-};
-
-/** ログインしている環境（PCのブラウザ・エージェント・APIキー）の一覧。 */
-export function createEnvironmentsScreen(onOpen: (id: string) => void): EnvironmentsScreen {
-  const group = createSettingsGroup({});
-  group.setNote("読み込んでいます…");
-  return {
-    title: "環境",
-    element: createScreenBody(group.element),
-    setList(list) {
-      group.setRows(
-        list.map(
-          (e) =>
-            createSettingsRow(
-              {
-                kind: "navigate",
-                label: e.name,
-                description: `${KIND_LABEL[e.kind]}・最終利用 ${dateText(e.last_used_at)}${e.stale ? `・${STALE_NOTE}` : ""}`,
-              },
-              () => onOpen(e.id),
-            ).element,
-        ),
-      );
-      group.setNote(list.length === 0 ? "ログインしている環境はありません。" : "");
-    },
-  };
-}
-
-/** 環境1つのページ。外す操作はここにだけ置き、一覧の行を押しただけでは外れないようにする。 */
+/** ログインしている環境（接続済みのエージェントか、ログイン中のブラウザ）1つのページ。外す操作はここにだけ置き、一覧の行を押しただけでは外れないようにする。 */
 export function createEnvironmentDetailScreen(
   entry: Environment,
   callbacks: {

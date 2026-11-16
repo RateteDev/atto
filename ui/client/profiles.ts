@@ -37,6 +37,12 @@ const mentionNames = () => [...profiles.values()].filter((p) => p.kind !== "syst
 /** 本文の@呼びかけを見つける式。判定はサーバーと同じもの（shared/mentions.ts）を使い、色の付いた呼びかけは必ず相手に届くようにする。 */
 export const mentionPattern = (): RegExp | null => sharedMentionPattern(mentionNames());
 
+/** 2つの本文が呼びかける相手が同じか。順番と英字の大小は問わない。投稿を直すときに、呼びかける相手が元と変わっていないかを確かめるのに使う。 */
+export function sameMentions(before: string, after: string): boolean {
+  const key = (body: string) => mentionedNames(body, mentionNames()).map((name) => name.toLowerCase()).sort().join("\n");
+  return key(before) === key(after);
+}
+
 /** 本文で@呼びかけたエージェントのID。既読の一覧で、呼んだのにまだ読んでいない相手を示すのに使う。 */
 export function mentionedAgents(body: string): string[] {
   const byName = new Map(agentProfiles().map((p) => [p.name, p.id]));

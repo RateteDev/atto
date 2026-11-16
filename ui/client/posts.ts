@@ -72,16 +72,34 @@ function linkify(text: string): (string | Node)[] {
 
 // 人の投稿はMeplyの発言と同じく、改行をそのまま残した吹き出しにし、添付は吹き出しの上にタイルで並べる。
 const EMBED_LINE = /^(?:::(image|video)\{src="(attachments\/[^"]+)"[^}]*\}|!?\[([^\]]*)\]\(((?:attachments\/|attachment:)[^)\s]+)\))[ \t]*$/;
+/** 添付を埋め込む行なら、その添付のIDと行の読み取りを返す。 */
+function embedOf(line: string): { m: RegExpExecArray; id: string } | null {
+  const m = EMBED_LINE.exec(line.trim());
+  const id = m ? attachmentId(m[2] ?? m[4] ?? null) : null;
+  return m && id ? { m, id } : null;
+}
+
+/** 所有者の本文を、吹き出しに出す文と、添付を埋め込む行に分ける。投稿を直すときは文だけを直し、添付の行はそのまま残す。 */
+export function splitHumanBody(body: string): { text: string; embeds: string[] } {
+  const text: string[] = [];
+  const embeds: string[] = [];
+  for (const line of body.split("\n")) (embedOf(line) ? embeds : text).push(line);
+  return { text: text.join("\n").trim(), embeds };
+}
+
+/** 直した文と元の添付の行から、本文を組み立て直す。並べ方は送るときと同じにする。 */
+export const joinHumanBody = (text: string, embeds: readonly string[]): string => [text.trim(), ...embeds].filter(Boolean).join("\n\n");
+
 export function renderHumanBody(post: Post, zoom: (target: ZoomTarget) => void): HTMLElement {
   const tiles: HTMLElement[] = [];
   const text: string[] = [];
   for (const line of post.body.split("\n")) {
-    const m = EMBED_LINE.exec(line.trim());
-    const id = m ? attachmentId(m[2] ?? m[4] ?? null) : null;
-    if (!m || !id) {
+    const embed = embedOf(line);
+    if (!embed) {
       text.push(line);
       continue;
     }
+    const { m, id } = embed;
     const name = decodeURIComponent(m[3] || (m[2] ?? "").split("/").pop() || "ファイル");
     const image = m[1] === "image" || (m[1] === undefined && line.trim().startsWith("!"));
     if (m[1] === "video") {

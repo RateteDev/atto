@@ -100,4 +100,31 @@ SELECT p.* FROM posts_fts f JOIN posts p ON p.seq = f.rowid
 WHERE posts_fts MATCH ?1 ORDER BY p.seq DESC LIMIT 50;
 \`\`\``;
 
-export const ALL_FOR_CHECK = [CC_GOALS("attachments/at_x/notify.png"), OWNER_WAIT, CODEX_LIMITS, CC_R2, CODEX_SEARCH];
+// 列の数が違う表。少ない列は折り返して画面に収まり、列の多い表だけが横に送れるようになる。
+export const CC_TABLES = `確認した結果です。
+
+| 項目 | 結果 |
+| :--- | :--- |
+| ログイン先 | RateteDev |
+| API疎通 | 成功 |
+| gitのユーザー設定 | 名前とメールとも設定済み |
+
+リポジトリごとの権限と、できることです。
+
+| リポジトリ | 権限 | できること |
+| :--- | :--- | :--- |
+| itoguchi | admin | ブランチの作成からプルリクエストのマージまで、確認なしで進められます。 |
+| yomilo | write | プルリクエストは作れますが、保護されたブランチへのマージには所有者の承認が要ります。 |
+| meply | read | 読むだけです。 |
+
+操作ごとの内訳です。
+
+| リポジトリ | 読む | 書く | Issue | PR | マージ | 設定 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| itoguchi | 可 | 可 | 可 | 可 | 可 | 可 |
+| yomilo | 可 | 可 | 可 | 可 | 承認後 | 不可 |
+| meply | 可 | 不可 | 可 | 不可 | 不可 | 不可 |
+
+@Ratete 足りない権限があれば教えてください。`;
+
+export const ALL_FOR_CHECK = [CC_GOALS("attachments/at_x/notify.png"), OWNER_WAIT, CODEX_LIMITS, CC_R2, CODEX_SEARCH, CC_TABLES];

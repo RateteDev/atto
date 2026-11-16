@@ -1,33 +1,37 @@
 @layer structure {
+  /* 所有者の投稿の下で、顔の右端を吹き出しの右端にそろえる。顔は小さいので、押せる範囲だけを左と上下へ44pxまで広げる。 */
   .post-readers {
     display: inline-flex;
     align-items: center;
+    justify-content: flex-end;
     flex-shrink: 0;
-    /* 顔は小さいので、押せる範囲だけ上下に広げる。見た目の行の高さは変えない。 */
-    margin-block: -8px;
-    padding: 8px 0;
+    min-width: 44px;
+    height: 44px;
+    margin: -14px 0 -14px -1.5rem;
+    padding: 0 0 0 1.5rem;
     border: 0;
     background: transparent;
     color: var(--color-text-tertiary);
   }
 
   .post-readers > .avatar {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
   }
 
-  /* 重ねた顔は、後ろの顔を少し隠して並べ、時刻の横が伸びないようにする。 */
+  /* 重ねた顔は、後ろの顔を少し隠して並べ、投稿の下が伸びないようにする。 */
   .post-readers > .avatar + .avatar {
-    margin-left: -6px;
+    margin-left: -3px;
   }
 
   .post-readers > .avatar > svg {
-    width: 13px;
-    height: 13px;
+    width: 10px;
+    height: 10px;
   }
 
   .post-readers-more {
     margin-left: 3px;
+    font-size: 0.8125rem;
   }
 
   .reader-row {

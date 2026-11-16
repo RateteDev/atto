@@ -19,3 +19,5 @@ export const KIND_LABEL = {
   agent: "エージェント",
   api_key: "APIキー",
 } as const;
+
+export const STALE_NOTE = "30日以上使われていません";

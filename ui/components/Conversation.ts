@@ -1,11 +1,13 @@
 import type { ZoomTarget } from "../article/figures";
 import { createRelativeTime } from "../client/format";
 import { play } from "../client/motion";
+import { copyWithFeedback } from "../article/clipboard";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
 import { createAvatar, displayName, isHuman, isSystem, mentionedAgents } from "../client/profiles";
 import type { Post } from "../client/types";
-import { createPostReaders, createReadersSheet, type PostReaders, type Reader } from "./PostReaders";
+import { createPostReaders, createReadersSheet, type Reader } from "./PostReaders";
 import { createIcon } from "./Icon";
+import { createIconButton } from "./IconButton";
 import "./Conversation.css";
 import "./UserMessage.css";
 
@@ -23,16 +25,31 @@ export type Conversation = {
   nearBottom: () => boolean;
   /** 指定の投稿を中央へ、無ければ最下部へ送る。 */
   reveal: (seq?: number) => void;
-  /** スレッドの投稿を読んだ記録を差し替え、時刻の右の顔を描き直す。 */
+  /** スレッドの投稿を読んだ記録を差し替え、投稿の下の顔を描き直す。 */
   setReads: (reads: readonly (Reader & { seq: number })[]) => void;
+  /** 誰かが読んだ投稿か。 */
+  isRead: (seq: number) => boolean;
+  /** 直した投稿を、保存した内容で描き直す。 */
+  update: (post: Post) => void;
+  /** 入力欄で直している投稿に印を付ける。直し終えたらnullを渡す。 */
+  setEditing: (seq: number | null) => void;
+};
+
+/** 所有者が自分の投稿を直す操作。渡さなければ、どの投稿にも編集のボタンを出さない。直すのは下の入力欄で行う。 */
+export type PostEditing = {
+  /** 直せる書き手の投稿か。まだ誰も読んでいないことは、投稿の並びが確かめる。 */
+  canEdit: (post: Post) => boolean;
+  /** 編集のボタンが押された。 */
+  start: (post: Post) => void;
 };
 
 /**
  * スレッドの投稿の並び。所有者の投稿はMeplyの発言と同じ右の吹き出しに、エージェントの投稿は名前を添えて幅いっぱいに置く。
- * Meplyと違って書き手が複数いるので、エージェントの投稿には書き手と時刻を、所有者の投稿には時刻だけを添える。
+ * Meplyと違って書き手が複数いるので、どの投稿にも書き手と時刻を添える。所有者の投稿は吹き出しに合わせて右へ寄せる。
+ * 投稿の下には操作を置く。エージェントの投稿は本文をコピーできる。所有者の投稿は誰も読んでいない間だけ直せ、読まれたあとは読んだ相手の顔を出す。
  * leadは投稿の並びの前に置く要素で、スレッドのタグのように投稿と一緒にスクロールさせたいものを渡す。
  */
-export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTMLElement): Conversation {
+export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTMLElement, editing?: PostEditing): Conversation {
   const scroller = document.createElement("div");
   scroller.className = "conversation";
   const list = document.createElement("div");
@@ -41,9 +58,10 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   scroller.append(lead, list, readersSheet.element);
   let last = 0;
   let authors: string[] = [];
-  /** 投稿ごとの、読んだ相手（読んだ順）と、時刻の右の顔。 */
+  /** 投稿ごとの、読んだ相手（読んだ順）と、出している所有者の投稿。 */
   let reads = new Map<number, Reader[]>();
-  const shown = new Map<number, PostReaders>();
+  const shown = new Map<number, { sync: () => void; update: (post: Post) => void }>();
+  let editingSeq: number | null = null;
 
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   // 画像が後から読み込まれて高さが変わっても、最下部を見ていたなら最下部に留める。
@@ -77,8 +95,9 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     return post;
   }
 
-  function renderPost(p: Post): HTMLElement {
-    if (isSystem(p.author)) return renderNotice(p);
+  function renderPost(initial: Post): HTMLElement {
+    if (isSystem(initial.author)) return renderNotice(initial);
+    let p = initial;
     const human = isHuman(p.author);
     const post = document.createElement("article");
     post.className = "post";
@@ -86,16 +105,46 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     post.id = `p${p.seq}`;
     const head = document.createElement("div");
     head.className = "post-head";
-    const time = createRelativeTime(p.created_at);
-    const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
-    readers.set(reads.get(p.seq) ?? []);
-    shown.set(p.seq, readers);
-    // 顔と名前はどの投稿にも持たせる。所有者の投稿で見せるかどうかは見た目が決め、標準では時刻だけを見せる。
     const name = document.createElement("span");
     name.className = "post-author";
     name.textContent = displayName(p.author);
-    head.append(createAvatar(p.author), name, time, readers.element);
-    post.append(head, human ? renderHumanBody(p, zoom) : renderAgentBody(p, zoom));
+    head.append(createAvatar(p.author), name, createRelativeTime(p.created_at));
+    let body = human ? renderHumanBody(p, zoom) : renderAgentBody(p, zoom);
+
+    const foot = document.createElement("div");
+    foot.className = "post-foot";
+    post.append(head, body, foot);
+    if (!human) {
+      const copy = createIconButton("copy", "本文をコピー", "post-action");
+      copy.addEventListener("click", () => void copyWithFeedback(p.body, copy));
+      foot.append(copy);
+      return post;
+    }
+
+    // 読んだ相手の顔は所有者の投稿にだけ出す。所有者が知りたいのは、自分の投稿が相手に届いたかどうかである。
+    const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
+    const edit = createIconButton("edit", "編集", "post-action");
+    edit.addEventListener("click", () => editing?.start(p));
+    foot.append(edit, readers.element);
+    /** 読んだ相手に合わせて、顔と編集のボタンを出し直す。誰かが読んだ投稿は直せない。 */
+    function sync(): void {
+      const list = reads.get(p.seq) ?? [];
+      readers.set(list);
+      edit.hidden = !editing?.canEdit(p) || list.length > 0;
+      edit.setAttribute("aria-pressed", String(editingSeq === p.seq));
+      post.dataset.editing = String(editingSeq === p.seq);
+      foot.hidden = edit.hidden && list.length === 0;
+    }
+    sync();
+    shown.set(p.seq, {
+      sync,
+      update(next) {
+        p = next;
+        const fresh = renderHumanBody(p, zoom);
+        body.replaceWith(fresh);
+        body = fresh;
+      },
+    });
     return post;
   }
 
@@ -105,6 +154,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       list.replaceChildren();
       reads = new Map();
       shown.clear();
+      editingSeq = null;
       last = 0;
       authors = [];
       stick = true;
@@ -129,7 +179,13 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     setReads(list) {
       reads = new Map();
       for (const r of list) reads.set(r.seq, [...(reads.get(r.seq) ?? []), r]);
-      for (const [seq, readers] of shown) readers.set(reads.get(seq) ?? []);
+      for (const post of shown.values()) post.sync();
+    },
+    isRead: (seq) => (reads.get(seq)?.length ?? 0) > 0,
+    update: (post) => shown.get(post.seq)?.update(post),
+    setEditing(seq) {
+      editingSeq = seq;
+      for (const post of shown.values()) post.sync();
     },
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;

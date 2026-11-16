@@ -37,6 +37,7 @@ import messageCircle from "../assets/icons/message-circle.svg" with { type: "tex
 import palette from "../assets/icons/palette.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
+import pencil from "../assets/icons/pencil.svg" with { type: "text" };
 import plug from "../assets/icons/plug.svg" with { type: "text" };
 import plus from "../assets/icons/plus.svg" with { type: "text" };
 import refresh from "../assets/icons/refresh.svg" with { type: "text" };
@@ -65,6 +66,7 @@ const sources = {
   down: arrowDown,
   back: arrowLeft,
   copy,
+  edit: pencil,
   check,
   close: x,
   refresh,

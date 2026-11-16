@@ -143,18 +143,31 @@
     mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
   }
 
+  /*
+   * 表は折り返して枠に収める。1列あたりの幅がこの下限を割る列の多い表だけ、最小の幅が枠を超えて横に送れるようになる。
+   * 列の数（--table-columns）は article/body.ts が渡す。
+   */
   .markdown-content table {
+    --table-column-floor: 5.5rem;
     width: 100%;
+    min-width: calc(var(--table-columns, 1) * var(--table-column-floor));
     border-collapse: collapse;
     font-size: 0.875rem;
     text-align: left;
   }
 
+  /* セルは文節で折り返す。語の途中で切るのは、1語が列より長いときだけにして、短い列が1文字ずつに潰れないようにする。 */
   .markdown-content th,
   .markdown-content td {
     padding: 0.625rem 0.875rem 0.625rem 0;
     border-bottom: 1px solid var(--color-table-rule);
-    white-space: nowrap;
+    vertical-align: top;
+    overflow-wrap: break-word;
+    word-break: auto-phrase;
+  }
+
+  .markdown-content :is(th, td):last-child {
+    padding-right: 0;
   }
 
   .markdown-content [data-align="right"] {

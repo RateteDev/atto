@@ -41,7 +41,7 @@ export function createApiKeyScreen(onError: (e: unknown) => void): SettingsScree
     }
   });
   return {
-    title: "APIキーを発行",
+    title: "APIキーで追加",
     element: createScreenBody(form.element, issue, issued.element),
   };
 }

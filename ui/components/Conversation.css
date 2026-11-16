@@ -42,13 +42,9 @@
     font-size: 0.8125rem;
   }
 
+  /* 所有者の投稿は吹き出しに合わせて右へ寄せ、顔を外側の端に置く。読み上げの順はエージェントの投稿と同じ（顔・名前・時刻）のままにする。 */
   .post[data-human="true"] .post-head {
-    justify-content: flex-end;
-  }
-
-  /* 所有者の投稿は右の吹き出しで書き手が分かるので、顔と名前を出さない。 */
-  .post[data-human="true"] .post-head > :is(.avatar, .post-author) {
-    display: none;
+    flex-direction: row-reverse;
   }
 
   .post[data-human="true"] .user-message {
@@ -93,20 +89,46 @@
     max-width: 100%;
   }
 
-  /* アイコン向けの全体の svg の指定を、本文の図には当てない。図の色と線は原稿が決める。 */
-  .svg-figure-stage svg,
-  .figure-viewer-content svg {
-    fill: var(--color-text);
-    stroke: none;
-    stroke-width: 1;
+  /* 投稿の下の操作と、読んだ相手の顔。押せる範囲は中の部品が上下へ広げ、行の高さは絵の大きさのままにする。 */
+  .post-foot {
+    display: flex;
+    align-items: center;
+    height: 20px;
   }
 
-  /* 文の途中に書かれた添付の参照。プレビューは段落の下に出るので、ここは押せば開くリンクとして示すだけにする。 */
-  .attachment-link {
+  .post[data-human="true"] .post-foot {
+    justify-content: flex-end;
+  }
+
+  /* 絵は小さく保ち、押せる範囲だけを44pxにする。絵の端を、本文の左端か吹き出しの右端にそろえる。 */
+  .icon-button.post-action {
+    width: 44px;
+    height: 44px;
+    margin: -12px -13px;
+    color: var(--color-text-tertiary);
+  }
+
+  .icon-button.post-action svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .post-action[data-copy="copied"] {
     color: var(--color-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    cursor: pointer;
+  }
+
+  .post-action[data-copy="failed"] {
+    color: var(--color-danger);
+  }
+
+  /* 入力欄で直している投稿は、吹き出しを縁で囲んで、どれを直しているかを示す。 */
+  .post[data-editing="true"] .user-message-bubble {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  .post-action[aria-pressed="true"] {
+    color: var(--color-focus);
   }
 }
 

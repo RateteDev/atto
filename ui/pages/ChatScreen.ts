@@ -5,8 +5,8 @@ import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
-import { uploadAll } from "../client/posts";
-import { isSystem, knowsProfile, loadProfiles } from "../client/profiles";
+import { joinHumanBody, splitHumanBody, uploadAll } from "../client/posts";
+import { isSystem, knowsProfile, loadProfiles, sameMentions } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
 import type { LoginRequest, Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
@@ -31,6 +31,8 @@ import "./ChatScreen.css";
 
 const NEW_PLACEHOLDER = "最初の投稿を入力";
 const THREAD_PLACEHOLDER = "返信を入力";
+const MENTION_CHANGED = "編集では@呼びかけを変えられません。\n呼びかけを足すときは新しい投稿で送ってください。";
+const ALREADY_READ = "相手が読んだので直せません。\n訂正は新しい投稿で送ってください。";
 /** コピーできた印を見せてから、メニューを閉じるまでの時間。 */
 const COPY_SETTLE_MILLISECONDS = 700;
 
@@ -148,7 +150,47 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     );
     tagRow.hidden = tags.length === 0;
   }
-  const conversation = createConversation((target) => viewer.open(target), tagRow);
+  /** 入力欄で直している投稿の番号。 */
+  let editingSeq: number | null = null;
+  const conversation = createConversation((target) => viewer.open(target), tagRow, {
+    // 直せるのは開いているスレッドの自分の投稿だけで、まだ誰も読んでいないことは投稿の並びが確かめる。
+    canEdit: (post) => post.author === me.id && open?.state !== "closed",
+    start: startEdit,
+  });
+  /** 送った投稿の文を入力欄へ戻して直す。直すのは文だけで、添付の行はそのまま残す。 */
+  function startEdit(post: Post): void {
+    notice.hidden = true;
+    const { text, embeds } = splitHumanBody(post.body);
+    composer.startEdit({
+      text,
+      allowEmpty: embeds.length > 0,
+      check: (next) => (sameMentions(text, next) ? null : MENTION_CHANGED),
+      onSave: async (next) => {
+        try {
+          const saved = await call<Post>(`/api/threads/${post.thread_id}/posts/${post.seq}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ body: joinHumanBody(next, embeds) }),
+          });
+          conversation.update(saved);
+        } catch (e) {
+          showError(e);
+          throw e;
+        }
+      },
+      onEnd: () => {
+        editingSeq = null;
+        conversation.setEditing(null);
+      },
+    });
+    editingSeq = post.seq;
+    conversation.setEditing(post.seq);
+  }
+  /** 読んだ記録を映す。直している途中の投稿を相手が読んだら、保存を止めて理由を示す。 */
+  function showReads(reads: readonly Read[]): void {
+    conversation.setReads(reads);
+    if (editingSeq !== null && conversation.isRead(editingSeq)) composer.lockEdit(ALREADY_READ);
+  }
   const composer = createComposer(async (text, files) => {
     notice.hidden = true;
     try {
@@ -191,6 +233,9 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     header.setState(state);
     composer.element.hidden = state === "closed";
     closed.hidden = state !== "closed";
+    // 閉じたスレッドには入力欄が無いので、直している途中ならやめ、編集のボタンも出し直す。
+    if (state === "closed") composer.cancelEdit();
+    conversation.setEditing(editingSeq);
   }
 
   let view: ChatHeaderView | null = null;
@@ -229,6 +274,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   async function show(route: Route): Promise<void> {
     const ticket = ++loading;
     notice.hidden = true;
+    // 直している途中で別の画面へ移ったら、直すのをやめる。
+    composer.cancelEdit();
     switchDraft(route);
     screen.dataset.loading = String(route.view === "thread");
     if (route.view !== "thread") {
@@ -253,7 +300,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       showTags(thread.tags, thread.state);
       conversation.clear();
       conversation.append(posts, false);
-      conversation.setReads(reads);
+      showReads(reads);
       conversation.reveal(route.seq);
     } catch (e) {
       if (ticket === loading) showError(e);
@@ -419,7 +466,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     if (f.type === "read" && open && f.thread_id === open.id) {
       const id = open.id;
       const reads = await call<Read[]>(`/api/threads/${id}/reads`);
-      if (open?.id === id) conversation.setReads(reads);
+      if (open?.id === id) showReads(reads);
     }
     if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) await catchUp();
     if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
@@ -434,7 +481,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const id = open?.id;
     if (id)
       call<Read[]>(`/api/threads/${id}/reads`)
-        .then((reads) => open?.id === id && conversation.setReads(reads))
+        .then((reads) => open?.id === id && showReads(reads))
         .catch(quiet);
   });
 

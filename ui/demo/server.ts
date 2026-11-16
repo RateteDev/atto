@@ -3,12 +3,16 @@
 import { embedMarkdown, markdownToHtml } from "../article/markdown";
 import type { Yomilo } from "@yomilo/wasm/web";
 import { type PreparedBody, prepareBody } from "../article/prepare";
-import { CC_GOALS, CC_R2, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
+import { mentionedNames } from "../../shared/mentions";
+import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
 type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; thread_id: string; name: string; mime: string; blob: Blob };
-type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
+type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "requests" };
+type Read = { seq: number; thread_id: string; participant: string; read_at: number };
+type Environment = { id: string; kind: "browser" | "agent" | "api_key"; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
+type LoginRequest = { id: string; kind: "browser" | "agent"; name: string; approved: boolean; created_at: number };
 
 const ME = "owner";
 let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" | "system" }[] = [];
@@ -19,6 +23,9 @@ const AGENTS = ["claude-code", "codex"] as const;
 const threads = new Map<string, Thread>();
 const posts: Post[] = [];
 const attachments = new Map<string, Attachment>();
+const reads: Read[] = [];
+let environments: Environment[] = [];
+let requests: LoginRequest[] = [];
 const sockets = new Set<FakeSocket>();
 let seq = 0;
 let idCounter = 0;
@@ -86,6 +93,20 @@ function createThread(by: string, at = Date.now()): Thread {
   return t;
 }
 
+/** 投稿を読んだ記録を足す。同じ相手の2度目は数えない。 */
+function addRead(p: Post, participant: string, at = Date.now()) {
+  if (reads.some((r) => r.seq === p.seq && r.participant === participant)) return;
+  reads.push({ seq: p.seq, thread_id: p.thread_id, participant, read_at: at });
+  publish({ type: "read", thread_id: p.thread_id });
+}
+
+/** 本文が呼んでいる参加者の名前。本物のサーバーと同じ判定（shared/mentions.ts）を使う。 */
+const mentionsOf = (body: string) =>
+  mentionedNames(body, profiles.filter((p) => p.kind !== "system").map((p) => p.name))
+    .map((n) => n.toLowerCase())
+    .sort()
+    .join("\n");
+
 const firstBody = (threadId: string) => posts.find((p) => p.thread_id === threadId)?.body.slice(0, 300) ?? null;
 
 function summaries(state: string) {
@@ -112,8 +133,13 @@ function scheduleAgentReply(threadId: string, body: string) {
   });
   const lastAgent = [...posts].reverse().find((p) => p.thread_id === threadId && p.author !== ME)?.author;
   const who = mentioned.length > 0 ? mentioned : [lastAgent ?? "claude-code"];
+  const asked = [...posts].reverse().find((p) => p.thread_id === threadId && p.author === ME);
   who.forEach((agent, i) => {
-    setTimeout(() => void addPost(threadId, agent, replyText(agent, body)), 1600 + i * 1400 + Math.random() * 600);
+    // 返事を書くエージェントは、その前に呼ばれた投稿を読む。読まれた投稿は直せなくなる。
+    setTimeout(() => {
+      if (asked) addRead(asked, agent);
+      void addPost(threadId, agent, replyText(agent, body));
+    }, 1600 + i * 1400 + Math.random() * 600);
   });
 }
 
@@ -136,9 +162,29 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   const parts = url.pathname.split("/").filter(Boolean).slice(1);
   const m = (init.method ?? "GET").toUpperCase();
   const body = async () => JSON.parse(String(init.body ?? "{}"));
-  // デモは所有者のアプリではないので、設定の画面を出さない。
-  if (parts[0] === "me") return json({ id: ME, name: profiles.find((p) => p.id === ME)?.name ?? ME, session: "browser" });
+  // 設定の画面も試せるよう、所有者のアプリとして開く。
+  if (parts[0] === "me") return json({ id: ME, name: profiles.find((p) => p.id === ME)?.name ?? ME, session: "client" });
   if (parts[0] === "participants") return json(profiles);
+  if (parts[0] === "integrations") return json([]);
+  if (parts[0] === "auth" && parts[1] === "requests") {
+    if (m === "GET") return json(requests);
+    const entry = requests.find((r) => r.id === parts[2]);
+    if (!entry) return json({ error: "no such request" }, 404);
+    if (parts[3] === "approve") entry.approved = true;
+    else requests = requests.filter((r) => r !== entry);
+    publish({ type: "requests" });
+    return json({ code: "482913" });
+  }
+  if (parts[0] === "environments") {
+    if (m === "GET") return json(environments);
+    if (m === "DELETE") environments = environments.filter((e) => e.id !== parts[1]);
+    else {
+      const { name } = await body();
+      environments.push({ id: newId("env"), kind: "api_key", name, participant_id: "claude-code", created_at: Date.now(), last_used_at: Date.now(), stale: false });
+    }
+    publish({ type: "requests" });
+    return json({ ok: true, token: "itg_demo_0000000000000000" });
+  }
   if (parts[0] === "search") {
     const q = (url.searchParams.get("q") ?? "").trim();
     if (!q) return json([]);
@@ -155,8 +201,18 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     if (!t) return json({ error: "no such thread" }, 404);
     if (parts.length === 2) {
       const after = Number(url.searchParams.get("after") ?? 0);
-      // デモのエージェントは本文を読まずに返すので、既読は付けない。
-      return json({ thread: t, posts: posts.filter((p) => p.thread_id === t.id && p.seq > after), reads: [] });
+      return json({ thread: t, posts: posts.filter((p) => p.thread_id === t.id && p.seq > after), reads: reads.filter((r) => r.thread_id === t.id) });
+    }
+    if (parts[2] === "reads") return json(reads.filter((r) => r.thread_id === t.id));
+    // 投稿の編集。画面の試作のためにデモだけが持ち、本物のサーバーにはまだ無い。断る条件は画面と同じにする。
+    if (parts[2] === "posts" && parts[3] && m === "PATCH") {
+      const p = posts.find((x) => x.thread_id === t.id && x.seq === Number(parts[3]));
+      if (!p || p.author !== ME) return json({ error: "no such post" }, 404);
+      const { body: b } = await body();
+      if (reads.some((r) => r.seq === p.seq)) return json({ error: "already read" }, 409);
+      if (mentionsOf(b) !== mentionsOf(p.body)) return json({ error: "mentions changed" }, 409);
+      p.body = b;
+      return json(p);
     }
     if (parts[2] === "posts") {
       const { body: b } = await body();
@@ -241,4 +297,26 @@ export async function seed(diagramPng: string) {
   await addPost(t3.id, "codex", CODEX_SEARCH, t0 - 1420 * min);
   await addPost(t3.id, ME, "見つかるようになりました。\nありがとう。", t0 - 1400 * min);
   t3.state = "closed";
+
+  // 投稿の見た目を確かめるスレッド。読まれた投稿・まだ読まれていない投稿・列の数が違う表を並べ、いちばん新しいスレッドにする。
+  const t4 = createThread(ME, t0 + 72 * min);
+  const shot = { id: newId("at"), thread_id: t4.id, name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
+  attachments.set(shot.id, shot);
+  const asked = await addPost(t4.id, ME, "とてもいい感じですね。\n常にテキストよりもほかの表現でより分かりやすく伝えられないかを考えながら返信してみて。\n\n@Claude Code 権限としてはどう？\n私のGitHubには自由に触れる？", t0 + 72 * min);
+  addRead(asked, "claude-code", t0 + 73 * min);
+  addRead(asked, "codex", t0 + 75 * min);
+  const answered = await addPost(t4.id, "claude-code", CC_TABLES, t0 + 78 * min);
+  addRead(answered, "codex", t0 + 79 * min);
+  await addPost(t4.id, ME, `いいね。とても見やすいよ。\nただゲームテーマだと背景の主張が強くて少し見づらいかな。\n@Codex エージェントの発言の部分には背景をつけるべきかな？\n\n${embedMarkdown(shot.id, shot.name, shot.mime)}`, t0 + 90 * min);
+
+  const day = 1440 * min;
+  const now = Date.now();
+  environments = [
+    { id: "env_cc", kind: "agent", name: "Claude Code", participant_id: "claude-code", created_at: now - 40 * day, last_used_at: now - 5 * min, stale: false },
+    { id: "env_codex", kind: "agent", name: "Codex", participant_id: "codex", created_at: now - 38 * day, last_used_at: now - day, stale: false },
+    { id: "env_ci", kind: "api_key", name: "Claude Code", participant_id: "claude-code", created_at: now - 50 * day, last_used_at: now - 41 * day, stale: true },
+    { id: "env_desk", kind: "browser", name: "Chrome（Windows）", participant_id: ME, created_at: now - 20 * day, last_used_at: now - 2 * day, stale: false },
+    { id: "env_note", kind: "browser", name: "Firefox（Linux）", participant_id: ME, created_at: now - 60 * day, last_used_at: now - 45 * day, stale: true },
+  ];
+  requests = [{ id: "req_open", kind: "agent", name: "OpenCode", approved: false, created_at: now - 3 * min }];
 }

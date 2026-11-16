@@ -12,6 +12,10 @@ import "../components/Callout.css";
 import "../components/ArticleMedia.css";
 import "../components/FoldSection.css";
 
+/**
+ * 表を横に送れる枠で包み、列の数をCSSへ渡す。CSSは列の数に下限の幅を掛けた幅を表の最小の幅にするので、
+ * 列が少ない表は折り返して画面に収まり、列が多くて1列が読めない細さになる表だけが横に送れるようになる。
+ */
 export function enhanceTables(root: HTMLElement): void {
   for (const table of root.querySelectorAll("table")) {
     let wrapper = table.parentElement;
@@ -21,9 +25,8 @@ export function enhanceTables(root: HTMLElement): void {
       table.replaceWith(wrapper);
       wrapper.append(table);
     }
-    wrapper.tabIndex = 0;
-    wrapper.setAttribute("role", "region");
-    wrapper.setAttribute("aria-label", "横にスクロールできる表");
+    const columns = Math.max(0, ...[...table.rows].map((row) => [...row.cells].reduce((sum, cell) => sum + cell.colSpan, 0)));
+    table.style.setProperty("--table-columns", String(columns));
   }
 }
 
@@ -35,10 +38,24 @@ const CODE_FOLD_LINES = 15;
  * 描いた直後は大きさが決まっていないので、大きさが変わるたびと送るたびに確かめ直す。
  */
 function trackOverflow(root: HTMLElement): void {
+  /** 横に送れる表だけを、キーボードで送れる名前付きの領域にする。画面に収まっている表には、送れるという名前を付けない。 */
+  const labelScrollable = (el: HTMLElement, scrollable: boolean) => {
+    if (scrollable === (el.getAttribute("role") === "region")) return;
+    if (scrollable) {
+      el.tabIndex = 0;
+      el.setAttribute("role", "region");
+      el.setAttribute("aria-label", "横にスクロールできる表");
+    } else {
+      el.removeAttribute("tabindex");
+      el.removeAttribute("role");
+      el.removeAttribute("aria-label");
+    }
+  };
   for (const el of root.querySelectorAll<HTMLElement>(".table-wrap, pre.engine-code")) {
     const update = () => {
       const sides = [el.scrollLeft > 1 ? "start" : "", el.scrollLeft + el.clientWidth < el.scrollWidth - 1 ? "end" : ""];
       el.dataset.overflow = sides.filter(Boolean).join(" ");
+      if (el.classList.contains("table-wrap")) labelScrollable(el, el.scrollWidth > el.clientWidth + 1);
     };
     new ResizeObserver(update).observe(el);
     el.addEventListener("scroll", update, { passive: true });
