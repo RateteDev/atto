@@ -1,14 +1,16 @@
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, postJson } from "../client/api";
-import { onFrame } from "../client/feed";
+import { onFrame, onSync } from "../client/feed";
+import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
 import { uploadAll } from "../client/posts";
-import { knowsProfile, loadProfiles } from "../client/profiles";
+import { isSystem, knowsProfile, loadProfiles } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
 import type { LoginRequest, Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
+import { createArrivalBanner } from "../components/ArrivalBanner";
 import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
 import { createComposer, type Draft } from "../components/Composer";
 import { createChip } from "../components/Chip";
@@ -181,7 +183,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const empty = document.createElement("div");
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
-  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element);
+  const banner = createArrivalBanner(me.id);
+  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element, banner.element);
 
   function showState(state: ThreadState): void {
     if (open) open.state = state;
@@ -332,10 +335,69 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   async function refreshThreads(): Promise<void> {
     summaries = await call<ThreadSummary[]>("/api/threads?state=all");
     if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();
-    // エージェントがタグを直したら、開いているスレッドの頭にも映す。
+    // エージェントがタグを直したり、ほかの端末でスレッドを閉じたりしたら、開いているスレッドにも映す。
     const current = open && summaries.find((t) => t.id === open!.id);
-    if (current) showTags(current.tags, current.state);
+    if (current) {
+      showTags(current.tags, current.state);
+      if (current.state !== open!.state) showState(current.state);
+    }
     renderBoard();
+    const arrived = arrivalIn(summaries);
+    if (arrived) announce(arrived);
+  }
+
+  /**
+   * 読み直した一覧を前の一覧と比べ、ほかの参加者の発言が増えたスレッドのうち、いちばん新しいものを返す。
+   * 届いた出来事からでなく一覧の差から求めるので、アプリを背面に置いていた間に届いた発言も、戻ったときに同じように見つかる。
+   */
+  let lastSeqs: Map<string, number> | null = null;
+  function arrivalIn(threads: readonly ThreadSummary[]): ThreadSummary | null {
+    const before = lastSeqs;
+    lastSeqs = new Map(threads.map((t) => [t.id, t.last_seq ?? 0]));
+    if (!before) return null;
+    let newest: ThreadSummary | null = null;
+    for (const t of threads) {
+      if (t.last_author === null || t.last_author === me.id || (t.last_seq ?? 0) <= (before.get(t.id) ?? 0)) continue;
+      if (!newest || t.last_seq! > newest.last_seq!) newest = t;
+    }
+    return newest;
+  }
+
+  /** ほかの参加者の発言が届いたことを、画面の上から降りてくる行で知らせる。見ているスレッドの発言は、投稿の並びに出るので知らせない。 */
+  const tabTitle = document.title;
+  function announce(thread: ThreadSummary): void {
+    const hidden = document.visibilityState === "hidden";
+    if (open?.id === thread.id && !page && !hidden) return;
+    // PCのブラウザで別のタブを見ている間は、タブの題に印を付け、戻るまで残す。
+    if (hidden) document.title = `● ${tabTitle}`;
+    haptic("tick");
+    banner.show(thread, () => {
+      removePage(false);
+      closeOpenSheets();
+      if (sidebar.isOpen()) sidebar.close();
+      go({ view: "thread", id: thread.id, ...(thread.last_seq ? { seq: thread.last_seq } : {}) });
+    });
+  }
+  const clearTabMark = () => {
+    if (document.visibilityState === "visible") document.title = tabTitle;
+  };
+  document.addEventListener("visibilitychange", clearTabMark);
+
+  /** 開いているスレッドの、まだ出していない投稿を読んで末尾へ足す。末尾を見ていなければ、末尾へ送るボタンに点を付ける。 */
+  async function catchUp(): Promise<void> {
+    if (!open) return;
+    const id = open.id;
+    const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${conversation.last()}`);
+    if (open?.id !== id) return;
+    // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
+    if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
+    if (open?.id !== id) return;
+    const fresh = r.posts.filter((p) => p.seq > conversation.last());
+    if (fresh.length === 0) return;
+    const stick = conversation.nearBottom();
+    conversation.append(fresh, stick);
+    if (!stick) toBottom.notify();
+    if (fresh.some((p) => p.author !== me.id && !isSystem(p.author))) haptic("tick");
   }
   const scheduleRefresh = () => {
     window.clearTimeout(refreshTimer);
@@ -359,17 +421,21 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       const reads = await call<Read[]>(`/api/threads/${id}/reads`);
       if (open?.id === id) conversation.setReads(reads);
     }
-    if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) {
-      const id = open.id;
-      const stick = conversation.nearBottom();
-      const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${conversation.last()}`);
-      if (open?.id !== id) return;
-      // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
-      if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
-      conversation.append(r.posts, stick);
-      if (!stick) toBottom.notify();
-    }
+    if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) await catchUp();
     if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
+  });
+  // 出来事を取りこぼしたかもしれないとき（背面から戻った・繋ぎ直した）は、出来事を待たずに読み直す。
+  // 回線が戻りきっていなければ失敗するが、繋ぎ直せたときにもう一度呼ばれるので、誤りは画面に出さない。
+  const stopSync = onSync(() => {
+    const quiet = (e: unknown) => console.warn("resync failed", e);
+    refreshThreads().catch(quiet);
+    refreshPending().catch(quiet);
+    catchUp().catch(quiet);
+    const id = open?.id;
+    if (id)
+      call<Read[]>(`/api/threads/${id}/reads`)
+        .then((reads) => open?.id === id && conversation.setReads(reads))
+        .catch(quiet);
   });
 
   sidebar.bindSwipe(screen, () => !page && !hasOpenSheet() && !confirm.isOpen() && !viewer.isOpen() && !documentViewer.isOpen());
@@ -399,6 +465,10 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     },
     dispose() {
       stop();
+      stopSync();
+      banner.hide();
+      document.removeEventListener("visibilitychange", clearTabMark);
+      document.title = tabTitle;
       removePage(false);
       window.clearTimeout(refreshTimer);
       window.clearInterval(clock);
