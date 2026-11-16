@@ -3,13 +3,13 @@
 import { embedMarkdown, markdownToHtml } from "../article/markdown";
 import type { Yomilo } from "@yomilo/wasm/web";
 import { type PreparedBody, prepareBody } from "../article/prepare";
-import { mentionedNames } from "../../shared/mentions";
+import { sameMentions } from "../../shared/mentions";
 import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
 type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; thread_id: string; name: string; mime: string; blob: Blob };
-type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "requests" };
+type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "requests" };
 type Read = { seq: number; thread_id: string; participant: string; read_at: number };
 type Environment = { id: string; kind: "browser" | "agent" | "api_key"; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
 type LoginRequest = { id: string; kind: "browser" | "agent"; name: string; approved: boolean; created_at: number };
@@ -100,12 +100,8 @@ function addRead(p: Post, participant: string, at = Date.now()) {
   publish({ type: "read", thread_id: p.thread_id });
 }
 
-/** 本文が呼んでいる参加者の名前。本物のサーバーと同じ判定（shared/mentions.ts）を使う。 */
-const mentionsOf = (body: string) =>
-  mentionedNames(body, profiles.filter((p) => p.kind !== "system").map((p) => p.name))
-    .map((n) => n.toLowerCase())
-    .sort()
-    .join("\n");
+/** 呼びかけられる参加者の名前。本物のサーバーと同じく、連携の書き手は含めない。 */
+const callableNames = () => profiles.filter((p) => p.kind !== "system").map((p) => p.name);
 
 const firstBody = (threadId: string) => posts.find((p) => p.thread_id === threadId)?.body.slice(0, 300) ?? null;
 
@@ -204,18 +200,28 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
       return json({ thread: t, posts: posts.filter((p) => p.thread_id === t.id && p.seq > after), reads: reads.filter((r) => r.thread_id === t.id) });
     }
     if (parts[2] === "reads") return json(reads.filter((r) => r.thread_id === t.id));
-    // 投稿の編集。画面の試作のためにデモだけが持ち、本物のサーバーにはまだ無い。断る条件は画面と同じにする。
-    if (parts[2] === "posts" && parts[3] && m === "PATCH") {
+    // 投稿の取得と編集。本物のサーバーと同じ条件・順序・状態の番号で断る。
+    if (parts[2] === "posts" && parts[3] && m === "GET") {
       const p = posts.find((x) => x.thread_id === t.id && x.seq === Number(parts[3]));
-      if (!p || p.author !== ME) return json({ error: "no such post" }, 404);
-      const { body: b } = await body();
-      if (reads.some((r) => r.seq === p.seq)) return json({ error: "already read" }, 409);
-      if (mentionsOf(b) !== mentionsOf(p.body)) return json({ error: "mentions changed" }, 409);
-      p.body = b;
+      return p ? json(p) : json({ error: "no such post" }, 404);
+    }
+    if (parts[2] === "posts" && parts[3] && m === "PATCH") {
+      const { body: next } = await body();
+      if (typeof next !== "string" || !next.trim()) return json({ error: "body is required" }, 400);
+      const p = posts.find((x) => x.thread_id === t.id && x.seq === Number(parts[3]));
+      if (!p) return json({ error: "no such post" }, 404);
+      if (p.author !== ME) return json({ error: "only the owner's own posts can be edited" }, 403);
+      const read = reads.some((r) => r.seq === p.seq);
+      if (!sameMentions(p.body, next, callableNames())) return read ? json({ error: "the post has been read and can no longer be edited" }, 409) : json({ error: "the people mentioned cannot be changed" }, 422);
+      if (read) return json({ error: "the post has been read and can no longer be edited" }, 409);
+      if (t.state === "closed") return json({ error: "the thread is closed" }, 409);
+      p.body = next;
+      publish({ type: "edit", seq: p.seq, thread_id: t.id });
       return json(p);
     }
     if (parts[2] === "posts") {
       const { body: b } = await body();
+      if (!b?.trim()) return json({ error: "body is required" }, 400);
       const p = await addPost(t.id, ME, b);
       scheduleAgentReply(t.id, b);
       return json(p);
