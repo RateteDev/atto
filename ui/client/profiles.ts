@@ -26,6 +26,8 @@ export const knowsProfile = (id: string) => profiles.has(id);
 export const profileOf = (id: string): Profile => profiles.get(id) ?? { id, kind: "agent", name: id, icon_url: null };
 export const displayName = (id: string) => profileOf(id).name;
 export const isHuman = (id: string) => profileOf(id).kind === "owner";
+/** 外の連携からの知らせの書き手。会話の参加者ではない。 */
+export const isSystem = (id: string) => profileOf(id).kind === "system";
 export const agentProfiles = () => [...profiles.values()].filter((p) => p.kind === "agent");
 
 /**
@@ -34,7 +36,7 @@ export const agentProfiles = () => [...profiles.values()].filter((p) => p.kind =
  */
 export function mentionNames(): { name: string; owner: boolean }[] {
   return [...profiles.values()].flatMap((p) =>
-    p.kind === "owner" ? [{ name: p.name, owner: true }, { name: "owner", owner: true }] : [{ name: p.name, owner: false }],
+    p.kind === "owner" ? [{ name: p.name, owner: true }, { name: "owner", owner: true }] : p.kind === "agent" ? [{ name: p.name, owner: false }] : [],
   );
 }
 
@@ -78,6 +80,6 @@ export function createAvatar(id: string): HTMLElement {
     img.src = p.icon_url;
     img.alt = "";
     el.append(img);
-  } else el.append(createIcon(p.kind === "owner" ? "person" : "robot"));
+  } else el.append(createIcon(p.kind === "owner" ? "person" : p.kind === "system" ? "plugin" : "robot"));
   return el;
 }

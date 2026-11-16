@@ -11,7 +11,7 @@ type Attachment = { id: string; thread_id: string; name: string; mime: string; b
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "thread"; id: string; state: string };
 
 const ME = "owner";
-let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" }[] = [];
+let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" | "system" }[] = [];
 export function setProfiles(p: typeof profiles) {
   profiles = p;
 }
