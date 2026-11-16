@@ -34,6 +34,7 @@ import logout from "../assets/icons/logout.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
+import palette from "../assets/icons/palette.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
 import plug from "../assets/icons/plug.svg" with { type: "text" };
@@ -98,6 +99,7 @@ const sources = {
   settings,
   filter,
   tag,
+  palette,
   github: brandGithub,
 } as const;
 

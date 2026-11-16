@@ -14,9 +14,10 @@
   }
 
   html {
-    font-family: Arial, "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    font-family: var(--font-body);
+    font-synthesis-weight: var(--font-synthesis-weight);
     color-scheme: dark;
-    background: var(--color-background);
+    background: var(--fill-background);
     color: var(--color-text);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -66,6 +67,13 @@
  * data-motion は、同じ要素でもう一度流したい動きにTS（client/motion.ts）が付ける。
  */
 @layer design {
+  /* 角の形はテーマが決める。継承しない性質なので、すべての要素に渡す。 */
+  *,
+  *::before,
+  *::after {
+    corner-shape: var(--corner-shape);
+  }
+
   @keyframes rise-in {
     from {
       opacity: 0;
@@ -171,7 +179,7 @@
   }
 
   [data-motion="flash"] {
-    border-radius: 12px;
+    border-radius: min(12px, var(--radius-detail));
     animation: flash 1600ms ease-out;
   }
 

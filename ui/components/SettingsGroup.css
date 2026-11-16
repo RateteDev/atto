@@ -13,13 +13,13 @@
 
   .settings-group-card {
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
   }
 
   /* 行の `border: 0` より後に効くよう、読み込み順でなく詳細度で勝たせる。 */
   .settings-group-card > :not(:first-child) {
-    border-top: 1px solid var(--color-border);
+    border-top: var(--line-surface) solid var(--color-border);
   }
 
   .settings-group-note {
@@ -37,7 +37,7 @@
 
 @layer design {
   .settings-group-card {
-    border-radius: 24px;
+    border-radius: var(--radius-card);
     box-shadow: 0 1px 2px var(--color-card-shadow), 0 8px 24px var(--color-card-shadow);
   }
 }

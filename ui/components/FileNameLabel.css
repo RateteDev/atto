@@ -19,7 +19,7 @@
 
 @layer design {
   .file-name-label {
-    border-radius: 6px;
+    border-radius: min(6px, var(--radius-detail));
     backdrop-filter: blur(4px);
   }
 }

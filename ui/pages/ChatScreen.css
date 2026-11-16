@@ -6,7 +6,7 @@
     height: 100dvh;
     min-height: 15rem;
     padding-inline: var(--inset-left) var(--inset-right);
-    background: var(--color-background);
+    background: var(--fill-background);
     /* 横の動きでWebViewがスクロールを始めると、以後の指の動きを止められずサイドバーを引けない。横へ送れる表やコードは、自分の送りを残す。 */
     touch-action: pan-y;
   }
@@ -91,7 +91,7 @@
     justify-content: center;
     min-height: 48px;
     margin: 0;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     color: var(--color-muted);
     font-size: 1rem;
   }
@@ -99,7 +99,7 @@
 
 @layer design {
   .chat-closed {
-    border-radius: 26px;
+    border-radius: var(--radius-field);
   }
 }
 
@@ -149,7 +149,7 @@
   }
 
   .chat-progress::before {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
     animation: chat-progress-run 1100ms ease-in-out infinite;
   }
 

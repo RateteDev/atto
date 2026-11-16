@@ -21,6 +21,7 @@
     max-width: 78%;
     padding: 0.75rem 1rem;
     background: var(--color-user-message);
+    color: var(--color-user-message-text);
     font-size: 1.125rem;
     line-height: 1.5;
     white-space: pre-wrap;
@@ -33,9 +34,15 @@
   }
 }
 
+@layer structure {
+  .user-message-bubble .mention {
+    color: var(--color-user-message-mention);
+  }
+}
+
 @layer design {
   .user-message-bubble {
-    border-radius: 26px;
+    border-radius: var(--radius-field);
   }
 }
 
@@ -54,7 +61,7 @@
 
 @layer design {
   .user-message-video video {
-    border-radius: 16px;
+    border-radius: var(--radius-tile);
   }
 }
 

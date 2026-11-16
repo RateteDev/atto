@@ -104,7 +104,12 @@ function summaries(state: string) {
 function scheduleAgentReply(threadId: string, body: string) {
   const t = threads.get(threadId);
   if (!t || t.state === "closed") return;
-  const mentioned = AGENTS.filter((a) => body.includes(`@${a}`));
+  // 本物のサーバーと同じく、参加者の名前で呼ばれたかを英字の大小を区別せずに見る。画面が色を付ける呼びかけと、返事をする相手をそろえる。
+  const lower = body.toLowerCase();
+  const mentioned = AGENTS.filter((a) => {
+    const name = profiles.find((p) => p.id === a)?.name ?? a;
+    return lower.includes(`@${name.toLowerCase()}`);
+  });
   const lastAgent = [...posts].reverse().find((p) => p.thread_id === threadId && p.author !== ME)?.author;
   const who = mentioned.length > 0 ? mentioned : [lastAgent ?? "claude-code"];
   who.forEach((agent, i) => {
@@ -221,7 +226,7 @@ export async function seed(diagramPng: string) {
   const t1 = createThread(ME, t0);
   const diagram = { id: newId("at"), thread_id: t1.id, name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
   attachments.set(diagram.id, diagram);
-  await addPost(t1.id, ME, "ADR規約をなくしたいです。\nレビューが重く、真意はやり取りの原文にいちばん残ると考えています。\n@claude-code 目的を分解してください。", t0);
+  await addPost(t1.id, ME, "ADR規約をなくしたいです。\nレビューが重く、真意はやり取りの原文にいちばん残ると考えています。\n@Claude Code 目的を分解してください。", t0);
   await addPost(t1.id, "claude-code", CC_GOALS(`attachments/${diagram.id}/notify.png`), t0 + 4 * min);
   await addPost(t1.id, ME, OWNER_WAIT, t0 + 20 * min);
   await addPost(t1.id, "codex", CODEX_LIMITS, t0 + 26 * min);

@@ -10,7 +10,7 @@
     border: 0;
     background: transparent;
     color: var(--color-text);
-    font-family: ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: 0.875rem;
     line-height: 1.5;
   }

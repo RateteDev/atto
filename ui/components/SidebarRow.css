@@ -63,7 +63,7 @@
   }
 
   .sidebar-row-lamp {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 
   .sidebar-row-main[aria-current="page"] {

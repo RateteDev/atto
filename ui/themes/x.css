@@ -1,0 +1,403 @@
+/*
+ * Xのテーマ。札と影を持たない平らな画面にし、細い線で区切った行・左に顔を置いた投稿・下線の切り替え・青く色づくボタンで描く。
+ * 値は tokens.css と同じ名前を上書きし、値だけでは作れない見た目と動きは、この下の層に data-theme を頭に付けて書く。
+ * 属性は <html> のほか、テーマを選ぶページの札にも付くので、値はすべてを自分で持つ。
+ */
+@layer tokens {
+  /*
+   * 真っ黒の地に灰色の細い線で面を区切り、差し色を青にする。所有者の投稿は吹き出しに入れないので、吹き出しの地を透かす。
+   * 影は付けず、字体は端末の字体にする。
+   */
+  [data-theme="x"] {
+    --color-background: #000;
+    --color-text: #e7e9ea;
+    --color-muted: #71767b;
+    --color-composer: #16181c;
+    --color-border: #2f3336;
+    --color-button: #000;
+    --color-accent: #1d9bf0;
+    --color-on-accent: #fff;
+    --color-focus: #8ecdf8;
+    --color-user-message: transparent;
+    --color-inline-code: #202327;
+    --color-quote-bar: #333639;
+    --color-table-rule: #2f3336;
+    --color-rule: #2f3336;
+    --color-backdrop: rgb(91 112 131 / 40%);
+    --color-sidebar: #000;
+    --color-segment: #2f3336;
+    --color-card-shadow: transparent;
+    --color-thinking-accent: #a48cff;
+    --color-danger: #f4212e;
+    --color-danger-button: #f4212e;
+    --color-dialog: #000;
+    --color-accent-secondary: #e7e9ea;
+    --color-context-cache: var(--color-thinking-accent);
+    --color-context-other: var(--color-accent);
+    --color-context-track: #2f3336;
+    --color-context-card: #16181c;
+    --color-context-shadow: transparent;
+    --color-context-active: rgb(231 233 234 / 10%);
+    --color-note: #1d9bf0;
+    --color-mention: #1d9bf0;
+    --color-user-message-text: var(--color-text);
+    --color-user-message-mention: var(--color-mention);
+    --color-warning: #ffd400;
+    --color-code-block: #16181c;
+    --color-code-block-border: #2f3336;
+    --color-syntax-text: #e7e9ea;
+    --color-syntax-keyword: #6bc9fb;
+    --color-syntax-function: #ffd400;
+    --color-syntax-string: #00ba7c;
+    --color-syntax-comment: #71767b;
+    --color-media-button: rgb(15 20 25 / 75%);
+    --color-media-button-border: rgb(255 255 255 / 15%);
+    --color-text-secondary: #d6d9db;
+    --color-text-tertiary: #71767b;
+    --color-avatar-0: #f91880;
+    --color-avatar-1: #7856ff;
+    --color-avatar-2: #ff7a00;
+    --color-avatar-3: #00ba7c;
+    --color-avatar-4: #1d9bf0;
+    --color-avatar-5: #536471;
+    --color-avatar-owner: #794bc4;
+    --color-preview-label: rgb(15 20 25 / 75%);
+    --color-preview-label-text: #fff;
+    --color-document-paper: #fff;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+    --font-display: var(--font-body);
+    --font-mono: ui-monospace, monospace;
+    --font-synthesis-weight: auto;
+    --radius-round: 999px;
+    --radius-avatar: 50%;
+    --radius-sheet: 16px;
+    --radius-field: 22px;
+    --radius-card: 16px;
+    --radius-block: 16px;
+    --radius-tile: 16px;
+    --radius-detail: 999px;
+    --corner-shape: round;
+    --line-surface: 1px;
+    --fill-background: var(--color-background);
+    --fill-accent: var(--color-accent);
+  }
+}
+
+@layer structure {
+  /* 上に浮かぶボタンの裏に、下の中身を透かしてぼかす帯を敷く。 */
+  [data-theme="x"] .chat-screen::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    height: calc(var(--inset-top) + 3.75rem);
+    border-bottom: 1px solid var(--color-rule);
+    background: color-mix(in srgb, var(--color-background) 65%, transparent);
+    content: "";
+    pointer-events: none;
+  }
+
+  [data-theme="x"] :is(.header-button, .page-header-button) {
+    border: 0;
+    background: transparent;
+  }
+
+  [data-theme="x"] :is(.dashboard-heading h2, .page-header-title, .sidebar-title) {
+    font-weight: 800;
+  }
+
+  [data-theme="x"] .dashboard-heading h2 {
+    font-size: 1.25rem;
+  }
+
+  /* 入口は、白く塗った丸いボタンと、縁だけの丸いボタンにする。 */
+  [data-theme="x"] .dashboard-count {
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    border-color: var(--color-text-tertiary);
+    background: transparent;
+  }
+
+  [data-theme="x"] .dashboard-count[data-state="open"] {
+    --tile-tone: var(--color-background);
+
+    border-color: var(--color-text);
+    background: var(--color-text);
+    color: var(--color-background);
+  }
+
+  [data-theme="x"] .dashboard-count-label {
+    flex: none;
+    color: inherit;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  [data-theme="x"] .dashboard-count-icon > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  [data-theme="x"] .dashboard-count-chevron {
+    display: none;
+  }
+
+  /* 一覧は札に入れず、画面の端から端まで引いた細い線で行を区切る。 */
+  [data-theme="x"] .dashboard-card {
+    margin-inline: -1rem;
+    border: 0;
+    border-block: 1px solid var(--color-rule);
+    background: transparent;
+  }
+
+  [data-theme="x"] .thread-row {
+    align-items: flex-start;
+    padding: 0.75rem 1rem;
+  }
+
+  [data-theme="x"] .thread-row-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  /* 設定の一覧も札に入れず、線だけで区切る。 */
+  [data-theme="x"] .settings-group-card {
+    border: 0;
+    border-block: 1px solid var(--color-rule);
+    background: transparent;
+  }
+
+  [data-theme="x"] .settings-group-card > :not(:first-child) {
+    border-top: 0;
+  }
+
+  [data-theme="x"] .settings-group-title {
+    color: var(--color-text);
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+
+  /* 投稿は、左に顔を置き、細い線で区切って積む。 */
+  [data-theme="x"] .posts {
+    gap: 0;
+  }
+
+  [data-theme="x"] .post {
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--color-rule);
+  }
+
+  [data-theme="x"] .post {
+    position: relative;
+    padding-left: 52px;
+  }
+
+  [data-theme="x"] .post[data-human] .post-head > .avatar {
+    display: inline-grid;
+    position: absolute;
+    top: 0.75rem;
+    left: 0;
+    width: 40px;
+    height: 40px;
+  }
+
+  [data-theme="x"] .post-head {
+    gap: 0.25rem;
+    font-size: 0.9375rem;
+  }
+
+  [data-theme="x"] .post-author {
+    font-weight: 700;
+  }
+
+  [data-theme="x"] .post-author + time::before {
+    margin-right: 0.25rem;
+    content: "·";
+  }
+
+  /* 所有者の投稿も吹き出しに入れず、エージェントの投稿と同じく顔と名前を添えて左から書く。 */
+  [data-theme="x"] .post[data-human="true"] .post-head {
+    justify-content: flex-start;
+  }
+
+  [data-theme="x"] .post[data-human="true"] .post-head > .post-author {
+    display: inline;
+  }
+
+  [data-theme="x"] .user-message {
+    align-items: flex-start;
+  }
+
+  [data-theme="x"] .user-message-attachments {
+    justify-content: flex-start;
+  }
+
+  [data-theme="x"] .user-message-bubble {
+    max-width: 100%;
+    padding: 0;
+    font-size: 1.0625rem;
+  }
+
+  /* 入力欄は札にせず、上に細い線を1本引いて地にそのまま書く。添付のボタンと文字の位置の印は青にし、送るボタンは横長の丸いボタンにする。 */
+  [data-theme="x"] .composer {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    border: 0;
+    border-top: 1px solid var(--color-rule);
+    background: transparent;
+  }
+
+  [data-theme="x"] .composer:focus-within {
+    border-color: var(--color-rule);
+  }
+
+  [data-theme="x"] .composer-field > textarea.composer-input {
+    caret-color: var(--color-accent);
+  }
+
+  [data-theme="x"] .composer-submit {
+    width: 64px;
+    height: 36px;
+  }
+
+  [data-theme="x"] .composer-tools .icon-button {
+    color: var(--color-accent);
+  }
+
+  [data-theme="x"] .composer-submit:disabled {
+    background: color-mix(in srgb, var(--color-accent) 50%, var(--color-background));
+    color: color-mix(in srgb, var(--color-on-accent) 50%, var(--color-background));
+  }
+
+  /* 切り替えは、選んだ題の下に青い線を引く。 */
+  [data-theme="x"] .segmented {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--color-rule);
+    background: transparent;
+  }
+
+  [data-theme="x"] .segmented::before {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: calc(100% / var(--segment-count));
+    height: 4px;
+    background: linear-gradient(var(--color-accent), var(--color-accent)) center / 56px 100% no-repeat;
+    translate: calc(var(--segment-index, 0) * 100%) 0;
+  }
+
+  [data-theme="x"] .segmented-item {
+    min-height: 52px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  [data-theme="x"] .segmented-item[aria-selected="true"] {
+    font-weight: 700;
+  }
+
+  [data-theme="x"] .sidebar-drawer {
+    border-right: 1px solid var(--color-rule);
+  }
+
+  [data-theme="x"] .sidebar-row-main {
+    gap: 1.25rem;
+    font-size: 1.25rem;
+    font-weight: 400;
+  }
+
+  [data-theme="x"] .sidebar-row-main > svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  [data-theme="x"] .sidebar-row-main[aria-current="page"] {
+    font-weight: 700;
+  }
+
+  [data-theme="x"] .sidebar-row-main[aria-current="page"] > svg {
+    stroke-width: 2.6;
+  }
+}
+
+@layer design {
+  /* 届いた投稿は、青い地を薄く敷いてから消す。 */
+  @keyframes x-arrive {
+    from {
+      background-color: color-mix(in srgb, var(--color-accent) 18%, transparent);
+      opacity: 0;
+    }
+
+    12% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes x-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  [data-theme="x"] .chat-screen::before {
+    backdrop-filter: blur(12px);
+  }
+
+  [data-theme="x"] :is(.header-button, .page-header-button) {
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  [data-theme="x"] :is(.dashboard-card, .settings-group-card, .segmented, .segmented-item, .composer) {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  [data-theme="x"] .segmented::before {
+    border-radius: 0;
+    transition: translate 180ms var(--ease-out);
+  }
+
+  /* 面は持ち上げずに、短く薄れて出る。 */
+  [data-theme="x"] [data-motion="rise"],
+  [data-theme="x"] .chat-board > * > :not(.thread-list-new) {
+    animation: x-fade 160ms ease-out backwards;
+  }
+
+  [data-theme="x"] .post[data-motion="rise"] {
+    animation: x-arrive 1400ms ease-out backwards;
+  }
+
+  [data-theme="x"] .sidebar-row-main[aria-current="page"] {
+    background: transparent;
+  }
+
+  [data-theme="x"] .thread-list-new {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--color-text) 22%, transparent);
+  }
+
+  /* アイコンのボタンは、指すと青く色づき、丸い地が青く透ける。 */
+  [data-theme="x"] .icon-button {
+    transition: background-color var(--motion-quick) ease-out, color var(--motion-quick) ease-out;
+  }
+
+  [data-theme="x"] .icon-button:not(.composer-submit, .thread-list-new):active {
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    color: var(--color-accent);
+  }
+
+  @media (hover: hover) {
+    [data-theme="x"] .icon-button:not(.composer-submit, .thread-list-new):hover {
+      background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+      color: var(--color-accent);
+    }
+
+    [data-theme="x"] .sidebar-row-main:hover:not(:active, [aria-current="page"]) {
+      border-radius: var(--radius-round);
+      background: color-mix(in srgb, var(--color-text) 10%, transparent);
+    }
+  }
+}

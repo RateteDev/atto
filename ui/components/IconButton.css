@@ -20,6 +20,6 @@
 
 @layer design {
   .icon-button {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 }

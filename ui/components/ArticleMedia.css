@@ -219,18 +219,18 @@
   .svg-figure-stage,
   .markdown-content .url-card,
   .markdown-content .tweet-card {
-    border-radius: 16px;
+    border-radius: var(--radius-tile);
   }
 
   .figure-zoom,
   .tweet-card__avatar,
   .tweet-card__quote-avatar,
   .tweet-card__play {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 
   .tweet-card__quote,
   .tweet-card__media-item {
-    border-radius: 12px;
+    border-radius: min(12px, var(--radius-detail));
   }
 }
