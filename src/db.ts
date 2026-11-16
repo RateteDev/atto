@@ -140,15 +140,27 @@ export async function latestSeq(db: D1Database): Promise<number> {
 // 書き手の種類も添え、連携からの知らせ（system）を参加者の発言と見分けられるようにする。
 const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
 
-// 参加者を@今の名前で呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。
+// 投稿 post が参加者 who を@今の名前で呼んでいるか。自分への呼びかけは数えない。
+// 待つ道具で起こす相手と、連携へ知らせる呼ばれた名前を、同じ判定で決める。
+const calls = (post: string, who: string) => `${post}.author != ${who}.id AND ${post}.body LIKE '%@' || ${who}.name || '%'`;
+
+// 参加者を呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。
 export type Mention = { seq: number; thread_id: string };
 export async function mentionsFor(db: D1Database, me: string, after: number, threadId?: string): Promise<Mention[]> {
   const stmt = db.prepare(
-    `SELECT p.seq, p.thread_id FROM posts p
-     WHERE p.seq > ?1 AND p.author != ?2 AND ${spoken("p")} AND p.body LIKE '%@' || (SELECT name FROM participants WHERE id = ?2) || '%' ${threadId ? "AND p.thread_id = ?3" : ""}
+    `SELECT p.seq, p.thread_id FROM posts p JOIN participants m ON m.id = ?2
+     WHERE p.seq > ?1 AND ${spoken("p")} AND ${calls("p", "m")} ${threadId ? "AND p.thread_id = ?3" : ""}
      ORDER BY p.seq LIMIT 50`,
   );
   return (await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Mention>()).results;
+}
+
+/** 投稿が呼んでいる参加者の今の名前。連携からの知らせの書き手は待たないので含めない。 */
+export async function calledNames(db: D1Database, seq: number): Promise<string[]> {
+  const r = await db.prepare(
+    `SELECT m.name FROM posts p JOIN participants m ON m.kind != 'system' AND ${calls("p", "m")} WHERE p.seq = ? ORDER BY m.name`,
+  ).bind(seq).all<{ name: string }>();
+  return r.results.map((row) => row.name);
 }
 
 // 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
