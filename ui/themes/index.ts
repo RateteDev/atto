@@ -23,7 +23,7 @@ export const THEMES: readonly Theme[] = [
     fonts: "https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap",
     start: startGameEffects,
   },
-  { id: "pixel", label: "ドット", fonts: "https://fonts.googleapis.com/css2?family=DotGothic16&display=swap", start: startPixelEffects },
+  { id: "pixel", label: "ドット", fonts: "https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@500;700&display=swap", start: startPixelEffects },
   { id: "x", label: "X" },
 ];
 

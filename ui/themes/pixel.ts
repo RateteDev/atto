@@ -1,8 +1,11 @@
-// ドットのテーマの演出。開いている間に届いたエージェントの投稿を、1文字ずつ打ち出す。
+// ドットのテーマの演出。開いている間に届いたエージェントの投稿を1文字ずつ打ち出し、押した場所から粒を跳ねさせる。
 
 const TICK_MILLISECONDS = 28;
 /** 長い投稿でも、打ち終わるまでの時間をこの長さまでに収める。 */
 const LONGEST_MILLISECONDS = 2400;
+
+const DUST_PIECES = 7;
+const DUST_LIFE_MILLISECONDS = 560;
 
 type Typing = { finish: () => void };
 
@@ -64,7 +67,29 @@ export function startPixelEffects(): () => void {
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
+
+  /** 押した場所から、粒を跳ね上げて落とす。見た目は pixel.css の .pixel-dust が持つ。 */
+  function dust(event: PointerEvent): void {
+    if (reduced.matches) return;
+    const origin = document.createElement("div");
+    origin.className = "pixel-dust";
+    origin.style.left = `${event.clientX}px`;
+    origin.style.top = `${event.clientY}px`;
+    for (let i = 0; i < DUST_PIECES; i++) {
+      const piece = document.createElement("span");
+      piece.style.setProperty("--dust-x", `${Math.round((Math.random() - 0.5) * 72)}px`);
+      piece.style.setProperty("--dust-up", `${-Math.round(14 + Math.random() * 26)}px`);
+      piece.style.setProperty("--dust-down", `${Math.round(24 + Math.random() * 30)}px`);
+      piece.append(document.createElement("i"));
+      origin.append(piece);
+    }
+    document.body.append(origin);
+    window.setTimeout(() => origin.remove(), DUST_LIFE_MILLISECONDS);
+  }
+  document.addEventListener("pointerdown", dust, { capture: true, passive: true });
   return () => {
+    document.removeEventListener("pointerdown", dust, { capture: true });
+    for (const left of document.querySelectorAll(".pixel-dust")) left.remove();
     observer.disconnect();
     for (const entry of typing) entry.finish();
     typing.clear();

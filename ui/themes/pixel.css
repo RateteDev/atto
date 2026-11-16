@@ -1,100 +1,117 @@
 /*
- * ドットのテーマ。黒い画面と白い太い縁の箱の世界を、赤いハートの指し示し・コマ送りの動き・1文字ずつ打ち出す台詞で描く。
+ * ドットのテーマ。夕暮れの空と尾根の影の上に、厚みのある板の面を置き、昇る火の粉・揺らぐランタンの明かり・コマ送りの動きで描く。
  * 値は tokens.css と同じ名前を上書きし、値だけでは作れない見た目と動きは、この下の層に data-theme を頭に付けて書く。
  * 属性は <html> のほか、テーマを選ぶページの札にも付くので、値はすべてを自分で持つ。
  */
 @layer tokens {
   /*
-   * 真っ黒の地に白い太い縁の箱を置き、選んだものと差し色を黄色にする。
-   * 角は立て、影は付けず、字体はドットの字体にする。太い字体を持たないので、太字を機械的に太らせない。
+   * 藍と紫の暗い地に、青みの灰色の板・金色の差し色・羊皮紙の色の吹き出しを置く。
+   * 色は少ない数に絞り、影はぼかさずに濃い色を下へずらして重ねる。
    */
   [data-theme="pixel"] {
-    --color-background: #000;
-    --color-text: #fff;
-    --color-muted: #b4b4b4;
-    --color-composer: #000;
-    --color-border: #fff;
-    --color-button: #000;
-    --color-accent: #ff0;
-    --color-on-accent: #000;
-    --color-focus: #ff0;
-    --color-user-message: #fff;
-    --color-inline-code: #2a2a2a;
-    --color-quote-bar: #fff;
-    --color-table-rule: #555;
-    --color-rule: #555;
-    --color-backdrop: rgb(0 0 0 / 70%);
-    --color-sidebar: #000;
-    --color-segment: #444;
+    --color-background: #181425;
+    --color-text: #e8ecf4;
+    --color-muted: #8b9bb4;
+    --color-composer: #262b44;
+    --color-border: #5a6988;
+    --color-button: #3a4466;
+    --color-accent: #feae34;
+    --color-on-accent: #3e2731;
+    --color-focus: #fee761;
+    --color-user-message: #e8b796;
+    --color-inline-code: #3a4466;
+    --color-quote-bar: #5a6988;
+    --color-table-rule: #3a4466;
+    --color-rule: #3a4466;
+    --color-backdrop: rgb(14 11 23 / 72%);
+    --color-sidebar: #262b44;
+    --color-segment: #5a6988;
     --color-card-shadow: transparent;
-    --color-thinking-accent: #e36be6;
-    --color-danger: #ff3030;
-    --color-danger-button: #c00000;
-    --color-dialog: #000;
-    --color-accent-secondary: #ff7f27;
+    --color-thinking-accent: #d77bba;
+    --color-danger: #f2555d;
+    --color-danger-button: #a22633;
+    --color-dialog: #262b44;
+    --color-accent-secondary: #fee761;
     --color-context-cache: var(--color-thinking-accent);
     --color-context-other: var(--color-accent-secondary);
-    --color-context-track: #444;
-    --color-context-card: #000;
+    --color-context-track: #3a4466;
+    --color-context-card: #262b44;
     --color-context-shadow: transparent;
-    --color-context-active: rgb(255 255 255 / 14%);
-    --color-note: #42fcff;
-    --color-mention: #42fcff;
-    --color-user-message-text: #000;
-    --color-user-message-mention: #0050b4;
-    --color-warning: #fca600;
-    --color-code-block: #000;
-    --color-code-block-border: #8a8a8a;
-    --color-syntax-text: #fff;
-    --color-syntax-keyword: #42fcff;
-    --color-syntax-function: #ff0;
-    --color-syntax-string: #5fd35f;
-    --color-syntax-comment: #8a8a8a;
-    --color-media-button: rgb(0 0 0 / 60%);
-    --color-media-button-border: #fff;
-    --color-text-secondary: #e0e0e0;
-    --color-text-tertiary: #8a8a8a;
-    --color-avatar-0: #c00000;
-    --color-avatar-1: #007a00;
-    --color-avatar-2: #a86a00;
-    --color-avatar-3: #0060b0;
-    --color-avatar-4: #9a2a9e;
-    --color-avatar-5: #008a8a;
-    --color-avatar-owner: #c05a00;
-    --color-preview-label: rgb(0 0 0 / 70%);
+    --color-context-active: rgb(192 203 220 / 12%);
+    --color-note: #2ce8f5;
+    --color-mention: #2ce8f5;
+    --color-user-message-text: #3e2731;
+    --color-user-message-mention: #124e89;
+    --color-warning: #feae34;
+    --color-code-block: #13101d;
+    --color-code-block-border: #3a4466;
+    --color-syntax-text: #c0cbdc;
+    --color-syntax-keyword: #2ce8f5;
+    --color-syntax-function: #fee761;
+    --color-syntax-string: #63c74d;
+    --color-syntax-comment: #8b9bb4;
+    --color-media-button: rgb(24 20 37 / 70%);
+    --color-media-button-border: #5a6988;
+    --color-text-secondary: #c0cbdc;
+    --color-text-tertiary: #7f8fad;
+    --color-avatar-0: #733e39;
+    --color-avatar-1: #3e8948;
+    --color-avatar-2: #b86f50;
+    --color-avatar-3: #124e89;
+    --color-avatar-4: #68386c;
+    --color-avatar-5: #265c42;
+    --color-avatar-owner: #b55088;
+    --color-preview-label: rgb(14 11 23 / 70%);
     --color-preview-label-text: #fff;
     --color-document-paper: #fff;
     --font-body: "DotGothic16", Arial, "Noto Sans", "Noto Sans CJK JP", sans-serif;
-    --font-display: var(--font-body);
+    --font-display: "Pixelify Sans", "DotGothic16", Arial, "Noto Sans CJK JP", sans-serif;
     --font-mono: ui-monospace, monospace;
     --font-synthesis-weight: none;
-    --radius-round: 0px;
-    --radius-avatar: 0px;
-    --radius-sheet: 0px;
-    --radius-field: 0px;
-    --radius-card: 0px;
-    --radius-block: 0px;
-    --radius-tile: 0px;
-    --radius-detail: 0px;
-    --corner-shape: round;
+    --radius-round: 6px;
+    --radius-avatar: 4px;
+    --radius-sheet: 6px;
+    --radius-field: 4px;
+    --radius-card: 4px;
+    --radius-block: 4px;
+    --radius-tile: 4px;
+    --radius-detail: 2px;
+    /* 角は丸めずに、ドット1つ分を欠いた段にする。 */
+    --corner-shape: notch;
     --line-surface: 2px;
-    --fill-background: var(--color-background);
+    /* 夕暮れの空を4段の色で塗り、段の境目を市松の点でつなぐ。上の端にだけ星を散らし、下に尾根と木立の影を置く。 */
+    --fill-background:
+      var(--pixel-ridge) left bottom / 256px 80px repeat-x,
+      var(--pixel-stars) 0 0 / 180px 180px repeat-x,
+      var(--pixel-dither-1) 0 30% / 4px 4px repeat-x,
+      var(--pixel-dither-2) 0 55% / 4px 4px repeat-x,
+      var(--pixel-dither-3) 0 78% / 4px 4px repeat-x,
+      linear-gradient(#181425 30%, #1e1930 30% 55%, #25203f 55% 78%, #2d274d 78%);
     --fill-accent: var(--color-accent);
     /* 動きは滑らかにつながず、数コマで切り替える。 */
     --ease-out: steps(4, end);
     --ease-settle: steps(3, end);
-    /* 選んでいるものを指す赤いハートと、待っている印の星。ドットの絵として持つ。 */
-    --pixel-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23f00' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E");
-    --pixel-heart-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='18' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23f00' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E");
-    --pixel-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff0' d='M3 0h1v2h1v1h2v1H5v1H4v2H3V5H2V4H0V3h2V2h1z'/%3E%3C/svg%3E");
+    /* 部品の下に落とす濃い影と、面の上の縁に入れる明るい線。厚みのある板に見せる。 */
+    --pixel-ink: #0e0b17;
+    --pixel-shine: #7786a3;
+    --pixel-leaf: #3e8948;
+    --pixel-leaf-light: #63c74d;
+    --pixel-paper-edge: #b86f50;
+    --pixel-ridge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='40' viewBox='0 0 128 40' shape-rendering='crispEdges'%3E%3Cpath fill='%23221d3a' d='M0 40V24h8v-4h8v-4h12v4h8v4h12v-8h8v-4h8v-4h8v4h8v8h12v4h8v-4h8v8h12v16z'/%3E%3Cpath fill='%23120f1c' d='M0 40V34h12v-2h10v2h14v-4h6v-6h4v6h6v4h16v-2h12v2h10v-6h4v-4h4v4h4v6h14v-2h12v8z'/%3E%3C/svg%3E");
+    --pixel-stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180' shape-rendering='crispEdges'%3E%3Crect x='12' y='20' width='2' height='2' fill='%23ffffff' fill-opacity='0.7'/%3E%3Crect x='70' y='8' width='2' height='2' fill='%23c0cbdc' fill-opacity='0.5'/%3E%3Crect x='130' y='44' width='2' height='2' fill='%23ffffff' fill-opacity='0.6'/%3E%3Crect x='40' y='90' width='2' height='2' fill='%232ce8f5' fill-opacity='0.5'/%3E%3Crect x='100' y='120' width='2' height='2' fill='%23ffffff' fill-opacity='0.45'/%3E%3Crect x='160' y='150' width='2' height='2' fill='%23c0cbdc' fill-opacity='0.5'/%3E%3Crect x='20' y='160' width='2' height='2' fill='%23fee761' fill-opacity='0.5'/%3E%3Crect x='150' y='96' width='4' height='4' fill='%23ffffff' fill-opacity='0.25'/%3E%3C/svg%3E");
+    --pixel-embers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200' shape-rendering='crispEdges'%3E%3Crect x='20' y='30' width='4' height='4' fill='%23f77622' fill-opacity='0.75'/%3E%3Crect x='24' y='22' width='2' height='2' fill='%23feae34' fill-opacity='0.8'/%3E%3Crect x='110' y='70' width='2' height='2' fill='%23fee761' fill-opacity='0.8'/%3E%3Crect x='70' y='140' width='2' height='2' fill='%23feae34' fill-opacity='0.75'/%3E%3Crect x='40' y='180' width='4' height='4' fill='%23feae34' fill-opacity='0.55'/%3E%3C/svg%3E");
+    --pixel-dither-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%231e1930'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%231e1930'/%3E%3C/svg%3E");
+    --pixel-dither-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%2325203f'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%2325203f'/%3E%3C/svg%3E");
+    --pixel-dither-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%232d274d'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%232d274d'/%3E%3C/svg%3E");
+    --pixel-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='22' viewBox='0 0 16 22' shape-rendering='crispEdges' %3E%3Cpath fill='%230e0b17' d='M0 0h2v2h2v2h2v2h2v2h2v2h2v2h2v2h-6v2h2v4h-2v2h-4v-2h-2v-4h-2v2H0z'/%3E%3Cpath fill='%23ffffff' d='M2 2h2v2h2v2h2v2h2v2h2v2h-6v2h2v4h-2v-4h-2v-2H4v2H2z'/%3E%3C/svg%3E");
   }
 }
 
 @layer structure {
-  /* PCでは、指し示す印を赤いハートにする。 */
+  /* PCでは、指し示す印をドットの矢印にする。 */
   [data-theme="pixel"],
   [data-theme="pixel"] button {
-    cursor: var(--pixel-heart-cursor) 10 9, auto;
+    cursor: var(--pixel-cursor) 1 1, auto;
   }
 
   /* アイコンの線は角を丸めず、にじませずに描く。本文の図には当てない。 */
@@ -105,124 +122,112 @@
     shape-rendering: crispEdges;
   }
 
-  [data-theme="pixel"] :is(.sidebar-title, .page-header-title) {
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
+  /* 回る輪は、角を欠くと形が崩れるので丸のままにする。 */
+  [data-theme="pixel"] [data-spinning]::before {
+    corner-shape: round;
   }
 
-  [data-theme="pixel"] :is(.dashboard-count-label, .segmented-item) {
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  /* 地の上を昇る火の粉と、左上のランタンの明かりを、画面の中身の下に重ねる。 */
+  [data-theme="pixel"] .chat-screen {
+    isolation: isolate;
+    overflow: hidden;
   }
 
-  /* 入口のタイルは、縁と文字を橙にした命令のボタンにする。選ぶと黄色になり、アイコンがハートに替わる。 */
-  [data-theme="pixel"] .dashboard-count {
-    border: 3px solid var(--color-accent-secondary);
+  [data-theme="pixel"] .chat-screen::before,
+  [data-theme="pixel"] .chat-screen::after {
+    position: absolute;
+    z-index: -1;
+    content: "";
+    pointer-events: none;
+  }
+
+  [data-theme="pixel"] .chat-screen::before {
+    inset: 0 0 -200px;
+    background: var(--pixel-embers) 0 0 / 200px 200px;
+    opacity: 0.55;
+  }
+
+  /* 明かりはぼかさず、濃さの違う3つの輪で描く。 */
+  [data-theme="pixel"] .chat-screen::after {
+    top: -140px;
+    left: -140px;
+    width: 420px;
+    height: 420px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--color-accent) 13%, transparent) 26%,
+      color-mix(in srgb, var(--color-accent) 7%, transparent) 26% 44%,
+      color-mix(in srgb, var(--color-accent) 3%, transparent) 44% 62%,
+      transparent 62%
+    );
+  }
+
+  /* 題の文字は、濃い色を下に1つずらして重ね、板から浮かせる。細い字をふちどると潰れる。 */
+  [data-theme="pixel"] :is(.sidebar-title, .page-header-title, .dashboard-heading h2, .dashboard-count-label) {
+    font-family: var(--font-display);
+    letter-spacing: 0.06em;
+    text-shadow: 0 2px 0 var(--pixel-ink);
+  }
+
+  [data-theme="pixel"] .sidebar-title {
+    color: var(--color-accent);
+    font-size: 1.75rem;
+  }
+
+  [data-theme="pixel"] .dashboard-heading h2 {
     color: var(--color-accent-secondary);
   }
 
-  [data-theme="pixel"] .dashboard-count :is(.dashboard-count-label, .dashboard-count-icon) {
-    color: inherit;
+  /* 入口のタイルは厚みのあるボタンにし、開いているほうを草の緑で塗る。 */
+  [data-theme="pixel"] .dashboard-count[data-state="open"] {
+    --tile-tone: var(--color-text);
+
+    border-color: var(--pixel-leaf-light);
+    background: var(--pixel-leaf);
+  }
+
+  [data-theme="pixel"] .dashboard-count[data-state="closed"] {
+    --tile-tone: var(--color-text-secondary);
+
+    background: var(--color-button);
   }
 
   [data-theme="pixel"] .dashboard-count-chevron {
-    display: none;
+    color: var(--color-text-secondary);
   }
 
-  [data-theme="pixel"] .dashboard-count:is(:active, :focus-visible) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  [data-theme="pixel"] .dashboard-count:is(:active, :focus-visible) .dashboard-count-icon > svg,
-  [data-theme="pixel"] .sidebar-row-main:is([aria-current="page"], :active, :focus-visible) > svg {
-    display: none;
-  }
-
-  [data-theme="pixel"] .dashboard-count:is(:active, :focus-visible) .dashboard-count-icon::before,
-  [data-theme="pixel"] .sidebar-row-main:is([aria-current="page"], :active, :focus-visible)::before {
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    background: var(--pixel-heart) center / 21px 18px no-repeat;
-    content: "";
-  }
-
-  [data-theme="pixel"] .sidebar-row-main:is([aria-current="page"], :active, :focus-visible) {
-    color: var(--color-accent);
-  }
-
-  [data-theme="pixel"] .sidebar-drawer {
-    border-right: 3px solid var(--color-border);
-  }
-
-  /* 行を選ぶと、左端にハートが出て、題が黄色になる。 */
-  [data-theme="pixel"] .thread-row {
-    position: relative;
-  }
-
-  [data-theme="pixel"] .thread-row:is(:active, :focus-visible)::before {
-    position: absolute;
-    top: 50%;
-    left: 1px;
-    width: 14px;
-    height: 12px;
-    margin-top: -6px;
-    background: var(--pixel-heart) center / contain no-repeat;
-    content: "";
+  /* 一覧の行は点線で区切り、指すと地が明るくなって題が金色になる。 */
+  [data-theme="pixel"] .dashboard-card > :not(:first-child) {
+    border-top: 2px dotted var(--color-rule);
   }
 
   [data-theme="pixel"] .thread-row:is(:active, :focus-visible) .thread-row-title,
   [data-theme="pixel"] button.settings-row:is(:active, :focus-visible) .settings-row-label {
-    color: var(--color-accent);
+    color: var(--color-accent-secondary);
   }
 
-  /* 返事を待っている印は、瞬く星にする。 */
-  [data-theme="pixel"] .thread-row-mark[data-mark="waiting"] > svg {
-    display: none;
+  [data-theme="pixel"] .sidebar-drawer {
+    border-right: 4px solid var(--pixel-ink);
   }
 
-  [data-theme="pixel"] .thread-row-mark[data-mark="waiting"]::before {
-    width: 21px;
-    height: 21px;
-    background: var(--pixel-star) center / contain no-repeat;
-    content: "";
+  [data-theme="pixel"] .sidebar-row-main[aria-current="page"] {
+    border-left: 4px solid var(--color-accent);
+    color: var(--color-accent-secondary);
   }
 
-  [data-theme="pixel"] .dashboard-heading-icon > svg {
-    display: none;
-  }
-
-  [data-theme="pixel"] .dashboard-heading-icon::before {
-    width: 21px;
-    height: 21px;
-    background: var(--pixel-star) center / contain no-repeat;
-    content: "";
-  }
-
-  /* エージェントの投稿は、白い太い縁の台詞の箱に入れ、段落の頭に印を付ける。 */
-  [data-theme="pixel"] .post[data-human="false"] {
-    padding: 0.875rem 0.875rem 0.75rem;
-    border: 3px solid var(--color-border);
-  }
-
-  [data-theme="pixel"] .post[data-human="false"] .article-body > p {
-    padding-left: 1.5em;
-    text-indent: -1.5em;
-  }
-
-  [data-theme="pixel"] .post[data-human="false"] .article-body > p::before {
-    content: "＊ ";
-  }
-
-  [data-theme="pixel"] .post[data-human="false"] .article-body > p > * {
-    text-indent: 0;
+  /* 書き手の名前は金色にして、濃い色を1つ下にずらして重ねる。 */
+  [data-theme="pixel"] .post-author {
+    letter-spacing: 0.04em;
+    text-shadow: 0 2px 0 var(--pixel-ink);
   }
 
   [data-theme="pixel"] .post-head .avatar {
-    width: 36px;
-    height: 36px;
-    border: 2px solid var(--color-border);
+    width: 32px;
+    height: 32px;
+  }
+
+  [data-theme="pixel"] .composer:focus-within {
+    border-color: var(--color-accent);
   }
 
   /* まだ打ち出していない文字。場所は取らせたまま隠す（pixel.ts）。 */
@@ -230,26 +235,19 @@
     visibility: hidden;
   }
 
-  [data-theme="pixel"] .composer {
-    border-width: 3px;
-  }
-
-  [data-theme="pixel"] .composer:focus-within {
-    border-color: var(--color-accent);
-  }
-
-  /* 押している間は縮めずに、地と文字の色を入れ替える。 */
+  /* 押している間は縮めずに、板を影の分だけ沈める。 */
   [data-theme="pixel"] .pressable:active:not(:disabled) {
     scale: 1;
   }
 
-  [data-theme="pixel"] :is(.header-button, .page-header-button, .composer-button):active {
-    background: var(--color-text);
-    color: var(--color-background);
+  /* 読み込みの線は、四角を並べた目盛りにする。 */
+  [data-theme="pixel"] .chat-progress::before {
+    width: 48%;
+    background: repeating-linear-gradient(90deg, var(--color-accent) 0 8px, transparent 8px 12px);
   }
 
   [data-theme="pixel"] .segmented-item[aria-selected="true"] {
-    color: var(--color-accent);
+    color: var(--color-accent-secondary);
   }
 
   [data-theme="pixel"] ::selection {
@@ -257,84 +255,168 @@
     color: var(--color-on-accent);
   }
 
+  /* 押した場所から跳ねて落ちる粒。置く場所と飛ぶ先は pixel.ts が決める。外側が横へ、内側が縦へ動く。 */
+  .pixel-dust {
+    position: fixed;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .pixel-dust > span,
+  .pixel-dust > span > i {
+    position: absolute;
+    display: block;
+  }
+
+  .pixel-dust > span > i {
+    width: 4px;
+    height: 4px;
+    margin: -2px;
+    background: var(--color-accent);
+  }
+
+  .pixel-dust > span:nth-child(3n + 1) > i {
+    background: var(--color-accent-secondary);
+  }
+
+  .pixel-dust > span:nth-child(3n + 2) > i {
+    background: var(--color-text);
+  }
+
   @media (hover: hover) {
-    [data-theme="pixel"] .dashboard-count:hover {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-    }
-
-    [data-theme="pixel"] .dashboard-count:hover .dashboard-count-icon > svg,
-    [data-theme="pixel"] .sidebar-row-main:hover > svg {
-      display: none;
-    }
-
-    [data-theme="pixel"] .dashboard-count:hover .dashboard-count-icon::before,
-    [data-theme="pixel"] .sidebar-row-main:hover::before {
-      flex-shrink: 0;
-      width: 24px;
-      height: 24px;
-      background: var(--pixel-heart) center / 21px 18px no-repeat;
-      content: "";
-    }
-
-    [data-theme="pixel"] .sidebar-row-main:hover {
-      color: var(--color-accent);
-    }
-
-    [data-theme="pixel"] .thread-row:hover::before {
-      position: absolute;
-      top: 50%;
-      left: 1px;
-      width: 14px;
-      height: 12px;
-      margin-top: -6px;
-      background: var(--pixel-heart) center / contain no-repeat;
-      content: "";
-    }
-
     [data-theme="pixel"] .thread-row:hover .thread-row-title,
     [data-theme="pixel"] button.settings-row:hover .settings-row-label {
-      color: var(--color-accent);
+      color: var(--color-accent-secondary);
     }
   }
 }
 
 @layer design {
-  @keyframes pixel-twinkle {
-    50% {
-      opacity: 0.35;
-      scale: 0.7;
+  @keyframes pixel-embers {
+    to {
+      translate: 0 -200px;
     }
   }
 
-  /* 画面や面は滑らせずに、数コマで明るくなって出る。 */
+  /* ランタンの明かりは、ときどき弱まって揺らぐ。 */
+  @keyframes pixel-flicker {
+    from,
+    42%,
+    58%,
+    to {
+      opacity: 1;
+    }
+
+    46% {
+      opacity: 0.72;
+    }
+
+    52% {
+      opacity: 0.9;
+    }
+
+    84% {
+      opacity: 0.8;
+    }
+  }
+
   @keyframes pixel-in {
     from {
       opacity: 0;
     }
   }
 
-  @keyframes pixel-beat {
+  @keyframes pixel-bob {
     50% {
-      scale: 1.25;
+      translate: 0 -2px;
     }
   }
 
-  [data-theme="pixel"] :is(.thread-row-mark[data-mark="waiting"], .dashboard-heading-icon)::before {
-    animation: pixel-twinkle 900ms steps(2, jump-none) infinite;
+  @keyframes pixel-dust-x {
+    to {
+      translate: var(--dust-x) 0;
+    }
   }
 
-  [data-theme="pixel"] .sidebar-row-main[aria-current="page"]::before {
-    animation: pixel-beat 800ms steps(2, jump-none) infinite;
+  @keyframes pixel-dust-y {
+    35% {
+      translate: 0 var(--dust-up);
+    }
+
+    80% {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+      translate: 0 var(--dust-down);
+    }
   }
 
-  [data-theme="pixel"] [data-motion]:is([data-motion="fade"], [data-motion="forward"], [data-motion="back"], [data-motion="pop"]),
+  [data-theme="pixel"] .chat-screen::before {
+    animation: pixel-embers 16s steps(100, end) infinite;
+  }
+
+  [data-theme="pixel"] .chat-screen::after {
+    animation: pixel-flicker 3.2s steps(1, end) infinite;
+  }
+
+  /* 面は厚みのある板にする。上の縁に明るい線を入れ、下に濃い影を落とす。 */
+  [data-theme="pixel"] :is(.dashboard-card, .settings-group-card, .composer, .segmented, .chat-closed, .theme-option) {
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--pixel-shine) 45%, transparent), 0 4px 0 var(--pixel-ink);
+  }
+
+  /* 押せる部品は、押すと影の分だけ沈む。 */
+  [data-theme="pixel"] :is(.header-button, .page-header-button, .dashboard-count, .composer-submit:not(:disabled), .thread-list-new, .scroll-to-bottom) {
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 28%, transparent), 0 4px 0 var(--pixel-ink);
+    backdrop-filter: none;
+    transition: translate 80ms steps(2, end), box-shadow 80ms steps(2, end);
+  }
+
+  [data-theme="pixel"] :is(.header-button, .page-header-button, .dashboard-count, .composer-submit, .thread-list-new, .scroll-to-bottom):active:not(:disabled) {
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 28%, transparent), 0 0 0 var(--pixel-ink);
+    translate: 0 4px;
+  }
+
+  [data-theme="pixel"] .pressable::after {
+    content: none;
+  }
+
+  /* 所有者の吹き出しは羊皮紙の札にする。 */
+  [data-theme="pixel"] .user-message-bubble {
+    box-shadow: inset 0 -4px 0 var(--pixel-paper-edge), 0 4px 0 var(--pixel-ink);
+  }
+
+  [data-theme="pixel"] .sidebar-drawer {
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--pixel-shine) 45%, transparent);
+  }
+
+  [data-theme="pixel"] .sidebar-row-main[aria-current="page"] {
+    background: var(--color-button);
+  }
+
+  [data-theme="pixel"] .sidebar-row-main[aria-current="page"] > svg,
+  [data-theme="pixel"] .thread-row-mark[data-mark="waiting"] > svg {
+    animation: pixel-bob 800ms steps(2, jump-none) infinite;
+  }
+
+  /* 顔の画像は地の四角で囲まない。ロゴが自分の形を持つので、囲むと二重になる。 */
+  [data-theme="pixel"] .avatar:has(img) {
+    background: transparent;
+  }
+
+  [data-theme="pixel"] .avatar img {
+    image-rendering: pixelated;
+  }
+
+  /* 出入りは滑らせずに、数コマで切り替える。 */
+  [data-theme="pixel"] :is([data-motion="fade"], [data-motion="pop"]),
   [data-theme="pixel"] :is(.chat-footer, .chat-empty-space) {
     animation: pixel-in 240ms steps(3, end) backwards;
   }
 
   [data-theme="pixel"] [data-motion="leave"] {
-    animation: pixel-in 160ms steps(3, end) reverse forwards;
+    animation-timing-function: steps(4, end);
   }
 
   [data-theme="pixel"] [data-motion="shake"] {
@@ -345,28 +427,31 @@
     transition-timing-function: steps(5, end);
   }
 
-  [data-theme="pixel"] :is(.pressable, .pressable::after, .thread-row, .sidebar-row-main, button.settings-row, .segmented-item, .composer, .chat-progress, .scroll-to-bottom) {
+  [data-theme="pixel"] :is(.thread-row, .sidebar-row-main, button.settings-row, .segmented-item, .segmented::before, .composer) {
     transition-timing-function: steps(2, end);
   }
 
   [data-theme="pixel"] .chat-progress::before {
-    animation-timing-function: steps(8, end);
+    border-radius: 0;
+    animation-timing-function: steps(10, end);
   }
 
   [data-theme="pixel"] [data-spinning]::before {
     animation-timing-function: steps(8, end);
   }
 
-  [data-theme="pixel"] :is(.thread-row, .sidebar-row-main, button.settings-row):is(:hover, :active, [aria-current="page"]) {
-    background: transparent;
+  .pixel-dust > span {
+    animation: pixel-dust-x 520ms linear forwards;
   }
 
-  [data-theme="pixel"] .pressable::after {
-    content: none;
+  .pixel-dust > span > i {
+    animation: pixel-dust-y 520ms steps(9, end) forwards;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [data-theme="pixel"] :is(.thread-row-mark, .dashboard-heading-icon, .sidebar-row-main)::before {
+    [data-theme="pixel"] .chat-screen::before,
+    [data-theme="pixel"] .chat-screen::after,
+    [data-theme="pixel"] :is(.sidebar-row-main, .thread-row-mark) > svg {
       animation: none;
     }
   }
