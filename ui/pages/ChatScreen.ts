@@ -82,7 +82,11 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   async function setState(id: string, state: ThreadState): Promise<void> {
     try {
       await postJson(`/api/threads/${id}/state`, { state });
-      if (open?.id === id) showState(state);
+      // 閉じたスレッドは開いているスレッドの一覧から消えるので、閉じたら一覧へ移る。開き直したときはその場に留まる。
+      if (open?.id === id) {
+        if (state === "closed") go({ view: "list", state: "open" });
+        else showState(state);
+      }
     } catch (e) {
       showError(e);
     }
