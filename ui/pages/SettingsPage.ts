@@ -8,7 +8,7 @@ import type { ConfirmRequest } from "../components/ConfirmDialog";
 import { createPageHeader } from "../components/PageHeader";
 import { createAgentLoginScreen, createAgentsScreen } from "./settings/AgentsScreen";
 import { createApiKeyScreen } from "./settings/ApiKeyScreen";
-import { createEnvironmentDetailScreen } from "./settings/EnvironmentsScreen";
+import { createEnvironmentDetailScreen } from "./settings/EnvironmentDetailScreen";
 import {
   createIntegrationAddScreen,
   createIntegrationDetailScreen,

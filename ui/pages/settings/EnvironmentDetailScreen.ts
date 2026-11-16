@@ -32,7 +32,7 @@ export function createEnvironmentDetailScreen(
       createSettingsRow({ kind: "danger", label: "ログインを外す" }, () =>
         callbacks.confirm({
           title: `「${entry.name}」のログインを外す`,
-          message: "この環境はもう書き込めなくなります。もう一度使うときは、ログインし直してください。",
+          message: "もう書き込めなくなります。もう一度使うときは、ログインし直してください。",
           action: "外す",
           onConfirm: callbacks.onRemove,
         }),
