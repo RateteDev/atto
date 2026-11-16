@@ -41,8 +41,7 @@
     --color-note: #1d9bf0;
     --color-mention: #1d9bf0;
     --color-user-message-text: #fff;
-    /* 青い吹き出しの上では、青い呼びかけも白い呼びかけも地や文字に紛れるので、濃い色にする。 */
-    --color-user-message-mention: #0f1419;
+    --color-user-message-mention: #fff;
     --color-warning: #ffd400;
     --color-code-block: #16181c;
     --color-code-block-border: #2f3336;
@@ -219,6 +218,13 @@
 
   [data-theme="x"] .user-message-bubble {
     font-size: 1rem;
+  }
+
+  /* 青い吹き出しの上では色で見分けられないので、呼びかけは白いまま太くして下線を引く。 */
+  [data-theme="x"] .user-message-bubble .mention {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   /* 入力欄は縁を見せず、書いている間だけ青い縁を出す。添付のボタンは青にする。 */

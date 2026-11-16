@@ -129,13 +129,14 @@
   }
 
   [data-theme="game"] :is(.sidebar-title, .page-header-title, .dashboard-heading h2, .settings-group-title, .dashboard-count-label) {
-    font-style: italic;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
+  /* 斜体はサイドバーの題だけにする。見出しや名札まで傾けると、画面じゅうが傾いて読みにくい。 */
   [data-theme="game"] .sidebar-title {
     font-size: 1.625rem;
+    font-style: italic;
   }
 
   /* 見出しの下に、左から伸びる光の線を引く。 */
@@ -192,7 +193,6 @@
   /* 書き手の名前は、斜めに切った名札にする。 */
   [data-theme="game"] .post-author {
     padding: 0.0625rem 0.75rem 0.0625rem 0.625rem;
-    font-style: italic;
     font-weight: 700;
     letter-spacing: 0.03em;
     clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
