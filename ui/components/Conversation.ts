@@ -2,9 +2,10 @@ import type { ZoomTarget } from "../article/figures";
 import { createRelativeTime } from "../client/format";
 import { play } from "../client/motion";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
-import { createAvatar, displayName, isHuman, mentionedAgents } from "../client/profiles";
+import { createAvatar, displayName, isHuman, isSystem, mentionedAgents } from "../client/profiles";
 import type { Post } from "../client/types";
 import { createPostReaders, createReadersSheet, type PostReaders, type Reader } from "./PostReaders";
+import { createIcon } from "./Icon";
 import "./Conversation.css";
 import "./UserMessage.css";
 
@@ -56,7 +57,28 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     true,
   );
 
+  /**
+   * 外の連携からの知らせ。Meplyの区切り通知と同じく、アイコン・送り主・本文の1行で示し、参加者の発言と見分けられるよう中央に置く。
+   * 時刻は前後の投稿から分かるので出さない。本文は受け取るときに幅を確かめてあり、それでも入らない狭い画面では末尾を省く。
+   */
+  function renderNotice(p: Post): HTMLElement {
+    const post = document.createElement("article");
+    post.className = "post post-notice";
+    post.id = `p${p.seq}`;
+    const icon = createIcon("plugin");
+    icon.classList.add("post-notice-icon");
+    const from = document.createElement("span");
+    from.className = "post-notice-from";
+    from.textContent = `${displayName(p.author)}：`;
+    const text = document.createElement("span");
+    text.className = "post-notice-text";
+    text.textContent = p.body;
+    post.append(icon, from, text);
+    return post;
+  }
+
   function renderPost(p: Post): HTMLElement {
+    if (isSystem(p.author)) return renderNotice(p);
     const human = isHuman(p.author);
     const post = document.createElement("article");
     post.className = "post";
@@ -99,7 +121,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
         if (arriving) post.dataset.motion = "rise";
         list.append(post);
         last = p.seq;
-        authors = [p.author, ...authors.filter((a) => a !== p.author)];
+        if (!isSystem(p.author)) authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       if (toBottom) scroller.scrollTop = scroller.scrollHeight;
     },

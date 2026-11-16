@@ -3,11 +3,17 @@ import { onFrame } from "../client/feed";
 import { haptic } from "../client/haptics";
 import { play } from "../client/motion";
 import { onProfilesChange, profileOf } from "../client/profiles";
-import type { Environment, LoginRequest } from "../client/types";
+import type { Environment, Integration, LoginRequest } from "../client/types";
 import type { ConfirmRequest } from "../components/ConfirmDialog";
 import { createPageHeader } from "../components/PageHeader";
 import { createApiKeyScreen } from "./settings/ApiKeyScreen";
 import { createEnvironmentDetailScreen, createEnvironmentsScreen } from "./settings/EnvironmentsScreen";
+import {
+  createIntegrationAddScreen,
+  createIntegrationDetailScreen,
+  createIntegrationsScreen,
+  type IntegrationDetailScreen,
+} from "./settings/IntegrationsScreen";
 import { createNavigation } from "./settings/navigation";
 import { createParticipantScreen, type ParticipantScreen } from "./settings/ParticipantScreen";
 import { createRequestScreen, type RequestScreen } from "./settings/RequestScreen";
@@ -61,13 +67,23 @@ export function createSettingsPage(callbacks: {
   let requestPage: { id: string; screen: RequestScreen } | null = null;
   let participantPage: { id: string; screen: ParticipantScreen } | null = null;
   let environmentPage: { id: string; screen: SettingsScreen } | null = null;
+  let integrationList: Integration[] = [];
+  let integrationPage: { id: string; screen: IntegrationDetailScreen } | null = null;
 
   const environmentsScreen = createEnvironmentsScreen(openEnvironment);
+  const integrationsScreen = createIntegrationsScreen({
+    open: openIntegration,
+    add: () => navigation.push(createIntegrationAddScreen(showError)),
+  });
   const root = createRootScreen({
     openRequest,
     openSelf: () => openParticipant("owner"),
     openEnvironments: () => navigation.push(environmentsScreen),
     openApiKey: () => navigation.push(createApiKeyScreen(showError)),
+    openIntegrations: () => {
+      navigation.push(integrationsScreen);
+      void showIntegrations().catch(showError);
+    },
     logout: () =>
       callbacks.confirm({
         title: "ログアウト",
@@ -130,6 +146,38 @@ export function createSettingsPage(callbacks: {
     navigation.push(screen);
   }
 
+  function openIntegration(id: string): void {
+    const entry = integrationList.find((i) => i.id === id);
+    if (!entry) return;
+    const screen = createIntegrationDetailScreen(entry, {
+      onError: showError,
+      confirm: callbacks.confirm,
+      onRemove: async () => {
+        try {
+          await call(`/api/integrations/${id}`, { method: "DELETE" });
+          await showIntegrations();
+        } catch (e) {
+          showError(e);
+        }
+      },
+    });
+    integrationPage = { id, screen };
+    navigation.push(screen);
+  }
+
+  async function showIntegrations(): Promise<void> {
+    integrationList = await call<Integration[]>("/api/integrations");
+    integrationsScreen.setList(integrationList);
+    if (!integrationPage) return;
+    const entry = integrationList.find((i) => i.id === integrationPage?.id);
+    if (entry) integrationPage.screen.setEntry(entry);
+    else {
+      const { screen } = integrationPage;
+      integrationPage = null;
+      if (navigation.current() === screen) navigation.back();
+    }
+  }
+
   async function showRequests(): Promise<void> {
     requests = await call<LoginRequest[]>("/api/auth/requests");
     root.setRequests(requests, codes);
@@ -176,6 +224,7 @@ export function createSettingsPage(callbacks: {
   const stops = [
     onFrame((f) => {
       if (f.type === "requests") void Promise.all([showRequests(), showEnvironments()]).catch(showError);
+      if (f.type === "integrations") void showIntegrations().catch(showError);
     }),
     onProfilesChange(() => {
       showProfiles();

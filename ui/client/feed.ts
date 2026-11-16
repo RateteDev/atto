@@ -4,7 +4,8 @@ export type Frame =
   | { type: "thread"; id: string; state: string }
   | { type: "read"; thread_id: string }
   | { type: "participants" }
-  | { type: "requests" };
+  | { type: "requests" }
+  | { type: "integrations" };
 
 const listeners = new Set<(f: Frame) => void>();
 let socket: WebSocket | undefined;

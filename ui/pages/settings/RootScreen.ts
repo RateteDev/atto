@@ -18,6 +18,7 @@ export function createRootScreen(callbacks: {
   openSelf: () => void;
   openEnvironments: () => void;
   openApiKey: () => void;
+  openIntegrations: () => void;
   logout: () => void;
 }): RootScreen {
   const row = (icon: Parameters<typeof createSettingsRow>[0]["icon"], label: string, onSelect: () => void): SettingsRow =>
@@ -27,7 +28,7 @@ export function createRootScreen(callbacks: {
   const groups = [
     requests,
     createSettingsGroup({
-      rows: [self.element, row("plugin", "環境", callbacks.openEnvironments).element, row("key", "APIキーを発行", callbacks.openApiKey).element],
+      rows: [self.element, row("plugin", "環境", callbacks.openEnvironments).element, row("key", "APIキーを発行", callbacks.openApiKey).element, row("web", "連携", callbacks.openIntegrations).element],
     }),
     createSettingsGroup({
       rows: [createSettingsRow({ kind: "danger", icon: "logout", label: "ログアウト" }, callbacks.logout).element],
