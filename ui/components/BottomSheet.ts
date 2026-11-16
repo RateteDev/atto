@@ -51,6 +51,8 @@ export function createBottomSheet(label: string): BottomSheet {
   const finish = () => {
     clearTimeout(closeTimer);
     closeTimer = undefined;
+    // 時間切れで閉じたときは動きの終わりを待つ登録が残り、次に開いたときの動きの終わりで閉じてしまうので、ここで外す。
+    panel.removeEventListener("transitionend", finish);
     delete dialog.dataset.closing;
     panel.style.removeProperty("translate");
     if (dialog.open) dialog.close();
