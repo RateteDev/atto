@@ -1,14 +1,17 @@
 import "./styles/tokens.css";
-import "./styles/themes.css";
 import "./styles/global.css";
 import { HttpError, onUnauthorized, request } from "./client/api";
 import { closeFeed, connectFeed } from "./client/feed";
 import { loadProfiles } from "./client/profiles";
 import { resetRoute } from "./client/router";
-import { applyTheme, onThemeChange, savedTheme } from "./client/theme";
+import { applyTheme, onThemeChange, savedTheme } from "./themes";
 import type { Me } from "./client/types";
 import { type ChatScreen, createChatScreen } from "./pages/ChatScreen";
 import { createLoginPage } from "./pages/LoginPage";
+// テーマのCSSは部品のCSSの後に読み込み、同じ強さの指定ではテーマが勝つようにする。
+import "./themes/game.css";
+import "./themes/pixel.css";
+import "./themes/x.css";
 
 // ログイン状態はサーバーが置くHttpOnlyのCookieにあり、画面は持たない。
 // Androidのアプリは、WebViewの名乗りにこの印を足す。パスキーでログインできるのはアプリだけである。

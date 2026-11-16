@@ -1,5 +1,5 @@
 import { haptic } from "../client/haptics";
-import { applyTheme, currentTheme, loadThemeFonts, THEMES } from "../client/theme";
+import { applyTheme, currentTheme, loadThemeFonts, THEMES } from "../themes";
 import { createIcon } from "../components/Icon";
 import { createPageHeader } from "../components/PageHeader";
 import "./ThemePage.css";

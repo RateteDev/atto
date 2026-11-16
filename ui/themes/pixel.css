@@ -1,0 +1,373 @@
+/*
+ * ドットのテーマ。黒い画面と白い太い縁の箱の世界を、赤いハートの指し示し・コマ送りの動き・1文字ずつ打ち出す台詞で描く。
+ * 値は tokens.css と同じ名前を上書きし、値だけでは作れない見た目と動きは、この下の層に data-theme を頭に付けて書く。
+ * 属性は <html> のほか、テーマを選ぶページの札にも付くので、値はすべてを自分で持つ。
+ */
+@layer tokens {
+  /*
+   * 真っ黒の地に白い太い縁の箱を置き、選んだものと差し色を黄色にする。
+   * 角は立て、影は付けず、字体はドットの字体にする。太い字体を持たないので、太字を機械的に太らせない。
+   */
+  [data-theme="pixel"] {
+    --color-background: #000;
+    --color-text: #fff;
+    --color-muted: #b4b4b4;
+    --color-composer: #000;
+    --color-border: #fff;
+    --color-button: #000;
+    --color-accent: #ff0;
+    --color-on-accent: #000;
+    --color-focus: #ff0;
+    --color-user-message: #fff;
+    --color-inline-code: #2a2a2a;
+    --color-quote-bar: #fff;
+    --color-table-rule: #555;
+    --color-rule: #555;
+    --color-backdrop: rgb(0 0 0 / 70%);
+    --color-sidebar: #000;
+    --color-segment: #444;
+    --color-card-shadow: transparent;
+    --color-thinking-accent: #e36be6;
+    --color-danger: #ff3030;
+    --color-danger-button: #c00000;
+    --color-dialog: #000;
+    --color-accent-secondary: #ff7f27;
+    --color-context-cache: var(--color-thinking-accent);
+    --color-context-other: var(--color-accent-secondary);
+    --color-context-track: #444;
+    --color-context-card: #000;
+    --color-context-shadow: transparent;
+    --color-context-active: rgb(255 255 255 / 14%);
+    --color-note: #42fcff;
+    --color-mention: #42fcff;
+    --color-user-message-text: #000;
+    --color-user-message-mention: #0050b4;
+    --color-warning: #fca600;
+    --color-code-block: #000;
+    --color-code-block-border: #8a8a8a;
+    --color-syntax-text: #fff;
+    --color-syntax-keyword: #42fcff;
+    --color-syntax-function: #ff0;
+    --color-syntax-string: #5fd35f;
+    --color-syntax-comment: #8a8a8a;
+    --color-media-button: rgb(0 0 0 / 60%);
+    --color-media-button-border: #fff;
+    --color-text-secondary: #e0e0e0;
+    --color-text-tertiary: #8a8a8a;
+    --color-avatar-0: #c00000;
+    --color-avatar-1: #007a00;
+    --color-avatar-2: #a86a00;
+    --color-avatar-3: #0060b0;
+    --color-avatar-4: #9a2a9e;
+    --color-avatar-5: #008a8a;
+    --color-avatar-owner: #c05a00;
+    --color-preview-label: rgb(0 0 0 / 70%);
+    --color-preview-label-text: #fff;
+    --color-document-paper: #fff;
+    --font-body: "DotGothic16", Arial, "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    --font-display: var(--font-body);
+    --font-mono: ui-monospace, monospace;
+    --font-synthesis-weight: none;
+    --radius-round: 0px;
+    --radius-avatar: 0px;
+    --radius-sheet: 0px;
+    --radius-field: 0px;
+    --radius-card: 0px;
+    --radius-block: 0px;
+    --radius-tile: 0px;
+    --radius-detail: 0px;
+    --corner-shape: round;
+    --line-surface: 2px;
+    --fill-background: var(--color-background);
+    --fill-accent: var(--color-accent);
+    /* 動きは滑らかにつながず、数コマで切り替える。 */
+    --ease-out: steps(4, end);
+    --ease-settle: steps(3, end);
+    /* 選んでいるものを指す赤いハートと、待っている印の星。ドットの絵として持つ。 */
+    --pixel-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23f00' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E");
+    --pixel-heart-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='18' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23f00' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E");
+    --pixel-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff0' d='M3 0h1v2h1v1h2v1H5v1H4v2H3V5H2V4H0V3h2V2h1z'/%3E%3C/svg%3E");
+  }
+}
+
+@layer structure {
+  /* PCでは、指し示す印を赤いハートにする。 */
+  [data-theme="pixel"],
+  [data-theme="pixel"] button {
+    cursor: var(--pixel-heart-cursor) 10 9, auto;
+  }
+
+  /* アイコンの線は角を丸めず、にじませずに描く。本文の図には当てない。 */
+  [data-theme="pixel"] svg:not(.markdown-content svg, .figure-viewer-content svg) {
+    stroke-width: 2;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+    shape-rendering: crispEdges;
+  }
+
+  [data-theme="pixel"] :is(.sidebar-title, .page-header-title) {
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  [data-theme="pixel"] :is(.dashboard-count-label, .segmented-item) {
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  /* 入口のタイルは、縁と文字を橙にした命令のボタンにする。選ぶと黄色になり、アイコンがハートに替わる。 */
+  [data-theme="pixel"] .dashboard-count {
+    border: 3px solid var(--color-accent-secondary);
+    color: var(--color-accent-secondary);
+  }
+
+  [data-theme="pixel"] .dashboard-count :is(.dashboard-count-label, .dashboard-count-icon) {
+    color: inherit;
+  }
+
+  [data-theme="pixel"] .dashboard-count-chevron {
+    display: none;
+  }
+
+  [data-theme="pixel"] .dashboard-count:is(:active, :focus-visible) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  [data-theme="pixel"] .dashboard-count:is(:active, :focus-visible) .dashboard-count-icon > svg,
+  [data-theme="pixel"] .sidebar-row-main:is([aria-current="page"], :active, :focus-visible) > svg {
+    display: none;
+  }
+
+  [data-theme="pixel"] .dashboard-count:is(:active, :focus-visible) .dashboard-count-icon::before,
+  [data-theme="pixel"] .sidebar-row-main:is([aria-current="page"], :active, :focus-visible)::before {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    background: var(--pixel-heart) center / 21px 18px no-repeat;
+    content: "";
+  }
+
+  [data-theme="pixel"] .sidebar-row-main:is([aria-current="page"], :active, :focus-visible) {
+    color: var(--color-accent);
+  }
+
+  [data-theme="pixel"] .sidebar-drawer {
+    border-right: 3px solid var(--color-border);
+  }
+
+  /* 行を選ぶと、左端にハートが出て、題が黄色になる。 */
+  [data-theme="pixel"] .thread-row {
+    position: relative;
+  }
+
+  [data-theme="pixel"] .thread-row:is(:active, :focus-visible)::before {
+    position: absolute;
+    top: 50%;
+    left: 1px;
+    width: 14px;
+    height: 12px;
+    margin-top: -6px;
+    background: var(--pixel-heart) center / contain no-repeat;
+    content: "";
+  }
+
+  [data-theme="pixel"] .thread-row:is(:active, :focus-visible) .thread-row-title,
+  [data-theme="pixel"] button.settings-row:is(:active, :focus-visible) .settings-row-label {
+    color: var(--color-accent);
+  }
+
+  /* 返事を待っている印は、瞬く星にする。 */
+  [data-theme="pixel"] .thread-row-mark[data-mark="waiting"] > svg {
+    display: none;
+  }
+
+  [data-theme="pixel"] .thread-row-mark[data-mark="waiting"]::before {
+    width: 21px;
+    height: 21px;
+    background: var(--pixel-star) center / contain no-repeat;
+    content: "";
+  }
+
+  [data-theme="pixel"] .dashboard-heading-icon > svg {
+    display: none;
+  }
+
+  [data-theme="pixel"] .dashboard-heading-icon::before {
+    width: 21px;
+    height: 21px;
+    background: var(--pixel-star) center / contain no-repeat;
+    content: "";
+  }
+
+  /* エージェントの投稿は、白い太い縁の台詞の箱に入れ、段落の頭に印を付ける。 */
+  [data-theme="pixel"] .post[data-human="false"] {
+    padding: 0.875rem 0.875rem 0.75rem;
+    border: 3px solid var(--color-border);
+  }
+
+  [data-theme="pixel"] .post[data-human="false"] .article-body > p {
+    padding-left: 1.5em;
+    text-indent: -1.5em;
+  }
+
+  [data-theme="pixel"] .post[data-human="false"] .article-body > p::before {
+    content: "＊ ";
+  }
+
+  [data-theme="pixel"] .post[data-human="false"] .article-body > p > * {
+    text-indent: 0;
+  }
+
+  [data-theme="pixel"] .post-head .avatar {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--color-border);
+  }
+
+  /* まだ打ち出していない文字。場所は取らせたまま隠す（pixel.ts）。 */
+  .pixel-untyped {
+    visibility: hidden;
+  }
+
+  [data-theme="pixel"] .composer {
+    border-width: 3px;
+  }
+
+  [data-theme="pixel"] .composer:focus-within {
+    border-color: var(--color-accent);
+  }
+
+  /* 押している間は縮めずに、地と文字の色を入れ替える。 */
+  [data-theme="pixel"] .pressable:active:not(:disabled) {
+    scale: 1;
+  }
+
+  [data-theme="pixel"] :is(.header-button, .page-header-button, .composer-button):active {
+    background: var(--color-text);
+    color: var(--color-background);
+  }
+
+  [data-theme="pixel"] .segmented-item[aria-selected="true"] {
+    color: var(--color-accent);
+  }
+
+  [data-theme="pixel"] ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  @media (hover: hover) {
+    [data-theme="pixel"] .dashboard-count:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+    }
+
+    [data-theme="pixel"] .dashboard-count:hover .dashboard-count-icon > svg,
+    [data-theme="pixel"] .sidebar-row-main:hover > svg {
+      display: none;
+    }
+
+    [data-theme="pixel"] .dashboard-count:hover .dashboard-count-icon::before,
+    [data-theme="pixel"] .sidebar-row-main:hover::before {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      background: var(--pixel-heart) center / 21px 18px no-repeat;
+      content: "";
+    }
+
+    [data-theme="pixel"] .sidebar-row-main:hover {
+      color: var(--color-accent);
+    }
+
+    [data-theme="pixel"] .thread-row:hover::before {
+      position: absolute;
+      top: 50%;
+      left: 1px;
+      width: 14px;
+      height: 12px;
+      margin-top: -6px;
+      background: var(--pixel-heart) center / contain no-repeat;
+      content: "";
+    }
+
+    [data-theme="pixel"] .thread-row:hover .thread-row-title,
+    [data-theme="pixel"] button.settings-row:hover .settings-row-label {
+      color: var(--color-accent);
+    }
+  }
+}
+
+@layer design {
+  @keyframes pixel-twinkle {
+    50% {
+      opacity: 0.35;
+      scale: 0.7;
+    }
+  }
+
+  /* 画面や面は滑らせずに、数コマで明るくなって出る。 */
+  @keyframes pixel-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pixel-beat {
+    50% {
+      scale: 1.25;
+    }
+  }
+
+  [data-theme="pixel"] :is(.thread-row-mark[data-mark="waiting"], .dashboard-heading-icon)::before {
+    animation: pixel-twinkle 900ms steps(2, jump-none) infinite;
+  }
+
+  [data-theme="pixel"] .sidebar-row-main[aria-current="page"]::before {
+    animation: pixel-beat 800ms steps(2, jump-none) infinite;
+  }
+
+  [data-theme="pixel"] [data-motion]:is([data-motion="fade"], [data-motion="forward"], [data-motion="back"], [data-motion="pop"]),
+  [data-theme="pixel"] :is(.chat-footer, .chat-empty-space) {
+    animation: pixel-in 240ms steps(3, end) backwards;
+  }
+
+  [data-theme="pixel"] [data-motion="leave"] {
+    animation: pixel-in 160ms steps(3, end) reverse forwards;
+  }
+
+  [data-theme="pixel"] [data-motion="shake"] {
+    animation-timing-function: steps(2, end);
+  }
+
+  [data-theme="pixel"] :is(.sidebar-scrim, .sidebar-drawer) {
+    transition-timing-function: steps(5, end);
+  }
+
+  [data-theme="pixel"] :is(.pressable, .pressable::after, .thread-row, .sidebar-row-main, button.settings-row, .segmented-item, .composer, .chat-progress, .scroll-to-bottom) {
+    transition-timing-function: steps(2, end);
+  }
+
+  [data-theme="pixel"] .chat-progress::before {
+    animation-timing-function: steps(8, end);
+  }
+
+  [data-theme="pixel"] [data-spinning]::before {
+    animation-timing-function: steps(8, end);
+  }
+
+  [data-theme="pixel"] :is(.thread-row, .sidebar-row-main, button.settings-row):is(:hover, :active, [aria-current="page"]) {
+    background: transparent;
+  }
+
+  [data-theme="pixel"] .pressable::after {
+    content: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-theme="pixel"] :is(.thread-row-mark, .dashboard-heading-icon, .sidebar-row-main)::before {
+      animation: none;
+    }
+  }
+}
