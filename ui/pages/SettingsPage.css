@@ -8,7 +8,7 @@
     /* スクロールの領域をシステムバーとキーボードの上で止め、文字がナビゲーションのボタンと重ならないようにする。 */
     padding: var(--inset-top) var(--inset-right)
       max(var(--inset-bottom), var(--inset-ime)) var(--inset-left);
-    background: var(--color-background);
+    background: var(--fill-background);
   }
 
   .settings-page-scroll {
@@ -52,7 +52,7 @@
   .settings-code {
     margin: 0;
     padding: 1rem;
-    font-family: ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: 2rem;
     font-weight: 600;
     letter-spacing: 0.3em;

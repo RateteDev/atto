@@ -1,0 +1,114 @@
+@layer structure {
+  .theme-page {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+    background: var(--fill-background);
+  }
+
+  .theme-page-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 1rem 1rem 2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  /* 札は data-theme を持ち、色・字体・角の形を自分のテーマのトークンから取る。 */
+  .theme-option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    min-height: 72px;
+    padding: 0.75rem 1.25rem;
+    border: var(--line-surface) solid var(--color-border);
+    background: var(--fill-background);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-synthesis-weight: var(--font-synthesis-weight);
+    text-align: left;
+  }
+
+  .theme-option-name {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .theme-option-swatches {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .theme-option-swatch {
+    width: 22px;
+    height: 22px;
+    border: var(--line-surface) solid var(--color-border);
+  }
+
+  .theme-option-swatch[data-swatch="accent"] {
+    background: var(--fill-accent);
+  }
+
+  .theme-option-swatch[data-swatch="mention"] {
+    background: var(--color-mention);
+  }
+
+  .theme-option-swatch[data-swatch="bubble"] {
+    background: var(--color-user-message);
+  }
+
+  .theme-option-swatch[data-swatch="surface"] {
+    background: var(--color-composer);
+  }
+
+  .theme-option-check {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    color: var(--color-accent);
+  }
+
+  /* 印の幅は選んでいない札でも取り、色の見本の位置を札の間でそろえる。 */
+  .theme-option[aria-checked="false"] > .theme-option-check {
+    visibility: hidden;
+  }
+
+  @media (min-width: 52rem) {
+    .theme-page-list > * {
+      width: 100%;
+      max-width: 40rem;
+      margin-inline: auto;
+    }
+  }
+}
+
+@layer design {
+  .theme-option {
+    border-radius: var(--radius-card);
+    box-shadow: 0 1px 2px var(--color-card-shadow), 0 8px 24px var(--color-card-shadow);
+    transition: scale var(--motion-quick) ease-out;
+  }
+
+  .theme-option:active {
+    scale: 0.98;
+  }
+
+  .theme-option-swatch {
+    border-radius: var(--radius-avatar);
+  }
+
+  .theme-option[aria-checked="true"] > .theme-option-check {
+    animation: pop-in var(--motion-base) var(--ease-settle);
+  }
+}

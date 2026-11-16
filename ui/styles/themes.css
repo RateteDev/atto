@@ -1,0 +1,244 @@
+/*
+ * 標準のほかのテーマ。tokens.css と同じ名前を data-theme ごとに上書きし、部品のCSSはテーマの名前を知らない。
+ * 属性は <html> のほか、テーマを選ぶページの札にも付くので、どのテーマもすべての値を自分で持つ。
+ * tokens.css の後に読み込む。
+ */
+@layer tokens {
+  /*
+   * ゲーム。深い藍紫の地に、水色・紫・桃色のネオンの差し色を置き、角を斜めに落とす。
+   * 面の影は紫の光にして、面が地から浮いて光って見えるようにする。
+   */
+  [data-theme="game"] {
+    --color-background: #0f0d2a;
+    --color-text: #f2f0ff;
+    --color-muted: #a8a3d4;
+    --color-composer: #1a1745;
+    --color-border: rgb(140 150 255 / 34%);
+    --color-button: #221e57;
+    --color-accent: #5fe9f5;
+    --color-on-accent: #0b0a26;
+    --color-focus: #a6f6ff;
+    --color-user-message: #4b32c9;
+    --color-inline-code: #262260;
+    --color-quote-bar: #6a55e0;
+    --color-table-rule: #2c2868;
+    --color-rule: rgb(160 170 255 / 14%);
+    --color-backdrop: rgb(5 3 20 / 62%);
+    --color-sidebar: #141138;
+    --color-segment: #3a3490;
+    --color-card-shadow: rgb(96 70 255 / 26%);
+    --color-thinking-accent: #c4a8ff;
+    --color-danger: #ff6b9a;
+    --color-danger-button: #c4326a;
+    --color-dialog: #201c52;
+    --color-accent-secondary: #ff8fe0;
+    --color-context-cache: var(--color-thinking-accent);
+    --color-context-other: var(--color-accent-secondary);
+    --color-context-track: #3a3490;
+    --color-context-card: #221e57;
+    --color-context-shadow: rgb(40 20 140 / 50%);
+    --color-context-active: rgb(160 170 255 / 12%);
+    --color-note: #8fd3ff;
+    --color-mention: #ffe066;
+    --color-user-message-text: var(--color-text);
+    --color-user-message-mention: var(--color-mention);
+    --color-warning: #ffd66b;
+    --color-code-block: #131034;
+    --color-code-block-border: rgb(140 150 255 / 26%);
+    --color-syntax-text: #f2f0ff;
+    --color-syntax-keyword: #7fe3ff;
+    --color-syntax-function: #ffd66b;
+    --color-syntax-string: #a6f0a0;
+    --color-syntax-comment: #8580b8;
+    --color-media-button: rgb(10 8 36 / 55%);
+    --color-media-button-border: rgb(160 170 255 / 24%);
+    --color-text-secondary: #d6d2f5;
+    --color-text-tertiary: #8f8ac0;
+    --color-avatar-0: #6a4fd0;
+    --color-avatar-1: #2f8f9f;
+    --color-avatar-2: #b0488f;
+    --color-avatar-3: #3f62c8;
+    --color-avatar-4: #8a5ad0;
+    --color-avatar-5: #2f9a86;
+    --color-avatar-owner: #c05ad8;
+    --color-preview-label: rgb(16 19 24 / 55%);
+    --color-preview-label-text: rgb(255 255 255 / 85%);
+    --color-document-paper: #fff;
+    --font-body: "Chakra Petch", Arial, "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    --font-display: var(--font-body);
+    --font-mono: ui-monospace, monospace;
+    --font-synthesis-weight: auto;
+    --radius-round: 12px;
+    --radius-avatar: 9px;
+    --radius-sheet: 20px;
+    --radius-field: 16px;
+    --radius-card: 16px;
+    --radius-block: 12px;
+    --radius-tile: 10px;
+    --radius-detail: 5px;
+    --corner-shape: bevel;
+    --line-surface: 1px;
+    --fill-background:
+      radial-gradient(120% 55% at 100% 0%, rgb(132 84 255 / 46%), transparent 62%),
+      radial-gradient(70% 30% at 0% 8%, rgb(255 122 217 / 14%), transparent 70%),
+      radial-gradient(100% 45% at 0% 100%, rgb(54 214 231 / 22%), transparent 60%),
+      var(--color-background);
+    --fill-accent: linear-gradient(135deg, #5fe9f5, #8f7bff 55%, #ff7ad9);
+  }
+
+  /*
+   * ドット。真っ黒の地に白い太い縁の箱を置き、選んだものと差し色を黄色にする。
+   * 角は立て、影は付けず、字体はドットの字体にする。太い字体を持たないので、太字を機械的に太らせない。
+   */
+  [data-theme="pixel"] {
+    --color-background: #000;
+    --color-text: #fff;
+    --color-muted: #b4b4b4;
+    --color-composer: #000;
+    --color-border: #fff;
+    --color-button: #000;
+    --color-accent: #ff0;
+    --color-on-accent: #000;
+    --color-focus: #ff0;
+    --color-user-message: #fff;
+    --color-inline-code: #2a2a2a;
+    --color-quote-bar: #fff;
+    --color-table-rule: #555;
+    --color-rule: #555;
+    --color-backdrop: rgb(0 0 0 / 70%);
+    --color-sidebar: #000;
+    --color-segment: #444;
+    --color-card-shadow: transparent;
+    --color-thinking-accent: #e36be6;
+    --color-danger: #ff3030;
+    --color-danger-button: #c00000;
+    --color-dialog: #000;
+    --color-accent-secondary: #fca600;
+    --color-context-cache: var(--color-thinking-accent);
+    --color-context-other: var(--color-accent-secondary);
+    --color-context-track: #444;
+    --color-context-card: #000;
+    --color-context-shadow: transparent;
+    --color-context-active: rgb(255 255 255 / 14%);
+    --color-note: #42fcff;
+    --color-mention: #42fcff;
+    --color-user-message-text: #000;
+    --color-user-message-mention: #0050b4;
+    --color-warning: #fca600;
+    --color-code-block: #000;
+    --color-code-block-border: #8a8a8a;
+    --color-syntax-text: #fff;
+    --color-syntax-keyword: #42fcff;
+    --color-syntax-function: #ff0;
+    --color-syntax-string: #5fd35f;
+    --color-syntax-comment: #8a8a8a;
+    --color-media-button: rgb(0 0 0 / 60%);
+    --color-media-button-border: #fff;
+    --color-text-secondary: #e0e0e0;
+    --color-text-tertiary: #8a8a8a;
+    --color-avatar-0: #c00000;
+    --color-avatar-1: #007a00;
+    --color-avatar-2: #a86a00;
+    --color-avatar-3: #0060b0;
+    --color-avatar-4: #9a2a9e;
+    --color-avatar-5: #008a8a;
+    --color-avatar-owner: #c05a00;
+    --color-preview-label: rgb(0 0 0 / 70%);
+    --color-preview-label-text: #fff;
+    --color-document-paper: #fff;
+    --font-body: "DotGothic16", Arial, "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    --font-display: var(--font-body);
+    --font-mono: ui-monospace, monospace;
+    --font-synthesis-weight: none;
+    --radius-round: 0px;
+    --radius-avatar: 0px;
+    --radius-sheet: 0px;
+    --radius-field: 0px;
+    --radius-card: 0px;
+    --radius-block: 0px;
+    --radius-tile: 0px;
+    --radius-detail: 0px;
+    --corner-shape: round;
+    --line-surface: 2px;
+    --fill-background: var(--color-background);
+    --fill-accent: var(--color-accent);
+  }
+
+  /*
+   * X。真っ黒の地に灰色の細い線で面を区切り、差し色と所有者の吹き出しを青にする。
+   * 影は付けず、字体は端末の字体にする。
+   */
+  [data-theme="x"] {
+    --color-background: #000;
+    --color-text: #e7e9ea;
+    --color-muted: #71767b;
+    --color-composer: #16181c;
+    --color-border: #2f3336;
+    --color-button: #000;
+    --color-accent: #1d9bf0;
+    --color-on-accent: #fff;
+    --color-focus: #8ecdf8;
+    --color-user-message: #1d9bf0;
+    --color-inline-code: #202327;
+    --color-quote-bar: #333639;
+    --color-table-rule: #2f3336;
+    --color-rule: #2f3336;
+    --color-backdrop: rgb(91 112 131 / 40%);
+    --color-sidebar: #000;
+    --color-segment: #2f3336;
+    --color-card-shadow: transparent;
+    --color-thinking-accent: #a48cff;
+    --color-danger: #f4212e;
+    --color-danger-button: #f4212e;
+    --color-dialog: #000;
+    --color-accent-secondary: #e7e9ea;
+    --color-context-cache: var(--color-thinking-accent);
+    --color-context-other: var(--color-accent);
+    --color-context-track: #2f3336;
+    --color-context-card: #16181c;
+    --color-context-shadow: transparent;
+    --color-context-active: rgb(231 233 234 / 10%);
+    --color-note: #1d9bf0;
+    --color-mention: #1d9bf0;
+    --color-user-message-text: #fff;
+    --color-user-message-mention: #fff;
+    --color-warning: #ffd400;
+    --color-code-block: #16181c;
+    --color-code-block-border: #2f3336;
+    --color-syntax-text: #e7e9ea;
+    --color-syntax-keyword: #6bc9fb;
+    --color-syntax-function: #ffd400;
+    --color-syntax-string: #00ba7c;
+    --color-syntax-comment: #71767b;
+    --color-media-button: rgb(15 20 25 / 75%);
+    --color-media-button-border: rgb(255 255 255 / 15%);
+    --color-text-secondary: #d6d9db;
+    --color-text-tertiary: #71767b;
+    --color-avatar-0: #f91880;
+    --color-avatar-1: #7856ff;
+    --color-avatar-2: #ff7a00;
+    --color-avatar-3: #00ba7c;
+    --color-avatar-4: #1d9bf0;
+    --color-avatar-5: #536471;
+    --color-avatar-owner: #794bc4;
+    --color-preview-label: rgb(15 20 25 / 75%);
+    --color-preview-label-text: #fff;
+    --color-document-paper: #fff;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+    --font-display: var(--font-body);
+    --font-mono: ui-monospace, monospace;
+    --font-synthesis-weight: auto;
+    --radius-round: 999px;
+    --radius-avatar: 50%;
+    --radius-sheet: 16px;
+    --radius-field: 22px;
+    --radius-card: 16px;
+    --radius-block: 16px;
+    --radius-tile: 16px;
+    --radius-detail: 999px;
+    --corner-shape: round;
+    --line-surface: 1px;
+    --fill-background: var(--color-background);
+    --fill-accent: var(--color-accent);
+  }
+}

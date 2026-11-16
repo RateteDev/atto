@@ -1,10 +1,11 @@
 @layer tokens, structure, design;
 
 /*
- * 暗い配色のみ。値の正本はこのファイルで、Androidのアプリは --color-background をGradleで読んで、読み込み前の地とシステムバーに使う。
+ * 既定のテーマ。ほかのテーマは themes.css が data-theme ごとに上書きする。値の正本はこのファイルで、Androidのアプリは --color-background をGradleで読んで、読み込み前の地とシステムバーに使う。
  */
 @layer tokens {
-  :root {
+  :root,
+  [data-theme="default"] {
     /*
      * 真っ黒と原色を避け、ほんの少し青みのある灰色の暗い配色にする。茶色に寄ると、くすんで見えるため避ける。
      * 面は背景より少し明るい同じ色味で重ね、境目は線を立てずに、明るい色を薄く透かした縁と柔らかい影で示す。
@@ -43,6 +44,9 @@
     --color-note: #a9c6da;
     /* エージェントへの@呼びかけの文字。入力欄と投稿で同じ色にし、送る前から届く呼びかけだと分かるようにする。 */
     --color-mention: #6cb4f0;
+    /* 所有者の吹き出しの上の文字と@呼びかけ。吹き出しを明るい色や差し色で塗るテーマが、読める色に替える。 */
+    --color-user-message-text: var(--color-text);
+    --color-user-message-mention: var(--color-mention);
     --color-warning: #e8cf7f;
     --color-code-block: #21262b;
     --color-code-block-border: rgb(243 249 255 / 9%);
@@ -77,6 +81,28 @@
     --motion-slow: 260ms;
     --ease-out: cubic-bezier(0.2, 0, 0, 1);
     --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+    /*
+     * テーマで変わる、色のほかの値。字体・角の丸み・角の形・面の縁の太さ・広い面の塗りである。
+     * 既定の値はここに置き、ほかのテーマは themes.css で同じ名前を上書きする。
+     */
+    --font-body: Arial, "Noto Sans", "Noto Sans CJK JP", sans-serif;
+    --font-display: var(--font-body);
+    --font-mono: ui-monospace, monospace;
+    /* 太い字体を持たない字体で、太字を機械的に太らせるかどうか。 */
+    --font-synthesis-weight: auto;
+    --radius-round: 999px;
+    --radius-avatar: 50%;
+    --radius-sheet: 28px;
+    --radius-field: 26px;
+    --radius-card: 24px;
+    --radius-block: 20px;
+    --radius-tile: 16px;
+    /* 14px以下の小さな角丸の上限。角を立てるテーマは0にする。 */
+    --radius-detail: 999px;
+    --corner-shape: round;
+    --line-surface: 1px;
+    --fill-background: var(--color-background);
+    --fill-accent: var(--color-accent);
     /* 押している間と、PCで指し示している間に、部品の上へ重ねる濃さ。 */
     --press-tint: 12%;
     --hover-tint: 6%;

@@ -6,7 +6,7 @@
     grid-auto-flow: column;
     gap: 4px;
     padding: 4px;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
   }
 
@@ -42,7 +42,7 @@
   .segmented,
   .segmented::before,
   .segmented-item {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 
   .segmented::before {

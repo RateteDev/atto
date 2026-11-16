@@ -65,7 +65,7 @@
   .markdown-content code {
     padding: 0.0625rem 0.25rem;
     background: var(--color-inline-code);
-    font-family: ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: 0.8em;
   }
 
@@ -188,6 +188,6 @@
 
 @layer design {
   .markdown-content code {
-    border-radius: 4px;
+    border-radius: min(4px, var(--radius-detail));
   }
 }

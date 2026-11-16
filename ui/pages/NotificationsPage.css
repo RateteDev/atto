@@ -7,7 +7,7 @@
     flex-direction: column;
     padding: var(--inset-top) var(--inset-right) var(--inset-bottom)
       var(--inset-left);
-    background: var(--color-background);
+    background: var(--fill-background);
   }
 
   .notifications-page-scroll {
@@ -21,7 +21,7 @@
 
   .notifications-card {
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
   }
 
@@ -134,12 +134,12 @@
 
 @layer design {
   .notifications-card {
-    border-radius: 24px;
+    border-radius: var(--radius-card);
     box-shadow: 0 1px 2px var(--color-card-shadow), 0 8px 24px var(--color-card-shadow);
   }
 
   .notifications-empty-icon {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 
   .notification-item {

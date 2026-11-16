@@ -28,7 +28,7 @@
     bottom: calc(1.5rem + var(--inset-bottom));
     width: 56px;
     height: 56px;
-    background: var(--color-accent);
+    background: var(--fill-accent);
     color: var(--color-on-accent);
   }
 

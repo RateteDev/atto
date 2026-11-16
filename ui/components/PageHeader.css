@@ -13,7 +13,7 @@
   .page-header-button {
     width: 44px;
     height: 44px;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-button);
   }
 
@@ -24,6 +24,7 @@
   .page-header-title {
     margin: 0;
     overflow: hidden;
+    font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 600;
     text-align: center;

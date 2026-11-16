@@ -80,7 +80,7 @@
 
 @layer design {
   .bottom-sheet-panel {
-    border-radius: 28px 28px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
     box-shadow: 0 -8px 32px var(--color-card-shadow);
     transition: translate var(--motion-slow) var(--ease-settle);
   }
@@ -120,11 +120,11 @@
   }
 
   .bottom-sheet-handle {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 
   .bottom-sheet-body > .menu-item {
-    border-radius: 16px;
+    border-radius: var(--radius-tile);
   }
 
   .bottom-sheet-body > .menu-item:active {

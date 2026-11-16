@@ -22,6 +22,7 @@ import { createSidebar } from "../components/Sidebar";
 import { createDashboardPage } from "./DashboardPage";
 import { createNotificationsPage, type NotificationsPage } from "./NotificationsPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
+import { createThemePage } from "./ThemePage";
 import { createThreadFilterPage } from "./ThreadFilterPage";
 import { createThreadListPage } from "./ThreadListPage";
 import "./ChatScreen.css";
@@ -89,6 +90,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onSearch: openSearch,
     onNotifications: client ? () => openNotifications() : null,
     onSettings: client ? () => openSettings() : null,
+    onTheme: () => openPage({ element: createThemePage({ onBack: closePage }) }),
     onVisibilityChange: () => {},
   });
   const header = createChatHeader({

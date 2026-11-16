@@ -118,7 +118,7 @@
     padding: 0.625rem 1rem 1rem;
     overflow-x: auto;
     color: var(--color-syntax-text);
-    font-family: ui-monospace, monospace;
+    font-family: var(--font-mono);
     font-size: 0.8125rem;
     line-height: 1.4;
     white-space: pre;
@@ -150,11 +150,11 @@
 @layer design {
   .markdown-content .code-block-wrapper,
   .markdown-content .code-group {
-    border-radius: 20px;
+    border-radius: var(--radius-block);
   }
 
   .code-tab[aria-selected="true"]::after {
-    border-radius: 2px;
+    border-radius: min(2px, var(--radius-detail));
   }
 }
 
@@ -208,7 +208,7 @@
 
 @layer design {
   .code-copy {
-    border-radius: 8px;
+    border-radius: min(8px, var(--radius-detail));
   }
 
   .code-fold-toggle {

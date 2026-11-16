@@ -77,7 +77,7 @@
   }
 
   .confirm-dialog-confirm {
-    background: var(--color-accent);
+    background: var(--fill-accent);
     color: var(--color-on-accent);
   }
 
@@ -89,11 +89,11 @@
 
 @layer design {
   .confirm-dialog {
-    border-radius: 28px;
+    border-radius: var(--radius-sheet);
   }
 
   .confirm-dialog-confirm {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 }
 
@@ -145,6 +145,6 @@
   }
 
   .confirm-dialog-cancel {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
   }
 }

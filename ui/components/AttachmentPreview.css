@@ -11,7 +11,7 @@
     display: block;
     aspect-ratio: 4 / 3;
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
     cursor: pointer;
   }
@@ -76,7 +76,7 @@
     gap: 0.625rem;
     height: 3.5rem;
     padding: 0 0.875rem;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
     color: var(--color-text);
     text-align: left;
@@ -124,7 +124,7 @@
 @layer design {
   .attachment-preview-tile,
   .attachment-card {
-    border-radius: 14px;
+    border-radius: min(14px, var(--radius-detail));
     box-shadow: 0 2px 8px var(--color-card-shadow);
   }
 

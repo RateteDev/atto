@@ -8,7 +8,7 @@
     align-items: center;
     gap: 0.4375rem 0.5rem;
     padding: 1.0625rem 0.4375rem 0.3125rem;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
   }
 
@@ -78,7 +78,7 @@
     width: 32px;
     height: 32px;
     justify-self: center;
-    background: var(--color-accent);
+    background: var(--fill-accent);
     color: var(--color-on-accent);
   }
 
@@ -105,7 +105,7 @@
 
 @layer design {
   .composer {
-    border-radius: 26px;
+    border-radius: var(--radius-field);
     box-shadow: 0 6px 20px var(--color-card-shadow);
   }
 

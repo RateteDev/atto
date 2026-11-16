@@ -30,7 +30,7 @@ export type Sidebar = {
   setPending: (pending: boolean) => void;
 };
 
-export type SidebarPlace = "home" | "list" | "search" | "notifications" | "settings";
+export type SidebarPlace = "home" | "list" | "search" | "notifications" | "theme" | "settings";
 
 /** 指の下に、横へ送れる要素や、横の動きを自分で使う要素があるか。 */
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
@@ -66,6 +66,7 @@ export function createSidebar(callbacks: {
   /** 通知と設定を開けない（アプリでない）ときはnull。 */
   onNotifications: (() => void) | null;
   onSettings: (() => void) | null;
+  onTheme: () => void;
   onVisibilityChange: () => void;
 }): Sidebar {
   const dialog = document.createElement("dialog");
@@ -113,6 +114,7 @@ export function createSidebar(callbacks: {
     row.querySelector(".sidebar-row-main")!.append(lamp);
     places.append(row);
   }
+  places.append(place("theme", "palette", "テーマ", callbacks.onTheme));
   if (callbacks.onSettings) places.append(place("settings", "settings", "設定", callbacks.onSettings));
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";

@@ -70,7 +70,7 @@
 
 @layer design {
   .attachment-tile {
-    border-radius: 16px;
+    border-radius: var(--radius-tile);
   }
 
   .attachment-tile[data-kind="file"] {
@@ -78,7 +78,7 @@
   }
 
   .attachment-remove {
-    border-radius: 999px;
+    border-radius: var(--radius-round);
     background: var(--color-composer);
     color: var(--color-text);
   }

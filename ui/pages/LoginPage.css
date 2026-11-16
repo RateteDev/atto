@@ -9,7 +9,7 @@
     padding: var(--inset-top) var(--inset-right) var(--inset-bottom)
       var(--inset-left);
     overflow-y: auto;
-    background: var(--color-background);
+    background: var(--fill-background);
   }
 
   .login-page-body {
@@ -31,7 +31,7 @@
   .login-page-secondary {
     min-height: 52px;
     padding: 0 1.25rem;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-button);
     color: var(--color-text);
     font-size: 1.0625rem;
@@ -40,7 +40,7 @@
 
   .login-page-primary {
     border-color: var(--color-accent);
-    background: var(--color-accent);
+    background: var(--fill-accent);
     color: var(--color-on-accent);
   }
 
@@ -64,7 +64,7 @@
   .login-page-input {
     min-height: 52px;
     padding: 0 1rem;
-    border: 1px solid var(--color-border);
+    border: var(--line-surface) solid var(--color-border);
     background: var(--color-composer);
     color: var(--color-text);
     font-size: 1.125rem;
@@ -92,7 +92,7 @@
   .login-page-primary,
   .login-page-secondary,
   .login-page-input {
-    border-radius: 26px;
+    border-radius: var(--radius-field);
   }
 }
 

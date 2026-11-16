@@ -44,6 +44,6 @@
 
 @layer design {
   .markdown-content .callout {
-    border-radius: 16px;
+    border-radius: var(--radius-tile);
   }
 }
