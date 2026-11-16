@@ -1,3 +1,5 @@
+import { mentionedNames } from "../shared/mentions";
+
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent" | "system"; name: string; icon: string | null };
@@ -140,27 +142,40 @@ export async function latestSeq(db: D1Database): Promise<number> {
 // 書き手の種類も添え、連携からの知らせ（system）を参加者の発言と見分けられるようにする。
 const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
 
-// 投稿 post が参加者 who を@今の名前で呼んでいるか。自分への呼びかけは数えない。
-// 待つ道具で起こす相手と、連携へ知らせる呼ばれた名前を、同じ判定で決める。
-const calls = (post: string, who: string) => `${post}.author != ${who}.id AND ${post}.body LIKE '%@' || ${who}.name || '%'`;
+/** 呼びかけられる名前。連携からの知らせの書き手は待たないので含めない。 */
+async function callableNames(db: D1Database): Promise<string[]> {
+  return (await listParticipants(db)).filter((p) => p.kind !== "system").map((p) => p.name);
+}
 
-// 参加者を呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。
+// 参加者を呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。自分への呼びかけは数えない。
+// SQLでは名前を含む投稿までを絞り、呼びかけかどうかは画面と同じ判定（shared/mentions.ts）で決める。
 export type Mention = { seq: number; thread_id: string };
 export async function mentionsFor(db: D1Database, me: string, after: number, threadId?: string): Promise<Mention[]> {
   const stmt = db.prepare(
-    `SELECT p.seq, p.thread_id FROM posts p JOIN participants m ON m.id = ?2
-     WHERE p.seq > ?1 AND ${spoken("p")} AND ${calls("p", "m")} ${threadId ? "AND p.thread_id = ?3" : ""}
-     ORDER BY p.seq LIMIT 50`,
+    `SELECT p.seq, p.thread_id, p.body, m.name FROM posts p JOIN participants m ON m.id = ?2
+     WHERE p.seq > ?1 AND p.author != ?2 AND ${spoken("p")} AND p.body LIKE '%@' || m.name || '%' ${threadId ? "AND p.thread_id = ?3" : ""}
+     ORDER BY p.seq LIMIT 200`,
   );
-  return (await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Mention>()).results;
+  const rows = (await (threadId ? stmt.bind(after, me, threadId) : stmt.bind(after, me)).all<Mention & { body: string; name: string }>()).results;
+  if (rows.length === 0) return [];
+  const names = await callableNames(db);
+  return rows
+    .filter((r) => mentionedNames(r.body, names).includes(r.name))
+    .slice(0, 50)
+    .map(({ seq, thread_id }) => ({ seq, thread_id }));
 }
 
-/** 投稿が呼んでいる参加者の今の名前。連携からの知らせの書き手は待たないので含めない。 */
+/** 投稿が呼んでいる参加者の今の名前。書き手自身は含めない。 */
 export async function calledNames(db: D1Database, seq: number): Promise<string[]> {
-  const r = await db.prepare(
-    `SELECT m.name FROM posts p JOIN participants m ON m.kind != 'system' AND ${calls("p", "m")} WHERE p.seq = ? ORDER BY m.name`,
-  ).bind(seq).all<{ name: string }>();
-  return r.results.map((row) => row.name);
+  const post = await db.prepare(`SELECT p.body, ${AUTHOR_NAME} FROM posts p WHERE p.seq = ?`).bind(seq).first<{ body: string; author_name: string | null }>();
+  if (!post) return [];
+  return mentionedNames(post.body, await callableNames(db)).filter((name) => name !== post.author_name);
+}
+
+/** 名前を持つ参加者。呼びかけと同じく英字の大小を区別せずに比べる。 */
+export async function participantNamed(db: D1Database, name: string): Promise<Participant | null> {
+  const key = name.toLowerCase();
+  return (await listParticipants(db)).find((p) => p.name.toLowerCase() === key) ?? null;
 }
 
 // 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。

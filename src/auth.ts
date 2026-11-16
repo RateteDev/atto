@@ -7,6 +7,7 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import * as db from "./db";
 
 export type SessionKind = "client" | "browser" | "agent" | "api_key";
 export type Session = { id: string; kind: SessionKind; participant_id: string; name: string; last_used_at: number };
@@ -182,10 +183,24 @@ export const cleanName = (name: unknown) => {
   return name.trim().slice(0, 40);
 };
 
+/**
+ * 参加者は@今の名前で呼ばれるため、名前を呼びかけの宛先として1人に決める。
+ * 名前が self 以外の参加者に使われていれば断る。比べ方は呼びかけと同じく英字の大小を区別しない。
+ */
+export async function requireFreeName(env: AuthEnv, name: string, self?: string): Promise<void> {
+  const holder = await db.participantNamed(env.DB, name);
+  if (holder && holder.id !== self) throw new AuthError(409, `name is already used by another participant: ${holder.name}`);
+}
+
 export async function requestLogin(env: AuthEnv, body: { kind?: unknown; name?: unknown }): Promise<LoginRequest> {
   const kind = body.kind === "browser" || body.kind === "agent" ? body.kind : undefined;
   if (!kind) throw new AuthError(400, "kind must be browser or agent");
   const name = cleanName(body.name);
+  // エージェントは同じ名前なら同じ参加者として入り直せるが、所有者や連携の名前は使えない。承認を待たせる前に断る。
+  if (kind === "agent") {
+    const holder = await db.participantNamed(env.DB, name);
+    if (holder && holder.kind !== "agent") throw new AuthError(409, `name is already used by another participant: ${holder.name}`);
+  }
   const now = Date.now();
   await env.DB.prepare("DELETE FROM login_requests WHERE expires_at < ?").bind(now).run();
   const pending = await env.DB.prepare("SELECT count(*) AS n FROM login_requests").first<{ n: number }>();
@@ -240,7 +255,11 @@ export async function redeem(env: AuthEnv, id: string, code: unknown): Promise<{
   return { kind: r.kind, token: await createAgent(env, "agent", r.name) };
 }
 
+// 同じ名前のエージェントがいれば、その参加者にログイン状態を足す。ログインやキーを作り直しても、呼びかけの宛先と過去の発言が1人のまま続く。
 async function createAgent(env: AuthEnv, kind: "agent" | "api_key", name: string): Promise<string> {
+  const holder = await db.participantNamed(env.DB, name);
+  if (holder && holder.kind !== "agent") throw new AuthError(409, `name is already used by another participant: ${holder.name}`);
+  if (holder) return createSession(env, kind, holder.id, holder.name);
   const id = newId("pt");
   await env.DB.prepare("INSERT INTO participants (id, kind, name, icon, created_at) VALUES (?, 'agent', ?, NULL, ?)").bind(id, name, Date.now()).run();
   return createSession(env, kind, id, name);
