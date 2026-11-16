@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as db from "./db";
 import { type Hub, hubOf } from "./hub";
+import type { Notifier } from "./integrations";
 import { embedMarkdown } from "../ui/article/markdown";
 import { type Host, instructions, META, textFor, toolNamed, tools } from "../mcp/definitions";
 import { checkBody, type Problem, savePrepared } from "./prepare";
@@ -42,7 +43,7 @@ async function checked(env: McpEnv, body: string) {
  * MCPの受け口を作る。host は、どの受け口へ向けた一覧かである。
  * local はローカルの受け口が繋ぐ一覧で、ローカルで動く道具とファイルから読む引数を _meta で伝える。ここで処理するのは remote の道具だけである。
  */
-export function buildMcpServer(env: McpEnv, me: string, origin: string, host: Host = "remote") {
+export function buildMcpServer(env: McpEnv, me: string, origin: string, notify: Notifier, host: Host = "remote") {
   const server = new McpServer(
     { name: "itoguchi", version: "0.1.0" },
     { capabilities: { extensions: { [TASKS_EXT]: {} } }, instructions: instructions[host] },
@@ -57,6 +58,7 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string, host: Ho
       // 画面が知らせを受けて読みに来たときに描画準備がそろっているよう、残してから知らせる。
       await savePrepared(env, p.seq, prepared);
       await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
+      notify.posted(t.id, p.seq);
       return json({ thread: t, post: p });
     },
     read_thread: async ({ thread, after }) => {
@@ -72,6 +74,7 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string, host: Ho
       const p = await db.addPost(env.DB, thread, me, body);
       await savePrepared(env, p.seq, prepared);
       await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: thread, author: me });
+      notify.posted(thread, p.seq);
       return json(p);
     },
     create_upload: async ({ thread, name, mime }) => {
@@ -100,7 +103,7 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string, host: Ho
     search: async ({ query }) => json(await db.search(env.DB, query)),
     update_thread: async ({ thread, state, tags }) => {
       if (!(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
-      if (state) await db.setThreadState(env.DB, thread, state);
+      if (state && (await db.setThreadState(env.DB, thread, state)) && state === "closed") notify.closed(thread);
       if (tags) await db.setThreadTags(env.DB, thread, tags);
       const t = (await db.getThread(env.DB, thread))!;
       await hubOf(env.HUB).publish({ type: "thread", id: t.id, state: t.state });

@@ -90,7 +90,9 @@ export const tools: readonly ToolDefinition[] = [
   }),
   remoteTool({
     name: "read_thread",
-    description: "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you.",
+    description:
+      "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you. " +
+      "A post whose author_kind is system is a one-line notice from an integration outside the board, not a message from a participant; it never mentions anyone.",
     input: z.object({ thread: z.string(), after: z.number().int().default(0) }),
   }),
   remoteTool({
