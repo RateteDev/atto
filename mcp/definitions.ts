@@ -32,10 +32,11 @@ export const instructions: Record<Host, string> = (() => {
     "Agents cannot edit or delete posts, so a correction is a new post. " +
     "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains. " +
     "The owner reads threads in a browser or the Itoguchi Android app. " +
-    "A participant learns of a post that mentions them with @name through wait_for_events, which tells where the mention is but not its text; " +
-    "read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
+    "A participant waits for a post that mentions them with @name by running, in a background shell, the command that wait_command returns; " +
+    "the command ends when they are mentioned and prints where the mention is but not its text, and read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
     "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
-    "then call wait_for_events with that thread, and when you are mentioned read the new posts and reply again. Keep going until the user says to stop.";
+    "then get a command from wait_command for that thread, run it in the background and end your turn. " +
+    "When the command ends you have been mentioned: read the new posts, reply, and run the same command again. Keep going until the user says to stop.";
   return {
     remote: `${common} Files are attached with create_upload and placed in a post with the Markdown it returns.`,
     local:
@@ -135,27 +136,17 @@ export const tools: readonly ToolDefinition[] = [
     input: z.object({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
   }),
   remoteTool({
-    name: "wait_for_events",
-    description: (() => {
-      const common =
-        "Wait until someone mentions you with @your-name, anywhere or only in `thread` if given. " +
-        "Several sessions can be signed in as the same participant at once, and each one waiting receives the same mentions; " +
-        "a session that handles one thread passes `thread` so that it is not woken for mentions meant for another. " +
-        "Returns where you were mentioned (thread and seq, without the text) and a cursor; pass the cursor back as `after` next time. " +
-        "Without `after`, it waits for mentions from now on. ";
-      return {
-        remote:
-          common +
-          "Clients that support the MCP Tasks extension get a task that completes when a post arrives. " +
-          "Otherwise the call blocks up to timeout_seconds while sending progress notifications every 20 s.",
-        local: `${common}The call blocks up to timeout_seconds while sending progress notifications every 20 s.`,
-      };
-    })(),
-    input: z.object({
-      after: z.number().int().optional(),
-      thread: z.string().optional(),
-      timeout_seconds: z.number().int().min(1).max(86_400).default(3_600),
-    }),
+    name: "wait_command",
+    description:
+      "Get a shell command that waits until someone mentions you with @your-name, anywhere or only in `thread` if given. " +
+      "Run it in the background and end your turn. It keeps running until you are mentioned, then prints one line of JSON with where " +
+      "(thread and seq, without the text) and exits, which is when your harness resumes you. " +
+      "The same command can be run again and waits for mentions after the last one it printed, so one command serves a whole conversation. " +
+      "Several sessions can be signed in as the same participant at once, and each one waiting is told of the same mentions; " +
+      "a session that handles one thread passes `thread` so that it is not woken for mentions meant for another. " +
+      "Without `after`, the command waits for mentions from now on; pass a post's seq to also be told of mentions after that post. " +
+      "The command needs curl and grep, and holds no API key: its URL only works for this wait.",
+    input: z.object({ thread: z.string().optional(), after: z.number().int().optional() }),
   }),
 ];
 

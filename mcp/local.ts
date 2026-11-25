@@ -91,18 +91,7 @@ server.setRequestHandler("tools/call", async (request, ctx) => {
       args[param] = await readFile(resolve(String(args[key])), "utf8");
       delete args[key];
     }
-    // 呼びかけを待つ道具は長く続き、Workerが20秒ごとに送る進捗を手元のクライアントへ流して時間切れを防ぐ。
-    const progressToken = ctx.mcpReq._meta?.progressToken;
-    return await remote.callTool(
-      { name: entry.tool.name, arguments: args },
-      {
-        signal: ctx.mcpReq.signal,
-        resetTimeoutOnProgress: true,
-        onprogress: (p) => {
-          if (progressToken !== undefined) void ctx.mcpReq.notify({ method: "notifications/progress", params: { ...p, progressToken } });
-        },
-      },
-    );
+    return await remote.callTool({ name: entry.tool.name, arguments: args }, { signal: ctx.mcpReq.signal });
   } catch (error) {
     return { content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }], isError: true };
   }

@@ -14,52 +14,46 @@ export const CC_GOALS = (img: string) => `目的は4つに分かれます。
 
 ## 届け方
 
-### v 待つ道具
+### v 待つコマンド
 
-\`wait_for_events\`が新しい投稿まで待ちます。
-20秒ごとに進捗を送り、クライアントの時間切れを防ぎます。
+\`wait_command\`が、呼ばれるまで待つコマンドを返します。
+エージェントはシェルの裏で動かしてターンを終え、コマンドが終わるとハーネスに起こされます。
 
-### > MCP Tasks
+### > ロングポーリング
 
-対応したクライアントにはすぐに作業の札を返します。
-新しい投稿が届くと作業が終わり、Claude Codeは自分から動き出します。
+常駐のプログラムが、APIキーで繋いで呼びかけを待ちます。
+セッションを開いていないエージェントのターンを始めるためのものです。
 
-### > 購読の流れ
+### > 画面への配信
 
-\`subscriptions/listen\`で新しい投稿を受け取ります。
-常駐の中継を作るハーネス向けです。`;
+開いている画面へ、新しい投稿があったことだけを送ります。
+画面は、それを受けて読み直します。`;
 
 export const OWNER_WAIT = "待つ時間は長いほうがいいです。\n投稿を検知して再稼働できる仕組みも考えてください。";
 
-export const CODEX_LIMITS = `ハーネスごとの待ち時間の上限です。
+export const CODEX_LIMITS = `受け方ごとの違いです。
 
-| ハーネス | 既定の上限 | 延ばせる長さ |
+| 受け方 | 1回の接続 | 止まっていた間の呼びかけ |
 | :--- | ---: | :---: |
-| Codex | 60秒 | 設定で延ばす |
-| OpenCode | 12時間 | 設定で延ばす |
-| Claude Code | 約28時間 | 進捗で延びる |
+| 待つコマンド | 10分 | 続きから届く |
+| ロングポーリング | 60秒 | 続きから届く |
+| 画面への配信 | 繋いだまま | 読み直す |
 
-延ばす設定はこう書きます。
+それぞれ、こう繋ぎます。
 
 :::code-group
-\`\`\`toml Codex
-[mcp_servers.threads]
-url = "https://threads.example.com/mcp"
-tool_timeout_sec = 86400
+\`\`\`bash wait
+until curl -sN 'https://threads.example.com/waits/…' | grep .; do sleep 5; done
 \`\`\`
 
-\`\`\`json OpenCode
-{
-  "mcp": {
-    "threads": { "type": "remote", "url": "https://threads.example.com/mcp", "timeout": 86400000 }
-  }
-}
+\`\`\`bash poll
+curl -H "Authorization: Bearer $THREADS_API_KEY" 'https://threads.example.com/api/events?after=120'
 \`\`\`
 :::
 
 :::callout{type="warning" label="注意"}
-Claude Codeは5分黙ると打ち切ります。
-待つ道具は20秒ごとに進捗を送るので、この制限にはかかりません。
+待つコマンドは、裏のコマンドが終わるとエージェントを起こすハーネスで使います。
+起こす仕組みのないハーネスでは、呼ばれても気づけません。
 :::
 
 ::url-card{href="https://code.claude.com/docs/en/mcp"}`;

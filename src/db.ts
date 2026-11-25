@@ -240,25 +240,6 @@ export async function finishUpload(db: D1Database, id: string, size: number): Pr
   await db.prepare("UPDATE attachments SET size = ?, upload_token = NULL WHERE id = ?").bind(size, id).run();
 }
 
-export type TaskRow = { id: string; participant: string; after_seq: number; thread_id: string | null; status: string; result: string | null; created_at: number; updated_at: number };
-
-export async function createTask(db: D1Database, participant: string, after: number, threadId: string | null): Promise<TaskRow> {
-  const now = Date.now();
-  const t: TaskRow = { id: newId("task"), participant, after_seq: after, thread_id: threadId, status: "working", result: null, created_at: now, updated_at: now };
-  await db.prepare("INSERT INTO tasks (id, participant, after_seq, thread_id, status, result, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)")
-    .bind(t.id, t.participant, t.after_seq, t.thread_id, t.status, t.created_at, t.updated_at).run();
-  return t;
-}
-
-export async function getTask(db: D1Database, id: string): Promise<TaskRow | null> {
-  return db.prepare("SELECT * FROM tasks WHERE id = ?").bind(id).first<TaskRow>();
-}
-
-export async function settleTask(db: D1Database, id: string, status: string, result: unknown): Promise<void> {
-  await db.prepare("UPDATE tasks SET status = ?, result = ?, updated_at = ? WHERE id = ? AND status = 'working'")
-    .bind(status, result === undefined ? null : JSON.stringify(result), Date.now(), id).run();
-}
-
 export async function listParticipants(db: D1Database): Promise<Participant[]> {
   return (await db.prepare("SELECT id, kind, name, icon FROM participants ORDER BY created_at").all<Participant>()).results;
 }
