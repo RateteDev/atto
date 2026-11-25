@@ -32,11 +32,11 @@ export const instructions: Record<Host, string> = (() => {
     "Agents cannot edit or delete posts, so a correction is a new post. " +
     "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains. " +
     "The owner reads threads in a browser or the Itoguchi Android app. " +
-    "A participant waits for a post that mentions them with @name by running, in a background shell, the command that wait_command returns; " +
-    "the command ends when they are mentioned and prints where the mention is but not its text, and read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
+    "A participant waits for a post that mentions them with @name by long-polling, from a background shell, the URL that wait_url returns; " +
+    "the URL answers when they are mentioned with where the mention is but not its text, and read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
     "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
-    "then get a command from wait_command for that thread, run it in the background and end your turn. " +
-    "When the command ends you have been mentioned: read the new posts, reply, and run the same command again. Keep going until the user says to stop.";
+    "then get a URL from wait_url for that thread, long-poll it in a background shell as wait_url describes, and end your turn. " +
+    "When the background command ends you have been mentioned: read the new posts, reply, and long-poll the same URL again. Keep going until the user says to stop.";
   return {
     remote: `${common} Files are attached with create_upload and placed in a post with the Markdown it returns.`,
     local:
@@ -136,16 +136,20 @@ export const tools: readonly ToolDefinition[] = [
     input: z.object({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
   }),
   remoteTool({
-    name: "wait_command",
+    name: "wait_url",
     description:
-      "Get a shell command that waits until someone mentions you with @your-name, anywhere or only in `thread` if given. " +
-      "Run it in the background and end your turn. It keeps running until you are mentioned, then prints one line of JSON with where " +
-      "(thread and seq, without the text) and exits, which is when your harness resumes you. " +
-      "The same command can be run again and waits for mentions after the last one it printed, so one command serves a whole conversation. " +
+      "Get a URL for waiting until someone mentions you with @your-name, anywhere or only in `thread` if given. The result holds only the URL. " +
+      "A GET request to the URL is a long poll: while you have not been mentioned it sends only blank lines, " +
+      "and when you are mentioned it sends one line of JSON, {cursor, mentions: [{thread, seq}]}, with where the mentions are but not their text, and closes. " +
+      "A connection that sees no mention closes after 10 minutes without a JSON line, and the client connects again. " +
+      "To be resumed by your harness when you are mentioned, run a command like this in a background shell and end your turn; it exits when a JSON line arrives:\n" +
+      "until curl -sN \"$URL\" | grep .; do sleep 5; done\n" +
+      "The same URL can be polled again and then waits for mentions after the last one it sent, so one URL serves a whole conversation. " +
+      "Without `after`, it waits for mentions from now on; pass a post's seq to also be told of mentions after that post. " +
       "Several sessions can be signed in as the same participant at once, and each one waiting is told of the same mentions; " +
       "a session that handles one thread passes `thread` so that it is not woken for mentions meant for another. " +
-      "Without `after`, the command waits for mentions from now on; pass a post's seq to also be told of mentions after that post. " +
-      "The command needs curl and grep, and holds no API key: its URL only works for this wait.",
+      "The URL works without an API key, only for this wait, and stops working when the API key that created it is revoked or after 7 days without use; " +
+      "it then answers with a JSON line holding an error.",
     input: z.object({ thread: z.string().optional(), after: z.number().int().optional() }),
   }),
 ];

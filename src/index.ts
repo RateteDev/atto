@@ -244,7 +244,7 @@ export default {
     }
 
     try {
-      // 待つコマンドが繋ぐ口。URLの印がその待ちにだけ使える鍵なので、ログイン状態は見ない。
+      // 待つURLの口。URLの印がその待ちにだけ使える鍵なので、ログイン状態は見ない。
       const wait = url.pathname.match(/^\/waits\/([\w-]+)$/);
       if (wait && request.method === "GET") return await holdWait(env, wait[1], request.signal, (p) => ctx.waitUntil(p));
       const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
