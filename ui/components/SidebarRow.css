@@ -40,14 +40,6 @@
     font-weight: 700;
   }
 
-  /* 通知の行で、承認を待っている要求があることを示す。件数は出さない。 */
-  .sidebar-row-lamp {
-    width: 10px;
-    height: 10px;
-    margin-left: auto;
-    flex-shrink: 0;
-    background: var(--color-accent);
-  }
 
   @media (max-width: 480px) {
     .sidebar-row-main {
@@ -62,9 +54,6 @@
     transition: background-color var(--motion-quick) ease-out;
   }
 
-  .sidebar-row-lamp {
-    border-radius: var(--radius-round);
-  }
 
   .sidebar-row-main[aria-current="page"] {
     background: color-mix(in srgb, var(--color-text) 8%, transparent);
@@ -82,7 +71,4 @@
     }
   }
 
-  .sidebar-row-lamp {
-    animation: pop-in var(--motion-base) var(--ease-settle);
-  }
 }

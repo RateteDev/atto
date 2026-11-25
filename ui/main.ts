@@ -13,8 +13,6 @@ import "./themes/game.css";
 import "./themes/pixel.css";
 
 // ログイン状態はサーバーが置くHttpOnlyのCookieにあり、画面は持たない。
-// Androidのアプリは、WebViewの名乗りにこの印を足す。パスキーでログインできるのはアプリだけである。
-const inApp = navigator.userAgent.includes("ItoguchiAndroid");
 
 // ブラウザの上の帯を画面の地と同じ色にする。色の正本は画面の色の定義なので、HTMLに値を書かずにここで読んで渡す。
 const themeColor = document.createElement("meta");
@@ -38,7 +36,7 @@ function showLogin(): void {
   screen?.dispose();
   screen = null;
   closeFeed();
-  root.replaceChildren(createLoginPage(inApp, () => void restart()));
+  root.replaceChildren(createLoginPage(() => void restart()));
 }
 
 /** ログインやログアウトの後は、誰として開いているかを確かめ直して、新しいスレッドの画面から始める。 */

@@ -14,10 +14,4 @@ export function createScreenBody(
   return body;
 }
 
-export const KIND_LABEL = {
-  browser: "所有者として書き込むブラウザ",
-  agent: "エージェント",
-  api_key: "APIキー",
-} as const;
-
 export const STALE_NOTE = "30日以上使われていません";

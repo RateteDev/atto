@@ -27,12 +27,10 @@ export const knowsProfile = (id: string) => profiles.has(id);
 export const profileOf = (id: string): Profile => profiles.get(id) ?? { id, kind: "agent", name: id, icon_url: null };
 export const displayName = (id: string) => profileOf(id).name;
 export const isHuman = (id: string) => profileOf(id).kind === "owner";
-/** 外の連携からの知らせの書き手。会話の参加者ではない。 */
-export const isSystem = (id: string) => profileOf(id).kind === "system";
 export const agentProfiles = () => [...profiles.values()].filter((p) => p.kind === "agent");
 
 /** 本文の@呼びかけになる名前。サーバーが起こすときと同じく、所有者とエージェントの今の名前で呼ばれる。 */
-const mentionNames = () => [...profiles.values()].filter((p) => p.kind !== "system").map((p) => p.name);
+const mentionNames = () => [...profiles.values()].map((p) => p.name);
 
 /** 本文の@呼びかけを見つける式。判定はサーバーと同じもの（shared/mentions.ts）を使い、色の付いた呼びかけは必ず相手に届くようにする。 */
 export const mentionPattern = (): RegExp | null => sharedMentionPattern(mentionNames());
@@ -66,6 +64,6 @@ export function createAvatar(id: string): HTMLElement {
     img.src = p.icon_url;
     img.alt = "";
     el.append(img);
-  } else el.append(createIcon(p.kind === "owner" ? "person" : p.kind === "system" ? "plugin" : "robot"));
+  } else el.append(createIcon(p.kind === "owner" ? "person" : "robot"));
   return el;
 }

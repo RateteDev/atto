@@ -7,7 +7,6 @@ import arrowDown from "../assets/icons/arrow-down.svg" with { type: "text" };
 import arrowLeft from "../assets/icons/arrow-left.svg" with { type: "text" };
 import arrowUp from "../assets/icons/arrow-up.svg" with { type: "text" };
 import arrowsMaximize from "../assets/icons/arrows-maximize.svg" with { type: "text" };
-import bell from "../assets/icons/bell.svg" with { type: "text" };
 import brandGithub from "../assets/icons/brand-github.svg" with { type: "text" };
 import camera from "../assets/icons/camera.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
@@ -17,7 +16,6 @@ import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "te
 import clock from "../assets/icons/clock.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
 import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
-import deviceDesktop from "../assets/icons/device-desktop.svg" with { type: "text" };
 import download from "../assets/icons/download.svg" with { type: "text" };
 import fileGeneric from "../assets/icons/file.svg" with { type: "text" };
 import fileText from "../assets/icons/file-text.svg" with { type: "text" };
@@ -52,12 +50,10 @@ import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
 
 const sources = {
-  bell,
   home,
   waiting: messageDots,
   robot,
   person,
-  desktop: deviceDesktop,
   hourglass,
   clock,
   list,

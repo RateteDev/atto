@@ -48,17 +48,6 @@
     line-height: 1.5;
   }
 
-  /* 承認のコードは、PCの画面へ写しやすいよう大きく示す。 */
-  .settings-code {
-    margin: 0;
-    padding: 1rem;
-    font-family: var(--font-mono);
-    font-size: 2rem;
-    font-weight: 600;
-    letter-spacing: 0.3em;
-    text-align: center;
-    user-select: all;
-  }
 
   .settings-avatar-row > .avatar {
     width: 40px;

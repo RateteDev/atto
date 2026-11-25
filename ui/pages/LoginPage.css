@@ -44,34 +44,10 @@
     color: var(--color-on-accent);
   }
 
-  .login-page-primary:disabled,
-  .login-page-secondary:disabled,
-  .login-page-input:disabled {
+  .login-page-primary:disabled {
     opacity: 0.5;
   }
 
-  .login-page-invite {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .login-page-label {
-    color: var(--color-muted);
-    font-size: 0.9375rem;
-  }
-
-  .login-page-input {
-    min-height: 52px;
-    padding: 0 1rem;
-    border: var(--line-surface) solid var(--color-border);
-    background: var(--color-composer);
-    color: var(--color-text);
-    font-size: 1.125rem;
-    letter-spacing: 0.08em;
-  }
-
-  .login-page-note,
   .login-page-status {
     margin: 0;
     color: var(--color-muted);

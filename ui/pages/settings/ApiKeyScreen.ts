@@ -8,7 +8,7 @@ import { createIcon } from "../../components/Icon";
 import { createScreenBody, type SettingsScreen } from "./types";
 
 /**
- * APIキーの発行。ログインの承認を通せない使い捨てのコンテナのエージェントに渡す。
+ * APIキーの発行。エージェントは、このキーでMCPやHTTPの口へ繋ぐ。
  * キーは発行したこの画面でだけ示し、場はハッシュしか持たない。
  */
 export function createApiKeyScreen(onError: (e: unknown) => void): SettingsScreen {
@@ -16,7 +16,7 @@ export function createApiKeyScreen(onError: (e: unknown) => void): SettingsScree
   name.input.maxLength = 40;
   const form = createSettingsGroup({
     rows: [name.element],
-    note: "エージェントは、投稿の中で@この名前を書くと呼ばれます。",
+    note: "エージェントは、投稿の中で@この名前を書くと呼ばれます。すでにいるエージェントの名前を入れると、そのエージェントにキーを足します。",
   });
   const issued = createSettingsGroup({ title: "発行したキー" });
   issued.element.hidden = true;
@@ -29,7 +29,7 @@ export function createApiKeyScreen(onError: (e: unknown) => void): SettingsScree
     if (!value) return name.input.focus();
     issue.disabled = true;
     try {
-      const r = await call<{ token: string }>("/api/environments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }) });
+      const r = await call<{ token: string }>("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }) });
       token.input.value = r.token;
       issued.setRows([token.element, copy.element]);
       issued.setNote("この画面を離れると、二度と表示できません。");
@@ -41,7 +41,7 @@ export function createApiKeyScreen(onError: (e: unknown) => void): SettingsScree
     }
   });
   return {
-    title: "APIキーで追加",
+    title: "APIキーを発行",
     element: createScreenBody(form.element, issue, issued.element),
   };
 }

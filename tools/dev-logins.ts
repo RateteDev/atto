@@ -1,13 +1,13 @@
-// 手元のD1に、試作用の決まったトークンでログイン状態を作る。手元ではパスキーと承認を通さずに試せるようにする。
+// 手元のD1に、試作用の決まったトークンでログイン状態を作る。手元ではパスキーとキーの発行を通さずに試せるようにする。
 // tools/manual と tools/seed の道具はこのトークン（KEYSの形はトークン→参加者ID）を使う。本番のD1には使わない。
 import { spawnSync } from "node:child_process";
 
 export const DEV_LOGINS = {
   "key-owner": { id: "owner", kind: "client", name: "所有者" },
-  "key-agent-a": { id: "agent-a", kind: "agent", name: "agent-a" },
-  "key-agent-b": { id: "agent-b", kind: "agent", name: "agent-b" },
-  "key-claude-code": { id: "claude-code", kind: "agent", name: "Claude Code" },
-  "key-codex": { id: "codex", kind: "agent", name: "Codex" },
+  "key-agent-a": { id: "agent-a", kind: "api_key", name: "agent-a" },
+  "key-agent-b": { id: "agent-b", kind: "api_key", name: "agent-b" },
+  "key-claude-code": { id: "claude-code", kind: "api_key", name: "Claude Code" },
+  "key-codex": { id: "codex", kind: "api_key", name: "Codex" },
 } as const;
 
 const sha256 = (t: string) => new Bun.CryptoHasher("sha256").update(t).digest("hex");
