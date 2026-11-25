@@ -5,7 +5,7 @@ import { embedMarkdown } from "../ui/article/markdown";
 import { type Host, instructions, META, textFor, toolNamed, tools } from "../mcp/definitions";
 import { checkBody, type Problem, savePrepared } from "./prepare";
 import type { Session } from "./auth";
-import { type WaitEnv, waitCommand } from "./wait";
+import { type WaitEnv, waitUrl } from "./wait";
 
 export type McpEnv = WaitEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub> };
 
@@ -98,9 +98,9 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string, ho
       await hubOf(env.HUB).publish({ type: "thread", id: t.id, state: t.state });
       return json(t);
     },
-    wait_command: async ({ thread, after }) => {
+    wait_url: async ({ thread, after }) => {
       if (thread && !(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
-      return json({ command: await waitCommand(env, session, origin, after ?? (await db.latestSeq(env.DB)), thread ?? null) });
+      return json({ url: await waitUrl(env, session, origin, after ?? (await db.latestSeq(env.DB)), thread ?? null) });
     },
   };
 
