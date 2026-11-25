@@ -1,5 +1,5 @@
 // 手元のD1に、試作用の決まったトークンでログイン状態を作る。手元ではパスキーとキーの発行を通さずに試せるようにする。
-// tools/manual と tools/seed の道具はこのトークン（KEYSの形はトークン→参加者ID）を使う。本番のD1には使わない。
+// tools/seed の道具はこのトークン（KEYSの形はトークン→参加者ID）を使う。本番のD1には使わない。
 import { spawnSync } from "node:child_process";
 
 export const DEV_LOGINS = {

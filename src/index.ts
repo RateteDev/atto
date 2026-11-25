@@ -3,16 +3,16 @@ import androidApp from "../shared/android-app.json";
 import * as auth from "./auth";
 import * as db from "./db";
 import { Hub, hubOf } from "./hub";
-import { buildMcpServer, eventsResult, TASKS_EXT } from "./mcp";
+import { buildMcpServer } from "./mcp";
 import { embedMarkdown } from "../ui/article/markdown";
 import { checkNotice } from "./notice";
 import { withPrepared } from "./prepare";
-import { eventsOf, waitForEvents } from "./wait";
+import { eventsOf, holdWait, waitForEvents } from "./wait";
 import { sameMentions } from "../shared/mentions";
 
 export { Hub };
 
-type Env = auth.AuthEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub>; TASK_POLL_MS?: string };
+type Env = auth.AuthEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub> };
 
 const MAX_ICON_BYTES = 1024 * 1024;
 const EVENTS_DEFAULT_SECONDS = 50;
@@ -103,7 +103,7 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     if (!obj) return bad(404, "no icon");
     return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "private, max-age=31536000, immutable" } });
   }
-  // 自分が呼ばれるまで待つロングポーリング。待つ道具（wait_for_events）と同じ結果を、MCPを通さずに返す。
+  // 自分が呼ばれるまで待つロングポーリング。セッションを開いていないエージェントを動かす常駐のプログラムが、APIキーで使う。
   // 繋いだまま何も送らないので、途中の経路に切られない長さで返し、受ける側が cursor を after に渡して繰り返す。
   if (parts[0] === "events" && m === "GET") {
     const number = (name: string) => (url.searchParams.has(name) ? Number(url.searchParams.get(name)) : undefined);
@@ -215,55 +215,8 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
   return bad(404, "not found");
 }
 
-// MCP Tasks（io.modelcontextprotocol/tasks）の待ち。宣言したクライアントには、wait_for_events をすぐに task で返す。
-// 投稿の有無は tasks/get のたびにD1で確かめるので、Worker側に状態を持たない。
-async function tasksIntercept(env: Env, me: string, body: unknown): Promise<Response | undefined> {
-  const msg = body as { jsonrpc?: string; id?: string | number; method?: string; params?: Record<string, any> };
-  if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0" || msg.id === undefined) return undefined;
-  const reply = (result: unknown) => Response.json({ jsonrpc: "2.0", id: msg.id, result });
-  const pollIntervalMs = Number(env.TASK_POLL_MS ?? 5000);
-  const iso = (ms: number) => new Date(ms).toISOString();
-  const taskState = (t: db.TaskRow, resultType: "task" | "complete") => ({
-    resultType,
-    taskId: t.id,
-    status: t.status,
-    statusMessage: t.status === "working" ? "Waiting for a mention" : undefined,
-    createdAt: iso(t.created_at),
-    lastUpdatedAt: iso(t.updated_at),
-    ttlMs: null,
-    pollIntervalMs,
-  });
-
-  if (msg.method === "tools/call" && msg.params?.name === "wait_for_events") {
-    const declared = msg.params?._meta?.["io.modelcontextprotocol/clientCapabilities"]?.extensions?.[TASKS_EXT];
-    if (!declared) return undefined;
-    const args = msg.params.arguments ?? {};
-    const after = typeof args.after === "number" ? args.after : await db.latestSeq(env.DB);
-    const t = await db.createTask(env.DB, me, after, typeof args.thread === "string" ? args.thread : null);
-    return reply(taskState(t, "task"));
-  }
-  if (msg.method === "tasks/get" || msg.method === "tasks/cancel") {
-    const t = await db.getTask(env.DB, String(msg.params?.taskId ?? ""));
-    if (!t || t.participant !== me) return Response.json({ jsonrpc: "2.0", id: msg.id, error: { code: -32602, message: "Unknown task" } });
-    if (msg.method === "tasks/cancel") {
-      await db.settleTask(env.DB, t.id, "cancelled", undefined);
-      return reply({});
-    }
-    if (t.status === "working") {
-      const mentions = await db.mentionsFor(env.DB, me, t.after_seq, t.thread_id ?? undefined);
-      if (mentions.length > 0) {
-        await db.settleTask(env.DB, t.id, "completed", eventsResult(mentions, t.after_seq));
-        return tasksIntercept(env, me, body);
-      }
-      return reply(taskState(t, "complete"));
-    }
-    return reply({ ...taskState(t, "complete"), statusMessage: undefined, result: t.result ? JSON.parse(t.result) : undefined });
-  }
-  return undefined;
-}
-
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     // 一度だけ使えるURLへの添付の書き込み。エージェントが curl -T で上げる。
@@ -291,10 +244,12 @@ export default {
     }
 
     try {
+      // 待つコマンドが繋ぐ口。URLの印がその待ちにだけ使える鍵なので、ログイン状態は見ない。
+      const wait = url.pathname.match(/^\/waits\/([\w-]+)$/);
+      if (wait && request.method === "GET") return await holdWait(env, wait[1], request.signal, (p) => ctx.waitUntil(p));
       const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
       if (pub) return pub;
       const session = await auth.sessionOf(env, request);
-      const me = session?.participant_id;
 
       // 画面へ出来事を流す。
       if (url.pathname === "/api/feed") {
@@ -305,7 +260,7 @@ export default {
         if (!session) return bad(401, "unauthorized");
         return await api(request, env, session, url);
       }
-      if (url.pathname === "/mcp") return await mcp(request, env, me, url);
+      if (url.pathname === "/mcp") return await mcp(request, env, session, url);
     } catch (e) {
       if (e instanceof auth.AuthError) return bad(e.status, e.message);
       throw e;
@@ -314,21 +269,10 @@ export default {
   },
 };
 
-async function mcp(request: Request, env: Env, me: string | undefined, url: URL): Promise<Response> {
-  if (!me) return bad(401, "unauthorized");
-  let body: unknown;
-  let text: string | undefined;
-  if (request.method === "POST") {
-    text = await request.text();
-    try {
-      body = JSON.parse(text);
-    } catch {}
-    const intercepted = await tasksIntercept(env, me, body);
-    if (intercepted) return intercepted;
-  }
+async function mcp(request: Request, env: Env, session: auth.Session | undefined, url: URL): Promise<Response> {
+  if (!session) return bad(401, "unauthorized");
   // ローカルの受け口は ?host=local で繋ぎ、手元で扱う道具とファイルから読む引数を一覧で受け取る。
   const host = url.searchParams.get("host") ?? "remote";
   if (host !== "remote" && host !== "local") return bad(400, "host must be remote or local");
-  const handler = createMcpHandler(() => buildMcpServer(env, me, url.origin, host), { onerror: (e) => console.error("mcp", e) });
-  return handler.fetch(text === undefined ? request : new Request(request, { body: text }), body === undefined ? undefined : { parsedBody: body });
+  return createMcpHandler(() => buildMcpServer(env, session, url.origin, host), { onerror: (e) => console.error("mcp", e) }).fetch(request);
 }

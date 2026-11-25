@@ -4,19 +4,15 @@ import { type Hub, hubOf } from "./hub";
 import { embedMarkdown } from "../ui/article/markdown";
 import { type Host, instructions, META, textFor, toolNamed, tools } from "../mcp/definitions";
 import { checkBody, type Problem, savePrepared } from "./prepare";
-import { eventsOf, type WaitEnv, waitForEvents } from "./wait";
+import type { Session } from "./auth";
+import { type WaitEnv, waitCommand } from "./wait";
 
 export type McpEnv = WaitEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub> };
 
-export const TASKS_EXT = "io.modelcontextprotocol/tasks";
-
 const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 1) }] });
 
-export const eventsResult = (mentions: db.Mention[], after: number) => json(eventsOf(mentions, after));
-
 type Args = Record<string, any>;
-type Ctx = Parameters<Parameters<McpServer["registerTool"]>[2]>[1];
-type Handler = (args: Args, ctx: Ctx) => Promise<{ content: { type: "text" | "image"; text?: string; data?: string; mimeType?: string }[] }>;
+type Handler = (args: Args) => Promise<{ content: { type: "text" | "image"; text?: string; data?: string; mimeType?: string }[] }>;
 
 /** 誤りの行を、エージェントがそのまま直しに行ける形で返す。 */
 function problemsText(problems: Problem[]): string {
@@ -38,11 +34,9 @@ async function checked(env: McpEnv, body: string) {
  * MCPの受け口を作る。host は、どの受け口へ向けた一覧かである。
  * local はローカルの受け口が繋ぐ一覧で、ローカルで動く道具とファイルから読む引数を _meta で伝える。ここで処理するのは remote の道具だけである。
  */
-export function buildMcpServer(env: McpEnv, me: string, origin: string, host: Host = "remote") {
-  const server = new McpServer(
-    { name: "itoguchi", version: "0.1.0" },
-    { capabilities: { extensions: { [TASKS_EXT]: {} } }, instructions: instructions[host] },
-  );
+export function buildMcpServer(env: McpEnv, session: Session, origin: string, host: Host = "remote") {
+  const me = session.participant_id;
+  const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: instructions[host] });
 
   const handlers: Record<string, Handler> = {
     list_threads: async ({ state }) => json(await db.listThreads(env.DB, state)),
@@ -104,14 +98,9 @@ export function buildMcpServer(env: McpEnv, me: string, origin: string, host: Ho
       await hubOf(env.HUB).publish({ type: "thread", id: t.id, state: t.state });
       return json(t);
     },
-    wait_for_events: async ({ after, thread, timeout_seconds }, ctx) => {
-      const cursor = after ?? (await db.latestSeq(env.DB));
-      const token = ctx.mcpReq._meta?.progressToken;
-      const onTick = token === undefined
-        ? undefined
-        : (ms: number) => ctx.mcpReq.notify({ method: "notifications/progress", params: { progressToken: token, progress: Math.floor(ms / 1000), message: "waiting for a mention" } });
-      const mentions = await waitForEvents(env, me, cursor, thread, timeout_seconds * 1000, onTick, ctx.mcpReq.signal);
-      return eventsResult(mentions, cursor);
+    wait_command: async ({ thread, after }) => {
+      if (thread && !(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
+      return json({ command: await waitCommand(env, session, origin, after ?? (await db.latestSeq(env.DB)), thread ?? null) });
     },
   };
 
