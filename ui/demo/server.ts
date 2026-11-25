@@ -9,13 +9,12 @@ import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } fr
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
 type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; thread_id: string; name: string; mime: string; blob: Blob };
-type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "requests" };
+type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "participants" };
 type Read = { seq: number; thread_id: string; participant: string; read_at: number };
-type Environment = { id: string; kind: "browser" | "agent" | "api_key"; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
-type LoginRequest = { id: string; kind: "browser" | "agent"; name: string; approved: boolean; created_at: number };
+type ApiKey = { id: string; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
 
 const ME = "owner";
-let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" | "system" }[] = [];
+let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" }[] = [];
 export function setProfiles(p: typeof profiles) {
   profiles = p;
 }
@@ -24,8 +23,7 @@ const threads = new Map<string, Thread>();
 const posts: Post[] = [];
 const attachments = new Map<string, Attachment>();
 const reads: Read[] = [];
-let environments: Environment[] = [];
-let requests: LoginRequest[] = [];
+let keys: ApiKey[] = [];
 const sockets = new Set<FakeSocket>();
 let seq = 0;
 let idCounter = 0;
@@ -101,7 +99,7 @@ function addRead(p: Post, participant: string, at = Date.now()) {
 }
 
 /** 呼びかけられる参加者の名前。本物のサーバーと同じく、連携の書き手は含めない。 */
-const callableNames = () => profiles.filter((p) => p.kind !== "system").map((p) => p.name);
+const callableNames = () => profiles.map((p) => p.name);
 
 const firstBody = (threadId: string) => posts.find((p) => p.thread_id === threadId)?.body.slice(0, 300) ?? null;
 
@@ -158,27 +156,16 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   const parts = url.pathname.split("/").filter(Boolean).slice(1);
   const m = (init.method ?? "GET").toUpperCase();
   const body = async () => JSON.parse(String(init.body ?? "{}"));
-  // 設定の画面も試せるよう、所有者のアプリとして開く。
-  if (parts[0] === "me") return json({ id: ME, name: profiles.find((p) => p.id === ME)?.name ?? ME, session: "client" });
+  if (parts[0] === "me") return json({ id: ME, name: profiles.find((p) => p.id === ME)?.name ?? ME });
   if (parts[0] === "participants") return json(profiles);
-  if (parts[0] === "integrations") return json([]);
-  if (parts[0] === "auth" && parts[1] === "requests") {
-    if (m === "GET") return json(requests);
-    const entry = requests.find((r) => r.id === parts[2]);
-    if (!entry) return json({ error: "no such request" }, 404);
-    if (parts[3] === "approve") entry.approved = true;
-    else requests = requests.filter((r) => r !== entry);
-    publish({ type: "requests" });
-    return json({ code: "482913" });
-  }
-  if (parts[0] === "environments") {
-    if (m === "GET") return json(environments);
-    if (m === "DELETE") environments = environments.filter((e) => e.id !== parts[1]);
+  if (parts[0] === "keys") {
+    if (m === "GET") return json(keys);
+    if (m === "DELETE") keys = keys.filter((k) => k.id !== parts[1]);
     else {
       const { name } = await body();
-      environments.push({ id: newId("env"), kind: "api_key", name, participant_id: "claude-code", created_at: Date.now(), last_used_at: Date.now(), stale: false });
+      keys.push({ id: newId("key"), name, participant_id: "claude-code", created_at: Date.now(), last_used_at: Date.now(), stale: false });
     }
-    publish({ type: "requests" });
+    publish({ type: "participants" });
     return json({ ok: true, token: "itg_demo_0000000000000000" });
   }
   if (parts[0] === "search") {
@@ -317,12 +304,9 @@ export async function seed(diagramPng: string) {
 
   const day = 1440 * min;
   const now = Date.now();
-  environments = [
-    { id: "env_cc", kind: "agent", name: "Claude Code", participant_id: "claude-code", created_at: now - 40 * day, last_used_at: now - 5 * min, stale: false },
-    { id: "env_codex", kind: "agent", name: "Codex", participant_id: "codex", created_at: now - 38 * day, last_used_at: now - day, stale: false },
-    { id: "env_ci", kind: "api_key", name: "Claude Code", participant_id: "claude-code", created_at: now - 50 * day, last_used_at: now - 41 * day, stale: true },
-    { id: "env_desk", kind: "browser", name: "Chrome（Windows）", participant_id: ME, created_at: now - 20 * day, last_used_at: now - 2 * day, stale: false },
-    { id: "env_note", kind: "browser", name: "Firefox（Linux）", participant_id: ME, created_at: now - 60 * day, last_used_at: now - 45 * day, stale: true },
+  keys = [
+    { id: "key_cc", name: "Claude Code", participant_id: "claude-code", created_at: now - 40 * day, last_used_at: now - 5 * min, stale: false },
+    { id: "key_codex", name: "Codex", participant_id: "codex", created_at: now - 38 * day, last_used_at: now - day, stale: false },
+    { id: "key_ci", name: "Claude Code", participant_id: "claude-code", created_at: now - 50 * day, last_used_at: now - 41 * day, stale: true },
   ];
-  requests = [{ id: "req_open", kind: "agent", name: "OpenCode", approved: false, created_at: now - 3 * min }];
 }

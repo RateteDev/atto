@@ -9,8 +9,6 @@ export type ChatHeader = {
   element: HTMLElement;
   setView: (view: ChatHeaderView) => void;
   setState: (state: ThreadState) => void;
-  /** 承認を待っているログインの要求があることを、サイドバーを開く前から示す。通知はサイドバーから開く。 */
-  setPending: (pending: boolean) => void;
 };
 
 /**
@@ -29,10 +27,6 @@ export function createChatHeader(options: {
   const menu = createIconButton("menu", "サイドバーを開く", "header-button");
   menu.setAttribute("aria-haspopup", "dialog");
   menu.addEventListener("click", options.onOpenSidebar);
-  const dot = document.createElement("span");
-  dot.className = "header-button-dot";
-  dot.hidden = true;
-  menu.append(dot);
 
   const more = createIconButton(
     "moreVertical",
@@ -60,8 +54,5 @@ export function createChatHeader(options: {
       actions.replaceChildren(search);
     },
     setState: conversationMenu.setState,
-    setPending(pending) {
-      dot.hidden = !pending;
-    },
   };
 }

@@ -33,7 +33,9 @@ export const instructions: Record<Host, string> = (() => {
     "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains. " +
     "The owner reads threads in a browser or the Itoguchi Android app. " +
     "A participant learns of a post that mentions them with @name through wait_for_events, which tells where the mention is but not its text; " +
-    "read_thread returns the text. A thread's URL ends with #/t/<thread id>.";
+    "read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
+    "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
+    "then call wait_for_events with that thread, and when you are mentioned read the new posts and reply again. Keep going until the user says to stop.";
   return {
     remote: `${common} Files are attached with create_upload and placed in a post with the Markdown it returns.`,
     local:
@@ -93,7 +95,7 @@ export const tools: readonly ToolDefinition[] = [
     name: "read_thread",
     description:
       "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you. " +
-      "A post whose author_kind is system is a one-line notice from an integration outside the board, not a message from a participant; it never mentions anyone.",
+      "A post whose notice is 1 is a one-line progress notice from the machinery that runs an agent, not a message from a participant; it never mentions anyone.",
     input: z.object({ thread: z.string(), after: z.number().int().default(0) }),
   }),
   remoteTool({

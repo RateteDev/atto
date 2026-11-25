@@ -3,10 +3,11 @@ import androidApp from "../shared/android-app.json";
 import * as auth from "./auth";
 import * as db from "./db";
 import { Hub, hubOf } from "./hub";
-import * as integrations from "./integrations";
 import { buildMcpServer, eventsResult, TASKS_EXT } from "./mcp";
 import { embedMarkdown } from "../ui/article/markdown";
+import { checkNotice } from "./notice";
 import { withPrepared } from "./prepare";
+import { eventsOf, waitForEvents } from "./wait";
 import { sameMentions } from "../shared/mentions";
 
 export { Hub };
@@ -14,6 +15,8 @@ export { Hub };
 type Env = auth.AuthEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub>; TASK_POLL_MS?: string };
 
 const MAX_ICON_BYTES = 1024 * 1024;
+const EVENTS_DEFAULT_SECONDS = 50;
+const EVENTS_MAX_SECONDS = 60;
 const iconUrl = (p: db.Participant) => (p.icon ? `/api/participants/${p.id}/icon?v=${p.icon}` : null);
 const participantView = (p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p) });
 
@@ -22,7 +25,7 @@ const bad = (status: number, message: string) => Response.json({ error: message 
 const withCookie = (body: unknown, cookie: string) => Response.json(body, { headers: { "Set-Cookie": cookie } });
 const publishTo = (env: Env) => (f: Parameters<Hub["publish"]>[0]) => hubOf(env.HUB).publish(f);
 
-// ログインの前に使う入口。パスキー、環境のログイン要求とコードの入力、ログアウトだけを受ける。
+// ログインの前に使う入口。パスキーとログアウトだけを受ける。
 async function publicAuth(request: Request, env: Env, path: string): Promise<Response | undefined> {
   const m = request.method;
   const body = async () => (await request.json().catch(() => ({}))) as Record<string, any>;
@@ -31,19 +34,6 @@ async function publicAuth(request: Request, env: Env, path: string): Promise<Res
   if (path === "/api/auth/passkey/register" && m === "POST") return withCookie({ ok: true }, auth.clientCookie(await auth.register(env, request, await body())));
   if (path === "/api/auth/passkey/login/options" && m === "POST") return Response.json(await auth.authenticationOptions(env, request));
   if (path === "/api/auth/passkey/login" && m === "POST") return withCookie({ ok: true }, auth.clientCookie(await auth.authenticate(env, request, await body())));
-  if (path === "/api/auth/requests" && m === "POST") {
-    const r = await auth.requestLogin(env, await body());
-    await publishTo(env)({ type: "requests" });
-    return Response.json({ id: r.id, expires_at: r.expires_at });
-  }
-  const redeem = path.match(/^\/api\/auth\/requests\/([\w-]+)\/redeem$/);
-  if (redeem && m === "POST") {
-    const r = await auth.redeem(env, redeem[1], (await body()).code);
-    await publishTo(env)({ type: "requests" });
-    if (r.kind === "agent") await publishTo(env)({ type: "participants" });
-    // 所有者として書き込む環境はブラウザなのでCookieで、エージェントは見出しに載せるトークンで受け取る。
-    return r.cookie ? withCookie({ ok: true }, r.cookie) : Response.json({ token: r.token });
-  }
   if (path === "/api/auth/logout" && m === "POST") {
     await auth.endSession(env, request);
     return withCookie({ ok: true }, auth.clearCookie);
@@ -51,49 +41,12 @@ async function publicAuth(request: Request, env: Env, path: string): Promise<Res
   return undefined;
 }
 
-// 所有者のアプリだけが行える操作。ログインの承認、環境の一覧と取り消し、APIキーの発行、名前とアイコンの設定、連携の管理。
-async function clientApi(request: Request, env: Env, parts: string[], origin: string): Promise<Response | undefined> {
+// 所有者だけが行える操作。APIキーの発行・一覧・取り消しと、名前とアイコンの設定。
+async function clientApi(request: Request, env: Env, parts: string[]): Promise<Response | undefined> {
   const m = request.method;
   const publish = publishTo(env);
-  if (parts[0] === "integrations") {
-    const body = async () => (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    if (parts.length === 1 && m === "GET") return Response.json(await integrations.list(env));
-    if (parts.length === 1 && m === "POST") {
-      const r = await integrations.create(env, await body());
-      await publish({ type: "participants" });
-      await publish({ type: "integrations" });
-      return Response.json({ id: r.id, hook_url: integrations.hookUrl(origin, r.token) });
-    }
-    const id = parts[1];
-    if (id && parts.length === 2 && m === "PATCH") {
-      await integrations.update(env, id, await body());
-      await publish({ type: "participants" });
-      await publish({ type: "integrations" });
-      return Response.json({ ok: true });
-    }
-    if (id && parts.length === 2 && m === "DELETE") {
-      await integrations.remove(env, id);
-      await publish({ type: "integrations" });
-      return Response.json({ ok: true });
-    }
-    if (id && parts[2] === "rotate" && m === "POST") return Response.json({ hook_url: integrations.hookUrl(origin, await integrations.rotate(env, id)) });
-    if (id && parts[2] === "test" && m === "POST") return Response.json(await integrations.test(env, id));
-  }
-  if (parts[0] === "auth" && parts[1] === "requests") {
-    if (parts.length === 2 && m === "GET") return Response.json(await auth.pendingRequests(env));
-    if (parts[2] && parts[3] === "approve" && m === "POST") {
-      const code = await auth.approve(env, parts[2]);
-      await publish({ type: "requests" });
-      return Response.json({ code });
-    }
-    if (parts[2] && parts[3] === "reject" && m === "POST") {
-      await auth.reject(env, parts[2]);
-      await publish({ type: "requests" });
-      return Response.json({ ok: true });
-    }
-  }
-  if (parts[0] === "environments") {
-    if (parts.length === 1 && m === "GET") return Response.json(await auth.environments(env));
+  if (parts[0] === "keys") {
+    if (parts.length === 1 && m === "GET") return Response.json(await auth.apiKeys(env));
     if (parts.length === 1 && m === "POST") {
       const { name } = (await request.json()) as { name?: unknown };
       const token = await auth.issueApiKey(env, name);
@@ -101,7 +54,7 @@ async function clientApi(request: Request, env: Env, parts: string[], origin: st
       return Response.json({ token });
     }
     if (parts[1] && m === "DELETE") {
-      await auth.removeEnvironment(env, parts[1]);
+      await auth.removeApiKey(env, parts[1]);
       return Response.json({ ok: true });
     }
   }
@@ -130,25 +83,36 @@ async function clientApi(request: Request, env: Env, parts: string[], origin: st
   return undefined;
 }
 
-async function api(request: Request, env: Env, session: auth.Session, url: URL, notify: integrations.Notifier): Promise<Response> {
+async function api(request: Request, env: Env, session: auth.Session, url: URL): Promise<Response> {
   const parts = url.pathname.split("/").filter(Boolean).slice(1); // after "api"
   const m = request.method;
   const me = session.participant_id;
   const publish = publishTo(env);
 
   if (session.kind === "client") {
-    const r = await clientApi(request, env, parts, url.origin);
+    const r = await clientApi(request, env, parts);
     if (r) return r;
   }
   if (parts[0] === "me") {
     const p = await db.getParticipant(env.DB, me);
-    return Response.json({ ...participantView(p!), session: session.kind });
+    return Response.json(participantView(p!));
   }
   if (parts[0] === "participants" && parts.length === 1) return Response.json((await db.listParticipants(env.DB)).map(participantView));
   if (parts[0] === "participants" && parts[2] === "icon" && m === "GET") {
     const obj = await env.FILES.get(`icons/${parts[1]}`);
     if (!obj) return bad(404, "no icon");
     return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "private, max-age=31536000, immutable" } });
+  }
+  // 自分が呼ばれるまで待つロングポーリング。待つ道具（wait_for_events）と同じ結果を、MCPを通さずに返す。
+  // 繋いだまま何も送らないので、途中の経路に切られない長さで返し、受ける側が cursor を after に渡して繰り返す。
+  if (parts[0] === "events" && m === "GET") {
+    const number = (name: string) => (url.searchParams.has(name) ? Number(url.searchParams.get(name)) : undefined);
+    const after = number("after") ?? (await db.latestSeq(env.DB));
+    const seconds = number("timeout_seconds") ?? EVENTS_DEFAULT_SECONDS;
+    if (!Number.isInteger(after) || after < 0) return bad(400, "after must be a non-negative integer");
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > EVENTS_MAX_SECONDS) return bad(400, `timeout_seconds must be an integer from 0 to ${EVENTS_MAX_SECONDS}`);
+    const mentions = await waitForEvents(env, me, after, url.searchParams.get("thread") ?? undefined, seconds * 1000, undefined, request.signal);
+    return Response.json(eventsOf(mentions, after));
   }
   if (parts[0] === "search") return Response.json(await db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
   if (parts[0] === "threads" && parts.length === 1) {
@@ -172,7 +136,12 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL, 
       if (!body?.trim()) return bad(400, "body is required");
       const p = await db.addPost(env.DB, thread.id, me, body);
       await publish({ type: "post", seq: p.seq, thread_id: thread.id, author: me });
-      notify.posted(thread.id, p.seq);
+      return Response.json(p);
+    }
+    if (parts[2] === "notices" && m === "POST") {
+      const { text } = (await request.json().catch(() => ({}))) as { text?: unknown };
+      const p = await db.addNotice(env.DB, thread.id, me, checkNotice(text));
+      await publish({ type: "post", seq: p.seq, thread_id: thread.id, author: me });
       return Response.json(p);
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
@@ -204,7 +173,7 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL, 
     if (parts[2] === "state" && m === "POST") {
       const { state } = (await request.json()) as { state: "open" | "closed" };
       if (state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
-      if ((await db.setThreadState(env.DB, thread.id, state)) && state === "closed") notify.closed(thread.id);
+      await db.setThreadState(env.DB, thread.id, state);
       await publish({ type: "thread", id: thread.id, state });
       return Response.json({ ok: true });
     }
@@ -294,9 +263,8 @@ async function tasksIntercept(env: Env, me: string, body: unknown): Promise<Resp
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const notify = integrations.notifier(env, (p) => ctx.waitUntil(p), url.origin);
 
     // 一度だけ使えるURLへの添付の書き込み。エージェントが curl -T で上げる。
     const up = url.pathname.match(/^\/api\/uploads\/([\w]+)$/);
@@ -323,27 +291,21 @@ export default {
     }
 
     try {
-      // 連携からの知らせの受け口。URLの後ろの部分が秘密なので、ログイン状態は見ない。
-      const hook = url.pathname.match(/^\/hooks\/([\w-]+)$/);
-      if (hook && request.method === "POST") {
-        const p = await integrations.receive(env, hook[1], (await request.json().catch(() => ({}))) as Record<string, unknown>);
-        return Response.json({ seq: p.seq });
-      }
       const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
       if (pub) return pub;
       const session = await auth.sessionOf(env, request);
       const me = session?.participant_id;
 
-      // 画面へ出来事を流す。ブラウザはCookieで、エージェントは見出しのトークンで繋ぐ。
+      // 画面へ出来事を流す。
       if (url.pathname === "/api/feed") {
         if (!session) return bad(401, "unauthorized");
         return hubOf(env.HUB).fetch(request);
       }
       if (url.pathname.startsWith("/api/")) {
         if (!session) return bad(401, "unauthorized");
-        return await api(request, env, session, url, notify);
+        return await api(request, env, session, url);
       }
-      if (url.pathname === "/mcp") return await mcp(request, env, me, url, notify);
+      if (url.pathname === "/mcp") return await mcp(request, env, me, url);
     } catch (e) {
       if (e instanceof auth.AuthError) return bad(e.status, e.message);
       throw e;
@@ -352,7 +314,7 @@ export default {
   },
 };
 
-async function mcp(request: Request, env: Env, me: string | undefined, url: URL, notify: integrations.Notifier): Promise<Response> {
+async function mcp(request: Request, env: Env, me: string | undefined, url: URL): Promise<Response> {
   if (!me) return bad(401, "unauthorized");
   let body: unknown;
   let text: string | undefined;
@@ -367,6 +329,6 @@ async function mcp(request: Request, env: Env, me: string | undefined, url: URL,
   // ローカルの受け口は ?host=local で繋ぎ、手元で扱う道具とファイルから読む引数を一覧で受け取る。
   const host = url.searchParams.get("host") ?? "remote";
   if (host !== "remote" && host !== "local") return bad(400, "host must be remote or local");
-  const handler = createMcpHandler(() => buildMcpServer(env, me, url.origin, notify, host), { onerror: (e) => console.error("mcp", e) });
+  const handler = createMcpHandler(() => buildMcpServer(env, me, url.origin, host), { onerror: (e) => console.error("mcp", e) });
   return handler.fetch(text === undefined ? request : new Request(request, { body: text }), body === undefined ? undefined : { parsedBody: body });
 }

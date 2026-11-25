@@ -30,14 +30,6 @@
     background: color-mix(in srgb, var(--color-button) 92%, transparent);
   }
 
-  .header-button-dot {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 10px;
-    height: 10px;
-    background: var(--fill-accent);
-  }
 }
 
 @layer design {
@@ -47,13 +39,7 @@
     backdrop-filter: blur(6px);
   }
 
-  .header-button-dot {
-    border-radius: var(--radius-round);
-  }
 }
 
 @layer design {
-  .header-button-dot {
-    animation: pop-in var(--motion-base) var(--ease-settle);
-  }
 }

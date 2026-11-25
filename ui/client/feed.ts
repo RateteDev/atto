@@ -4,9 +4,7 @@ export type Frame =
   | { type: "edit"; seq: number; thread_id: string }
   | { type: "thread"; id: string; state: string }
   | { type: "read"; thread_id: string }
-  | { type: "participants" }
-  | { type: "requests" }
-  | { type: "integrations" };
+  | { type: "participants" };
 
 const FIRST_RETRY_MILLISECONDS = 1000;
 const LONGEST_RETRY_MILLISECONDS = 30_000;

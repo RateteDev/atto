@@ -1,8 +1,9 @@
 import { mentionedNames } from "../shared/mentions";
 
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
-export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
-export type Participant = { id: string; kind: "owner" | "agent" | "system"; name: string; icon: string | null };
+/** notice が1の投稿は、エージェントの側の仕組みからの1行の知らせで、参加者の発言ではない。 */
+export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; notice: 0 | 1; body: string; created_at: number };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
@@ -23,8 +24,8 @@ export async function createThread(db: D1Database, by: string, tags: readonly st
   return t;
 }
 
-// 連携からの知らせは会話の中身ではないので、題・最後の発言・書き手・呼びかけには数えない。alias は posts の別名である。
-const spoken = (alias: string) => `(SELECT kind FROM participants WHERE id = ${alias}.author) != 'system'`;
+// 知らせは会話の中身ではないので、題・最後の発言・書き手・呼びかけには数えない。alias は posts の別名である。
+const spoken = (alias: string) => `${alias}.notice = 0`;
 
 // 題の代わりに一覧や検索で見せる、スレッドの最初の投稿の冒頭。
 const FIRST_BODY = `(SELECT substr(f.body, 1, 300) FROM posts f WHERE f.thread_id = t.id AND ${spoken("f")} ORDER BY f.seq LIMIT 1)`;
@@ -54,10 +55,8 @@ export async function setThreadTags(db: D1Database, id: string, tags: readonly s
   return next;
 }
 
-/** 状態が変わったときだけ書き換え、変わったかを返す。連携へ知らせるのは、開いていたスレッドが閉じたときだけである。 */
-export async function setThreadState(db: D1Database, id: string, state: "open" | "closed"): Promise<boolean> {
-  const r = await db.prepare("UPDATE threads SET state = ?1, updated_at = ?2 WHERE id = ?3 AND state != ?1").bind(state, Date.now(), id).run();
-  return r.meta.changes > 0;
+export async function setThreadState(db: D1Database, id: string, state: "open" | "closed"): Promise<void> {
+  await db.prepare("UPDATE threads SET state = ?1, updated_at = ?2 WHERE id = ?3 AND state != ?1").bind(state, Date.now(), id).run();
 }
 
 export async function addPost(db: D1Database, threadId: string, author: string, body: string): Promise<Post> {
@@ -67,7 +66,7 @@ export async function addPost(db: D1Database, threadId: string, author: string, 
     db.prepare("UPDATE threads SET updated_at = ? WHERE id = ?").bind(now, threadId),
   ]);
   const seq = (ins.results[0] as { seq: number }).seq;
-  return { seq, thread_id: threadId, author, body, created_at: now };
+  return { seq, thread_id: threadId, author, notice: 0, body, created_at: now };
 }
 
 /** 1件の投稿。書き手の名前と種類を添える。 */
@@ -104,17 +103,11 @@ export async function isRead(db: D1Database, seq: number): Promise<boolean> {
   return (await db.prepare("SELECT 1 AS n FROM post_reads WHERE seq = ?").bind(seq).first()) !== null;
 }
 
-/** 連携からの知らせを投稿する。話は進んでいないので、一覧の並びを決める updated_at は動かさない。 */
+/** 1行の知らせを投稿する。話は進んでいないので、一覧の並びを決める updated_at は動かさない。 */
 export async function addNotice(db: D1Database, threadId: string, author: string, text: string): Promise<Post> {
   const now = Date.now();
-  const r = await db.prepare("INSERT INTO posts (thread_id, author, body, created_at) VALUES (?, ?, ?, ?) RETURNING seq").bind(threadId, author, text, now).first<{ seq: number }>();
-  return { seq: r!.seq, thread_id: threadId, author, author_kind: "system", body: text, created_at: now };
-}
-
-/** 参加者の発言のうちスレッドで最初のものか。画面はスレッドを空で作ってから最初の投稿を入れるので、スレッドができたことはこれで決める。 */
-export async function isFirstSpoken(db: D1Database, threadId: string, seq: number): Promise<boolean> {
-  const r = await db.prepare(`SELECT min(p.seq) AS seq FROM posts p WHERE p.thread_id = ? AND ${spoken("p")}`).bind(threadId).first<{ seq: number | null }>();
-  return r?.seq === seq;
+  const r = await db.prepare("INSERT INTO posts (thread_id, author, notice, body, created_at) VALUES (?, ?, 1, ?, ?) RETURNING seq").bind(threadId, author, text, now).first<{ seq: number }>();
+  return { seq: r!.seq, thread_id: threadId, author, notice: 1, body: text, created_at: now };
 }
 
 export async function readPosts(db: D1Database, threadId: string, after: number, limit = 200): Promise<Post[]> {
@@ -172,13 +165,12 @@ export async function latestSeq(db: D1Database): Promise<number> {
   return r?.seq ?? 0;
 }
 
-// エージェントが投稿を読むとき、書き手のIDだけでは誰か分からないので、今の名前を添える。
-// 書き手の種類も添え、連携からの知らせ（system）を参加者の発言と見分けられるようにする。
+// エージェントが投稿を読むとき、書き手のIDだけでは誰か分からないので、今の名前と種類を添える。
 const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
 
-/** 呼びかけられる名前。連携からの知らせの書き手は待たないので含めない。 */
+/** 呼びかけられる名前。 */
 export async function callableNames(db: D1Database): Promise<string[]> {
-  return (await listParticipants(db)).filter((p) => p.kind !== "system").map((p) => p.name);
+  return (await listParticipants(db)).map((p) => p.name);
 }
 
 // 参加者を呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。自分への呼びかけは数えない。
@@ -197,13 +189,6 @@ export async function mentionsFor(db: D1Database, me: string, after: number, thr
     .filter((r) => mentionedNames(r.body, names).includes(r.name))
     .slice(0, 50)
     .map(({ seq, thread_id }) => ({ seq, thread_id }));
-}
-
-/** 投稿が呼んでいる参加者の今の名前。書き手自身は含めない。 */
-export async function calledNames(db: D1Database, seq: number): Promise<string[]> {
-  const post = await db.prepare(`SELECT p.body, ${AUTHOR_NAME} FROM posts p WHERE p.seq = ?`).bind(seq).first<{ body: string; author_name: string | null }>();
-  if (!post) return [];
-  return mentionedNames(post.body, await callableNames(db)).filter((name) => name !== post.author_name);
 }
 
 /** 名前を持つ参加者。呼びかけと同じく英字の大小を区別せずに比べる。 */

@@ -6,10 +6,10 @@ import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
 import { joinHumanBody, splitHumanBody, uploadAll } from "../client/posts";
-import { isSystem, knowsProfile, loadProfiles, sameMentions } from "../client/profiles";
+import { knowsProfile, loadProfiles, sameMentions } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
-import type { LoginRequest, Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
+import type { Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
 import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
 import { createComposer, type Draft, EditRefused } from "../components/Composer";
@@ -22,7 +22,6 @@ import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar } from "../components/Sidebar";
 import { createDashboardPage } from "./DashboardPage";
-import { createNotificationsPage, type NotificationsPage } from "./NotificationsPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
 import { createThemePage } from "./ThemePage";
 import { createThreadFilterPage } from "./ThreadFilterPage";
@@ -48,7 +47,6 @@ export type ChatScreen = {
  * ダッシュボード・一覧・新しいスレッド・スレッドは見出しとサイドバーを共有して切り替え、検索と設定はいまの画面の上に重ねて開く。
  */
 export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): ChatScreen {
-  const client = me.session === "client";
   const screen = document.createElement("main");
   screen.className = "chat-screen";
   screen.setAttribute("aria-label", "Itoguchi");
@@ -57,8 +55,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   /** 開いているスレッド。スレッドの画面のほかではnull。 */
   let open: { id: string; state: ThreadState } | null = null;
   let filter: ThreadFilter = NO_FILTER;
-  let page: { element: HTMLElement; settings?: SettingsPage; notifications?: NotificationsPage; leave?: () => void } | null = null;
-  let requests: LoginRequest[] = [];
+  let page: { element: HTMLElement; settings?: SettingsPage; leave?: () => void } | null = null;
 
   const viewer = createFigureViewer(() => {});
   const documentViewer = createDocumentViewer();
@@ -96,8 +93,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     onDashboard: () => go({ view: "dashboard" }),
     onList: () => go({ view: "list", state: "open" }),
     onSearch: openSearch,
-    onNotifications: client ? () => openNotifications() : null,
-    onSettings: client ? () => openSettings() : null,
+    onSettings: openSettings,
     onTheme: () => openPage({ element: createThemePage({ onBack: closePage }) }),
     onVisibilityChange: () => {},
   });
@@ -325,14 +321,14 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
 
   /**
    * 検索と設定は、いまの画面の上に重ねて開く。開いている間、下の画面は操作できない。
-   * 開くページは右から入る。前のページへ戻って開き直すとき（設定から通知へ戻るときなど）は、directionをbackにして左から入れる。
+   * 開くページは右から入る。
    */
-  function openPage(next: NonNullable<typeof page>, direction: "forward" | "back" = "forward"): void {
+  function openPage(next: NonNullable<typeof page>): void {
     removePage(false);
     page = next;
     for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = true;
     screen.insertBefore(next.element, sidebar.element);
-    play(next.element, direction);
+    play(next.element, "forward");
   }
 
   /** 重ねたページを閉じる。下の画面へ戻るときは、ページを右へ送り出してから取り除く。 */
@@ -370,25 +366,13 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     openPage({ element: createThreadFilterPage(summaries, filter, { onChange: setFilter, onBack: closePage }) });
   }
 
-  function openNotifications(direction: "forward" | "back" = "forward"): void {
-    const notifications = createNotificationsPage({
-      onBack: closePage,
-      onOpenRequest: (id) => openSettings(id),
-    });
-    notifications.setRequests(requests);
-    openPage({ element: notifications.element, notifications }, direction);
-  }
-
-  /** requestを渡すと、そのログインの要求の承認の画面まで進めて開く。通知から来たときは、設定を閉じると通知へ戻る。 */
-  function openSettings(request?: string): void {
-    const back = request ? () => openNotifications("back") : closePage;
+  function openSettings(): void {
     const settings = createSettingsPage({
-      ...(request ? { initialRequest: request } : {}),
-      onBack: back,
+      onBack: closePage,
       onLogout: callbacks.onLogout,
       confirm: (request) => confirm.open(request),
     });
-    openPage({ element: settings.element, settings, leave: back });
+    openPage({ element: settings.element, settings, leave: closePage });
   }
 
   /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
@@ -458,24 +442,14 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const stick = conversation.nearBottom();
     conversation.append(fresh, stick);
     if (!stick) toBottom.notify();
-    if (fresh.some((p) => p.author !== me.id && !isSystem(p.author))) haptic("tick");
+    if (fresh.some((p) => p.author !== me.id && !p.notice)) haptic("tick");
   }
   const scheduleRefresh = () => {
     window.clearTimeout(refreshTimer);
     refreshTimer = window.setTimeout(() => void refreshThreads().catch(showError), 300);
   };
 
-  async function refreshPending(): Promise<void> {
-    if (!client) return;
-    requests = await call<LoginRequest[]>("/api/auth/requests");
-    const pending = requests.filter((r) => !r.approved).length;
-    header.setPending(pending > 0);
-    sidebar.setPending(pending > 0);
-    page?.notifications?.setRequests(requests);
-  }
-
   const stop = onFrame(async (f) => {
-    if (f.type === "requests") void refreshPending();
     if (f.type === "post" || f.type === "thread" || f.type === "edit") scheduleRefresh();
     if (f.type === "edit" && open && f.thread_id === open.id) {
       const id = open.id;
@@ -495,7 +469,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const stopSync = onSync(() => {
     const quiet = (e: unknown) => console.warn("resync failed", e);
     refreshThreads().catch(quiet);
-    refreshPending().catch(quiet);
     catchUp().catch(quiet);
     const id = open?.id;
     if (id)
@@ -508,12 +481,8 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   onRouteChange(() => void show(currentRoute()));
   void show(currentRoute());
   void refreshThreads().catch(showError);
-  void refreshPending().catch(showError);
   // 「n分前」は投稿が届かなくても古くなるので、開いている間は1分ごとに描き直す。
-  const clock = window.setInterval(() => {
-    renderBoard();
-    page?.notifications?.setRequests(requests);
-  }, 60_000);
+  const clock = window.setInterval(renderBoard, 60_000);
 
   return {
     element: screen,

@@ -3,7 +3,7 @@ import { createRelativeTime } from "../client/format";
 import { play } from "../client/motion";
 import { copyWithFeedback } from "../article/clipboard";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
-import { createAvatar, displayName, isHuman, isSystem, mentionedAgents } from "../client/profiles";
+import { createAvatar, displayName, isHuman, mentionedAgents } from "../client/profiles";
 import type { Post } from "../client/types";
 import { createPostReaders, createReadersSheet, type Reader } from "./PostReaders";
 import { createIcon } from "./Icon";
@@ -96,7 +96,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   }
 
   function renderPost(initial: Post): HTMLElement {
-    if (isSystem(initial.author)) return renderNotice(initial);
+    if (initial.notice) return renderNotice(initial);
     let p = initial;
     const human = isHuman(p.author);
     const post = document.createElement("article");
@@ -169,7 +169,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
         if (arriving) post.dataset.motion = "rise";
         list.append(post);
         last = p.seq;
-        if (!isSystem(p.author)) authors = [p.author, ...authors.filter((a) => a !== p.author)];
+        if (!p.notice) authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       if (toBottom) scroller.scrollTop = scroller.scrollHeight;
     },
