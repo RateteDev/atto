@@ -3,6 +3,7 @@ import "./styles/global.css";
 import { HttpError, onUnauthorized, request } from "./client/api";
 import { closeFeed, connectFeed } from "./client/feed";
 import { loadProfiles } from "./client/profiles";
+import { registerForPush } from "./client/push";
 import { resetRoute } from "./client/router";
 import { applyTheme, onThemeChange, savedTheme } from "./themes";
 import type { Me } from "./client/types";
@@ -55,6 +56,7 @@ async function start(): Promise<void> {
   }
   await loadProfiles();
   connectFeed();
+  registerForPush();
   screen?.dispose();
   screen = createChatScreen(me, {
     onLogout: async () => {

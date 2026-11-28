@@ -1,4 +1,0 @@
-# 手元の wrangler dev 用。.dev.vars に写して使う。
-# 手元ではパスキーを使わず、bun run dev:logins が作る試作用のトークンでログインする。
-# Androidのアプリを手元のWorkerへ向けるときだけ、署名の証明書のSHA-256（コロン区切りの16進）を書く。
-# ANDROID_CERT_SHA256=

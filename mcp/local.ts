@@ -1,19 +1,19 @@
 // 糸口のローカルの受け口。ハーネスから標準入出力のMCPサーバーとして起動する。
-// 道具の一覧と説明はWorkerの local 向けの一覧から受け取り、手元で動く道具とファイルから読む引数だけをここで扱う。
+// 道具の一覧と説明はサーバーの local 向けの一覧から受け取り、手元で動く道具とファイルから読む引数だけをここで扱う。
 // 標準出力はMCPのやり取りに使うため、ログは標準エラーへ書く。
 import { readFile, stat } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { type CallToolResult, Server, type Tool } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import wrangler from "../wrangler.jsonc";
 import { LOCAL_FILE_SUFFIX, META } from "./definitions";
 
 // APIキーは、所有者が設定の「エージェント」で発行したものを環境変数で受け取る。
 const token = process.env.ITOGUCHI_API_KEY;
 if (!token) throw new Error("ITOGUCHI_API_KEY is not set; issue an API key in Itoguchi's settings and pass it in this variable");
-// 場のURLの正本は、Workerのカスタムドメインである。手元のWorkerで試すときだけ ITOGUCHI_URL で指す。
-const base = process.env.ITOGUCHI_URL ?? `https://${wrangler.routes[0].pattern}`;
+// 場のURLは持ち主ごとに違うので、リポジトリには書かず環境変数で受ける。
+const base = process.env.ITOGUCHI_URL;
+if (!base) throw new Error("ITOGUCHI_URL is not set; pass the URL of your Itoguchi server (for example https://itoguchi.example.com)");
 
 const remote = new Client({ name: "itoguchi-local", version: "0.1.0" });
 await remote.connect(
@@ -29,7 +29,7 @@ const callRemote: CallRemote = async (name, args) => {
   return r;
 };
 
-/** 手元で動く道具の処理。定義はWorkerの一覧にあり、ここには処理だけを置く。 */
+/** 手元で動く道具の処理。定義はサーバーの一覧にあり、ここには処理だけを置く。 */
 const localHandlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   async attach_file(args) {
     const path = resolve(String(args.path));
