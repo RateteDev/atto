@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { sha256 } from "../shared/access-key";
-import { randomToken, type Session } from "./auth";
+import { randomToken } from "./auth";
 import * as db from "./db";
 import type { Hub } from "./hub";
 import { log } from "./log";
@@ -73,16 +73,15 @@ const WAIT_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 /** 1回の接続で待つ長さ。過ぎたら何も出さずに閉じ、繋いだ側が繋ぎ直す。 */
 const WAIT_HOLD_MS = 10 * 60 * 1000;
 
-/** 印を作り、待つURLを返す。待つ印は、エージェントのAPIキーに結び付く。 */
-export function waitUrl(env: WaitEnv, session: Session, origin: string, after: number, threadId: string | null): string {
-  if (!session.key_id) throw new Error("wait_url is for agents; the owner does not wait for mentions");
+/** 印を作り、待つURLを返す。待つ印は、エージェントのAPIキー（keyId）に結び付く。URLの頭は設定の公開のURLである。 */
+export function waitUrl(env: WaitEnv & { ORIGIN: string }, keyId: string, after: number, threadId: string | null): string {
   const token = randomToken();
   const now = Date.now();
   env.DB.transaction(() => {
     env.DB.query("DELETE FROM waits WHERE used_at < ?").run(now - WAIT_IDLE_MS);
-    env.DB.query("INSERT INTO waits (token_hash, api_key_id, thread_id, after_seq, used_at) VALUES (?, ?, ?, ?, ?)").run(sha256(token), session.key_id, threadId, after, now);
+    env.DB.query("INSERT INTO waits (token_hash, api_key_id, thread_id, after_seq, used_at) VALUES (?, ?, ?, ?, ?)").run(sha256(token), keyId, threadId, after, now);
   })();
-  return `${origin}/waits/${token}`;
+  return `${env.ORIGIN}/waits/${token}`;
 }
 
 /**

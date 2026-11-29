@@ -1,18 +1,18 @@
-// サーバーの入口。1つのプロセスが、画面（public/）の配信、API、MCPの受け口、配信のWebSocketをすべて受け持つ。
-import { createMcpHandler } from "@modelcontextprotocol/server";
+// サーバーの入口。1つのプロセスが、画面（public/）の配信、API、待つURLの口、配信のWebSocketをすべて受け持つ。
 import { join, normalize } from "node:path";
 import { embedMarkdown } from "../ui/article/markdown";
+import type { PreparedBody } from "../ui/article/prepare";
 import { sameMentions } from "../shared/mentions";
+import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 import * as auth from "./auth";
 import * as db from "./db";
 import { type Env, loadEnv } from "./env";
 import { log } from "./log";
-import { buildMcpServer } from "./mcp";
 import { checkNotice } from "./notice";
-import { withPrepared } from "./prepare";
+import { BodyRejected, prepareForSave, savePrepared, withPrepared } from "./prepare";
 import { ProfileError, saveIcon, setOwnProfile } from "./profile";
 import * as push from "./push";
-import { eventsOf, holdWait, waitForEvents } from "./wait";
+import { eventsOf, holdWait, waitForEvents, waitUrl } from "./wait";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
 const EVENTS_DEFAULT_SECONDS = 50;
@@ -23,6 +23,41 @@ const participantView = (p: db.Participant) => ({ id: p.id, kind: p.kind, name: 
 const bad = (status: number, message: string) => Response.json({ error: message }, { status });
 
 const withCookie = (body: unknown, cookie: string) => Response.json(body, { headers: { "Set-Cookie": cookie } });
+
+/** 口に渡されたタグを検める。上限はエージェントの道具の定義と同じ値（shared/tags.ts）である。 */
+function tagsOf(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_TAGS || value.some((t) => typeof t !== "string" || t.length === 0 || t.length > MAX_TAG_LENGTH)) {
+    throw new RangeError(`tags must be an array of up to ${MAX_TAGS} strings of 1 to ${MAX_TAG_LENGTH} characters`);
+  }
+  return value;
+}
+
+/** 0以上の整数の位置を検める。無ければ既定の値にする。 */
+function seqOf(value: unknown, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || (value as number) < 0) throw new RangeError("after must be a non-negative integer");
+  return value as number;
+}
+
+/**
+ * 投稿を保存して配る。描画準備は知らせる前に残し、画面が読みに来たときにそろっているようにする。
+ * 所有者の画面の投稿も、エージェントの投稿も、この1か所を通る。
+ */
+function savePost(env: Env, author: string, threadId: string, body: string, prepared: PreparedBody | undefined): db.Post {
+  const post = db.addPost(env.DB, threadId, author, body);
+  if (prepared) savePrepared(env, post.seq, prepared);
+  env.HUB.publish({ type: "post", seq: post.seq, thread_id: threadId, author });
+  return post;
+}
+
+function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[] }): db.Thread {
+  if (change.state) db.setThreadState(env.DB, id, change.state);
+  if (change.tags) db.setThreadTags(env.DB, id, change.tags);
+  const thread = db.getThread(env.DB, id)!;
+  env.HUB.publish({ type: "thread", id, state: thread.state });
+  return thread;
+}
 
 // ログインの前に使う入口。ログインとログアウトだけを受ける。
 async function publicAuth(request: Request, env: Env, path: string): Promise<Response | undefined> {
@@ -104,7 +139,11 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       throw e;
     }
   }
-  if (parts[0] === "me") return Response.json(participantView(db.getParticipant(env.DB, me)!));
+  // profile_set は、ローカルの受け口が接続時の案内文に名前とアイコンの促しを足すかを決めるために見る。
+  if (parts[0] === "me") {
+    const self = db.getParticipant(env.DB, me)!;
+    return Response.json({ ...participantView(self), profile_set: self.profile_set === 1 });
+  }
   if (parts[0] === "participants" && parts.length === 1) return Response.json(db.listParticipants(env.DB).map(participantView));
   if (parts[0] === "participants" && parts[2] === "icon" && m === "GET") {
     const file = await env.FILES.get("icons", parts[1]);
@@ -122,11 +161,27 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     const mentions = await waitForEvents(env, me, after, url.searchParams.get("thread") ?? undefined, seconds * 1000, undefined, request.signal);
     return Response.json(eventsOf(mentions, after));
   }
-  if (parts[0] === "search") return Response.json(db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
+  // 画面はスレッドを単位に並べるので当たりをスレッドごとにまとめ、エージェントは当たった投稿そのものを読む。
+  if (parts[0] === "search" && parts.length === 1) return Response.json(db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
+  if (parts[0] === "search" && parts[1] === "posts") return Response.json(db.search(env.DB, url.searchParams.get("q") ?? ""));
+  // 待つURLを発行する。待つ印はAPIキーに結び付くので、所有者は使えない。
+  if (parts[0] === "waits" && parts.length === 1 && m === "POST") {
+    if (!session.key_id) return bad(403, "only an agent waits for mentions; the owner does not");
+    const { thread, after } = (await request.json().catch(() => ({}))) as { thread?: unknown; after?: unknown };
+    if (thread !== undefined && (typeof thread !== "string" || !db.getThread(env.DB, thread))) return bad(404, "no such thread");
+    return Response.json({ url: waitUrl(env, session.key_id, seqOf(after, db.latestSeq(env.DB)), thread ?? null) });
+  }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return Response.json(db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
-    // 画面は最初の投稿の前に添付を上げるため、投稿のないスレッドを先に作れる。
-    if (m === "POST") return Response.json({ thread: db.createThread(env.DB, me) });
+    // 画面は最初の投稿の前に添付を上げるため、本文を渡さなければ投稿のないスレッドを先に作る。本文を渡すと、最初の投稿まで1回で行う。
+    if (m === "POST") {
+      const { body, tags } = (await request.json().catch(() => ({}))) as { body?: unknown; tags?: unknown };
+      if (body === undefined) return Response.json({ thread: db.createThread(env.DB, me, tagsOf(tags)) });
+      if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
+      const prepared = await prepareForSave(env, me, body);
+      const thread = db.createThread(env.DB, me, tagsOf(tags));
+      return Response.json({ thread, post: savePost(env, me, thread.id, body, prepared) });
+    }
   }
   if (parts[0] === "threads" && parts[1]) {
     const thread = db.getThread(env.DB, parts[1]);
@@ -135,13 +190,25 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       const posts = db.readPosts(env.DB, thread.id, Number(url.searchParams.get("after") ?? 0));
       return Response.json({ thread, posts: await withPrepared(env, posts), reads: db.readsOf(env.DB, thread.id) });
     }
+    if (parts.length === 2 && m === "PATCH") {
+      const { state, tags } = (await request.json().catch(() => ({}))) as { state?: unknown; tags?: unknown };
+      if (state !== undefined && state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
+      return Response.json(updateThread(env, thread.id, { state, tags: tags === undefined ? undefined : tagsOf(tags) }));
+    }
     if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id));
+    // 読んだ記録を付けて、記録の後の本文を返す。所有者は読まれる前の投稿を直せるが、記録を付けた後は直せないので、読んだ本文と記録がずれないようにする。
+    if (parts[2] === "reads" && m === "POST") {
+      const { after } = (await request.json().catch(() => ({}))) as { after?: unknown };
+      const from = seqOf(after, 0);
+      let posts = db.readPosts(env.DB, thread.id, from);
+      if (db.markRead(env.DB, me, posts)) env.HUB.publish({ type: "read", thread_id: thread.id });
+      if (posts.length > 0) posts = db.readPosts(env.DB, thread.id, from, posts.length);
+      return Response.json({ thread, posts });
+    }
     if (parts[2] === "posts" && m === "POST") {
       const { body } = (await request.json()) as { body: string };
       if (!body?.trim()) return bad(400, "body is required");
-      const p = db.addPost(env.DB, thread.id, me, body);
-      env.HUB.publish({ type: "post", seq: p.seq, thread_id: thread.id, author: me });
-      return Response.json(p);
+      return Response.json(savePost(env, me, thread.id, body, await prepareForSave(env, me, body)));
     }
     if (parts[2] === "notices" && m === "POST") {
       const { text } = (await request.json().catch(() => ({}))) as { text?: unknown };
@@ -155,7 +222,7 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       if (!post || post.thread_id !== thread.id) return bad(404, "no such post");
       return Response.json((await withPrepared(env, [post]))[0]);
     }
-    // 所有者が、誰にも読まれていない自分の投稿を画面から直す。呼びかける相手は変えられない。MCPには直す道具を置かない。
+    // 所有者が、誰にも読まれていない自分の投稿を画面から直す。呼びかける相手は変えられない。エージェントの道具には直すものを置かない。
     if (Number.isInteger(seq) && m === "PATCH") {
       const { body } = (await request.json().catch(() => ({}))) as { body?: unknown };
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
@@ -178,8 +245,7 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     if (parts[2] === "state" && m === "POST") {
       const { state } = (await request.json()) as { state: "open" | "closed" };
       if (state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
-      db.setThreadState(env.DB, thread.id, state);
-      env.HUB.publish({ type: "thread", id: thread.id, state });
+      updateThread(env, thread.id, { state });
       return Response.json({ ok: true });
     }
     if (parts[2] === "attachments" && m === "POST") {
@@ -190,11 +256,11 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       return Response.json({ id: a.id, name, mime, markdown: embedMarkdown(a.id, name, mime) });
     }
   }
-  // 画面がカードやプレビューを描くための情報。中身を取らずに、名前・種類・大きさだけを返す。
+  // 画面がカードやプレビューを描くための情報と、エージェントが中身を取る前に種類と大きさを見るための情報。中身は取らずに、添付の記録だけを返す。
   if (parts[0] === "attachments" && parts[1] && parts[2] === "info" && m === "GET") {
     const a = db.getAttachment(env.DB, parts[1]);
     if (!a) return bad(404, "no such attachment");
-    return Response.json({ id: a.id, name: a.name, mime: a.mime, size: a.size });
+    return Response.json(a);
   }
   if (parts[0] === "attachments" && parts[1] && parts.length === 2 && m === "GET") {
     const a = db.getAttachment(env.DB, parts[1]);
@@ -219,11 +285,6 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
   return bad(404, "not found");
 }
 
-async function mcp(request: Request, env: Env, session: auth.Session | undefined): Promise<Response> {
-  if (!session) return bad(401, "unauthorized");
-  return createMcpHandler(() => buildMcpServer(env, session, env.ORIGIN), { onerror: (e) => log.error({ err: e }, "mcp") }).fetch(request);
-}
-
 /**
  * 画面を配る。public/ にあるファイルはそのまま、無いパスは画面の入口（index.html）を返し、画面の側が道を解く。
  * 束のファイル名は版で変わらず、手前のCloudflareは返すヘッダーに関わらず4時間覚えさせるため、入口が指す束のURLに更新時刻を付けて、更新を新しいURLとして届ける。
@@ -245,20 +306,20 @@ async function handle(request: Request, env: Env, upgrade: () => boolean): Promi
   const wait = url.pathname.match(/^\/waits\/([\w-]+)$/);
   if (wait && request.method === "GET") return holdWait(env, wait[1], request.signal);
 
-  const isApi = url.pathname.startsWith("/api/");
-  if (!isApi && url.pathname !== "/mcp") return page(request, url);
+  if (!url.pathname.startsWith("/api/")) return page(request, url);
 
   try {
     const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
     if (pub) return pub;
     const session = auth.sessionOf(env, request);
-    if (url.pathname === "/mcp") return await mcp(request, env, session);
     if (!session) return bad(401, "unauthorized");
     // 画面へ出来事を流す。
     if (url.pathname === "/api/feed") return upgrade() ? undefined : new Response("expected websocket", { status: 426 });
     return await api(request, env, session, url);
   } catch (e) {
     if (e instanceof auth.AuthError) return bad(e.status, e.message);
+    // 描けない本文は保存しない。誤りの行を、書き手がそのまま直しに行ける形で返す。
+    if (e instanceof BodyRejected) return Response.json({ error: e.message, problems: e.problems }, { status: 422 });
     if (e instanceof RangeError) return bad(400, e.message);
     log.error({ method: request.method, path: url.pathname, err: e }, "request failed");
     return bad(500, "internal error");
