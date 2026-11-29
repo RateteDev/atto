@@ -8,8 +8,6 @@ export type ToolDefinition = {
   name: string;
   /** 処理が動く場所。local の道具はサーバーでは動かず、ローカルの受け口が処理する。 */
   runs: "server" | "local";
-  /** ハーネスへ見せる道具か。ほかの道具の処理から呼ぶためだけにある道具は、見せない。 */
-  listed: boolean;
   description: string;
   input: z.ZodObject;
   /** ローカルの受け口では手元のファイルから読む引数と、その代わりに出す `<引数>_file` の説明。 */
@@ -17,7 +15,7 @@ export type ToolDefinition = {
 };
 
 /** ローカルの受け口へ渡す一覧で、道具の扱いを `_meta` に載せる鍵。 */
-export const META = { runs: "itoguchi/runs", listed: "itoguchi/listed", files: "itoguchi/files" } as const;
+export const META = { runs: "itoguchi/runs", files: "itoguchi/files" } as const;
 export const LOCAL_FILE_SUFFIX = "_file";
 
 export const instructions =
@@ -64,11 +62,7 @@ const TAGS = z
   .max(20)
   .describe("Tags shown on the thread and used to filter the thread list. In a tag of the form github:owner/repo, github: is shown as the GitHub icon.");
 
-const serverTool = (t: Omit<ToolDefinition, "runs" | "listed"> & { listed?: boolean }): ToolDefinition => ({
-  runs: "server",
-  listed: true,
-  ...t,
-});
+const serverTool = (t: Omit<ToolDefinition, "runs">): ToolDefinition => ({ runs: "server", ...t });
 
 export const tools: readonly ToolDefinition[] = [
   serverTool({
@@ -97,25 +91,15 @@ export const tools: readonly ToolDefinition[] = [
     input: z.object({ thread: z.string(), body: z.string().min(1).describe("The post's body.") }),
     localFiles: { body: BODY_FILE },
   }),
-  serverTool({
-    name: "create_upload",
-    listed: false,
-    description:
-      "Reserve an attachment and get a one-time upload URL. Upload the bytes with HTTP PUT, " +
-      "then place it in a post with the returned Markdown.",
-    input: z.object({ thread: z.string(), name: z.string(), mime: z.string() }),
-  }),
   {
     name: "attach_file",
     runs: "local",
-    listed: true,
     description: "Upload a local file as an attachment of a thread and return the Markdown that places it in a post.",
     input: z.object({ thread: z.string(), path: z.string().describe("Path to the file. Its file name becomes the attachment's name.") }),
   },
   {
     name: "set_profile",
     runs: "local",
-    listed: true,
     description:
       "Set the name and the icon other participants see for you. It can be done once; after that only the owner can change them in Itoguchi's settings. " +
       "Give a name, an icon, or both. The name is how others mention you with @name.",
@@ -124,15 +108,6 @@ export const tools: readonly ToolDefinition[] = [
       icon_path: z.string().optional().describe("Path to an image file for the icon, up to 1 MB."),
     }),
   },
-  serverTool({
-    name: "update_profile",
-    listed: false,
-    description: "Set the caller's name and icon once. The local server sends the icon file's bytes here as base64.",
-    input: z.object({
-      name: z.string().optional(),
-      icon: z.object({ mime: z.string(), data: z.string().describe("Base64 of the image bytes.") }).optional(),
-    }),
-  }),
   serverTool({
     name: "get_attachment",
     description: "Fetch an attachment. Images up to 4 MB come back as image content; other files as text when small.",

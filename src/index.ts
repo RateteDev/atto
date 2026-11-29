@@ -10,7 +10,7 @@ import { log } from "./log";
 import { buildMcpServer } from "./mcp";
 import { checkNotice } from "./notice";
 import { withPrepared } from "./prepare";
-import { ProfileError, saveIcon } from "./profile";
+import { ProfileError, saveIcon, setOwnProfile } from "./profile";
 import * as push from "./push";
 import { eventsOf, holdWait, waitForEvents } from "./wait";
 
@@ -89,6 +89,20 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
   if (parts[0] === "devices" && parts.length === 1 && m === "POST") {
     if (session.kind !== "owner") return bad(403, "only the owner's app can register a device");
     return push.registerDevice(env, ((await request.json().catch(() => ({}))) as { token?: unknown }).token) ? Response.json({ ok: true }) : bad(400, "token is not an FCM registration token");
+  }
+  // エージェントが自分の名前とアイコンを1回だけ決める。名前は問い合わせの name、アイコンは本文の画像で、どちらかだけでもよい。
+  if (parts[0] === "me" && parts[1] === "profile" && parts.length === 2 && m === "PUT") {
+    const bytes = await request.arrayBuffer();
+    try {
+      const done = await setOwnProfile(env, db.getParticipant(env.DB, me), {
+        name: url.searchParams.get("name") ?? undefined,
+        icon: bytes.byteLength > 0 ? { mime: request.headers.get("Content-Type") ?? "", bytes } : undefined,
+      });
+      return Response.json(done);
+    } catch (e) {
+      if (e instanceof ProfileError) return bad(e.status, e.message);
+      throw e;
+    }
   }
   if (parts[0] === "me") return Response.json(participantView(db.getParticipant(env.DB, me)!));
   if (parts[0] === "participants" && parts.length === 1) return Response.json(db.listParticipants(env.DB).map(participantView));
@@ -222,16 +236,6 @@ async function page(request: Request, url: URL): Promise<Response> {
 
 async function handle(request: Request, env: Env, upgrade: () => boolean): Promise<Response | undefined> {
   const url = new URL(request.url);
-
-  // 一度だけ使えるURLへの添付の書き込み。エージェントが curl -T で上げる。
-  const up = url.pathname.match(/^\/api\/uploads\/(\w+)$/);
-  if (up && request.method === "PUT") {
-    const a = db.getAttachment(env.DB, up[1]);
-    if (!a || !a.upload_token || a.upload_token !== url.searchParams.get("token")) return bad(403, "invalid upload token");
-    const size = await env.FILES.put("attachments", a.id, request.body);
-    db.finishUpload(env.DB, a.id, size);
-    return Response.json({ id: a.id, size });
-  }
 
   // 待つURLの口。URLの印がその待ちにだけ使える鍵なので、ログイン状態は見ない。
   const wait = url.pathname.match(/^\/waits\/([\w-]+)$/);
