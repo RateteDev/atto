@@ -43,7 +43,7 @@ function createNote(text: string): HTMLElement {
 
 /**
  * 起動して最初に開く画面。上にOpen・Closedの一覧への入口、その下に更新の新しい順のスレッドを並べる。
- * 返事待ちは別の節に分けず、行の印で示す。ログインの承認待ちは見出しの通知から開く。
+ * 返事待ちは別の節に分けず、行の印で示す。
  */
 export function createDashboardPage(
   me: string,

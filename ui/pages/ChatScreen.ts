@@ -433,7 +433,7 @@ export function createChatScreen(me: Me): ChatScreen {
     const id = open.id;
     const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${conversation.last()}`);
     if (open?.id !== id) return;
-    // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
+    // 開いた後に初めて繋いだエージェントの投稿は、名前とアイコンを読み直してから描く。
     if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
     if (open?.id !== id) return;
     const fresh = r.posts.filter((p) => p.seq > conversation.last());

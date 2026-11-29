@@ -4,7 +4,7 @@ import { onFrame } from "./feed";
 import type { Profile } from "./types";
 import { mentionedNames, mentionPattern as sharedMentionPattern, sameMentions as sharedSameMentions } from "../../shared/mentions";
 
-// 投稿の書き手はIDで持ち、名前とアイコンは所有者が後から付け直せる。
+// 投稿の書き手はIDで持ち、名前とアイコンは、エージェントが繋ぎ直したときや所有者が自分で替えたときに変わる。
 let profiles = new Map<string, Profile>();
 const listeners = new Set<() => void>();
 
