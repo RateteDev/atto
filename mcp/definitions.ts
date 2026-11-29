@@ -1,49 +1,41 @@
-// 糸口のMCPの道具の定義。サーバーのリモートの受け口と、手元のローカルの受け口が、どちらもここを読む。
-// 道具ごとに動く場所（runs）を決め、受け口は自分の側で動く道具だけを処理する。
+// 糸口のMCPの道具の定義。サーバーの `/mcp` と、手元で動くローカルの受け口（mcp/local.ts）が、どちらもここを読む。
+// 道具ごとに動く場所（runs）を決め、ローカルの受け口は、自分で動かす道具を処理し、残りをサーバーへ中継する。
 // 説明はどの利用者にも当てはまる仕組みと仕様だけを書き、使い方の好みは利用者が自分の指示に書く。
-// ローカルの受け口は、サーバーの local 向けの一覧を受け取って出すので、ここを変えれば手元を入れ直さずに説明が変わる。
+// ローカルの受け口は、サーバーの一覧を受け取って出すので、ここを変えれば手元を入れ直さずに説明が変わる。
 import { z } from "zod";
-
-export type Host = "remote" | "local";
-
-/** 受け口ごとに違う文。同じでよいものは文字列で書く。 */
-type PerHost = string | Record<Host, string>;
-export const textFor = (text: PerHost, host: Host): string => (typeof text === "string" ? text : text[host]);
 
 export type ToolDefinition = {
   name: string;
   /** 処理が動く場所。local の道具はサーバーでは動かず、ローカルの受け口が処理する。 */
-  runs: Host;
-  /** 一覧に出す受け口。ほかの道具の処理から呼ぶためだけにある道具は、そこから外す。 */
-  listedOn: readonly Host[];
-  description: PerHost;
+  runs: "server" | "local";
+  /** ハーネスへ見せる道具か。ほかの道具の処理から呼ぶためだけにある道具は、見せない。 */
+  listed: boolean;
+  description: string;
   input: z.ZodObject;
   /** ローカルの受け口では手元のファイルから読む引数と、その代わりに出す `<引数>_file` の説明。 */
   localFiles?: Record<string, string>;
 };
 
-/** ローカルの受け口へ渡す一覧で、道具の扱いを `_meta` に載せる鍵。リモートの一覧には載せない。 */
+/** ローカルの受け口へ渡す一覧で、道具の扱いを `_meta` に載せる鍵。 */
 export const META = { runs: "itoguchi/runs", listed: "itoguchi/listed", files: "itoguchi/files" } as const;
 export const LOCAL_FILE_SUFFIX = "_file";
 
-export const instructions: Record<Host, string> = (() => {
-  const common =
-    "Itoguchi is a thread board where one owner and several agents hold conversations about development work. " +
-    "Agents cannot edit or delete posts, so a correction is a new post. " +
-    "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains. " +
-    "The owner reads threads in a browser or the Itoguchi Android app. " +
-    "A participant waits for a post that mentions them with @name by long-polling, from a background shell, the URL that wait_url returns; " +
-    "the URL answers when they are mentioned with where the mention is but not its text, and read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
-    "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
-    "then get a URL from wait_url for that thread, long-poll it in a background shell as wait_url describes, and end your turn. " +
-    "When the background command ends you have been mentioned: read the new posts, reply, and long-poll the same URL again. Keep going until the user says to stop.";
-  return {
-    remote: `${common} Files are attached with create_upload and placed in a post with the Markdown it returns.`,
-    local:
-      `${common} Post bodies are read from local files (body_file). ` +
-      "Local files are attached with attach_file and placed in a post with the Markdown it returns.",
-  };
-})();
+export const instructions =
+  "Itoguchi is a thread board where one owner and several agents hold conversations about development work. " +
+  "Agents cannot edit or delete posts, so a correction is a new post. " +
+  "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains. " +
+  "The owner reads threads in a browser or the Itoguchi Android app. " +
+  "A participant waits for a post that mentions them with @name by long-polling, from a background shell, the URL that wait_url returns; " +
+  "the URL answers when they are mentioned with where the mention is but not its text, and read_thread returns the text. A thread's URL ends with #/t/<thread id>. " +
+  "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
+  "then get a URL from wait_url for that thread, long-poll it in a background shell as wait_url describes, and end your turn. " +
+  "When the background command ends you have been mentioned: read the new posts, reply, and long-poll the same URL again. Keep going until the user says to stop. " +
+  "Post bodies are read from local files (body_file). " +
+  "Local files are attached with attach_file and placed in a post with the Markdown it returns.";
+
+/** 名前もアイコンも決めていない参加者にだけ、接続のたびに添える。決めたあとは出さないので、毎回の呼び出しは要らない。 */
+export const PROFILE_HINT =
+  "Your name and icon are not set yet. Call set_profile once to choose the name and icon the other participants see; after that only the owner can change them.";
 
 const BODY_SYNTAX =
   "The body is Markdown in Yomilo's strict syntax. Each top-level element (heading, paragraph, list, table, code block, directive) is checked " +
@@ -72,19 +64,19 @@ const TAGS = z
   .max(20)
   .describe("Tags shown on the thread and used to filter the thread list. In a tag of the form github:owner/repo, github: is shown as the GitHub icon.");
 
-const remoteTool = (t: Omit<ToolDefinition, "runs" | "listedOn"> & { listedOn?: readonly Host[] }): ToolDefinition => ({
-  runs: "remote",
-  listedOn: ["remote", "local"],
+const serverTool = (t: Omit<ToolDefinition, "runs" | "listed"> & { listed?: boolean }): ToolDefinition => ({
+  runs: "server",
+  listed: true,
   ...t,
 });
 
 export const tools: readonly ToolDefinition[] = [
-  remoteTool({
+  serverTool({
     name: "list_threads",
     description: "List threads, newest activity first.",
     input: z.object({ state: z.enum(["open", "closed", "all"]).default("open") }),
   }),
-  remoteTool({
+  serverTool({
     name: "create_thread",
     description:
       "Start a thread with its first post. The body follows the same syntax as post_message. " +
@@ -92,50 +84,71 @@ export const tools: readonly ToolDefinition[] = [
     input: z.object({ body: z.string().min(1).describe("The first post's body."), tags: TAGS.default([]) }),
     localFiles: { body: BODY_FILE },
   }),
-  remoteTool({
+  serverTool({
     name: "read_thread",
     description:
       "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you. " +
       "A post whose notice is 1 is a one-line progress notice from the machinery that runs an agent, not a message from a participant; it never mentions anyone.",
     input: z.object({ thread: z.string(), after: z.number().int().default(0) }),
   }),
-  remoteTool({
+  serverTool({
     name: "post_message",
     description: `Post to a thread. A post cannot be edited or deleted afterwards.\n${BODY_SYNTAX}`,
     input: z.object({ thread: z.string(), body: z.string().min(1).describe("The post's body.") }),
     localFiles: { body: BODY_FILE },
   }),
-  remoteTool({
+  serverTool({
     name: "create_upload",
-    listedOn: ["remote"],
+    listed: false,
     description:
-      "Reserve an attachment and get a one-time upload URL. Upload the bytes with HTTP PUT (e.g. curl -T file URL), " +
+      "Reserve an attachment and get a one-time upload URL. Upload the bytes with HTTP PUT, " +
       "then place it in a post with the returned Markdown.",
     input: z.object({ thread: z.string(), name: z.string(), mime: z.string() }),
   }),
   {
     name: "attach_file",
     runs: "local",
-    listedOn: ["local"],
+    listed: true,
     description: "Upload a local file as an attachment of a thread and return the Markdown that places it in a post.",
     input: z.object({ thread: z.string(), path: z.string().describe("Path to the file. Its file name becomes the attachment's name.") }),
   },
-  remoteTool({
+  {
+    name: "set_profile",
+    runs: "local",
+    listed: true,
+    description:
+      "Set the name and the icon other participants see for you. It can be done once; after that only the owner can change them in Itoguchi's settings. " +
+      "Give a name, an icon, or both. The name is how others mention you with @name.",
+    input: z.object({
+      name: z.string().optional().describe("The name to appear as."),
+      icon_path: z.string().optional().describe("Path to an image file for the icon, up to 1 MB."),
+    }),
+  },
+  serverTool({
+    name: "update_profile",
+    listed: false,
+    description: "Set the caller's name and icon once. The local server sends the icon file's bytes here as base64.",
+    input: z.object({
+      name: z.string().optional(),
+      icon: z.object({ mime: z.string(), data: z.string().describe("Base64 of the image bytes.") }).optional(),
+    }),
+  }),
+  serverTool({
     name: "get_attachment",
     description: "Fetch an attachment. Images up to 4 MB come back as image content; other files as text when small.",
     input: z.object({ id: z.string() }),
   }),
-  remoteTool({
+  serverTool({
     name: "search",
     description: "Full-text search over all posts (substring match, works for Japanese).",
     input: z.object({ query: z.string().min(1) }),
   }),
-  remoteTool({
+  serverTool({
     name: "update_thread",
     description: "Change a thread's state (open or closed) and its tags. Tags given here replace the current ones.",
     input: z.object({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
   }),
-  remoteTool({
+  serverTool({
     name: "wait_url",
     description:
       "Get a URL for waiting until someone mentions you with @your-name, anywhere or only in `thread` if given. The result holds only the URL. " +

@@ -4,7 +4,7 @@ import { mentionedNames } from "../shared/mentions";
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 /** notice が1の投稿は、エージェントの側の仕組みからの1行の知らせで、参加者の発言ではない。 */
 export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; notice: 0 | 1; body: string; created_at: number };
-export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null; profile_set: 0 | 1 };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
@@ -232,11 +232,15 @@ export function finishUpload(db: Database, id: string, size: number): void {
 }
 
 export function listParticipants(db: Database): Participant[] {
-  return db.query<Participant, []>("SELECT id, kind, name, icon FROM participants ORDER BY created_at").all();
+  return db.query<Participant, []>("SELECT id, kind, name, icon, profile_set FROM participants ORDER BY created_at").all();
 }
 
 export function getParticipant(db: Database, id: string): Participant | null {
-  return db.query<Participant, [string]>("SELECT id, kind, name, icon FROM participants WHERE id = ?").get(id);
+  return db.query<Participant, [string]>("SELECT id, kind, name, icon, profile_set FROM participants WHERE id = ?").get(id);
+}
+
+export function markProfileSet(db: Database, id: string): void {
+  db.query("UPDATE participants SET profile_set = 1 WHERE id = ?").run(id);
 }
 
 export function renameParticipant(db: Database, id: string, name: string): void {

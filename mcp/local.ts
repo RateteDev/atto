@@ -17,7 +17,7 @@ if (!base) throw new Error("ITOGUCHI_URL is not set; pass the URL of your Itoguc
 
 const remote = new Client({ name: "itoguchi-local", version: "0.1.0" });
 await remote.connect(
-  new StreamableHTTPClientTransport(new URL("/mcp?host=local", base), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }),
+  new StreamableHTTPClientTransport(new URL("/mcp", base), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }),
 );
 
 type Args = Record<string, unknown>;
@@ -45,6 +45,16 @@ const localHandlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     const put = await fetch(reserved.upload_url, { method: "PUT", body: await readFile(path), headers: { "Content-Type": mime } });
     if (!put.ok) throw new Error(`Upload failed: HTTP ${put.status} ${await put.text()}`);
     return { content: [{ type: "text", text: JSON.stringify({ attachment_id: reserved.attachment_id, markdown: reserved.markdown }, null, 1) }] };
+  },
+  // 画像の中身はこのプロセスがサーバーへ送るので、エージェントの文脈には載らない。
+  async set_profile(args) {
+    let icon: { mime: string; data: string } | undefined;
+    if (args.icon_path !== undefined) {
+      const path = resolve(String(args.icon_path));
+      if (!(await stat(path)).isFile()) throw new Error(`${path} is not a file`);
+      icon = { mime: Bun.file(path).type.split(";")[0], data: (await readFile(path)).toString("base64") };
+    }
+    return callRemote("update_profile", { name: args.name, icon });
   },
 };
 
