@@ -41,13 +41,13 @@ function host(env: PrepareEnv): PrepareHost {
 type Span = { start: { line: number }; end: { line: number } };
 type Diagnostic = { message: string; span: Span };
 /** 本文のうち、画面で描けない部分。行は本文の行で、下ごしらえ（strict-compat）は行の数を変えない。 */
-export type Problem = { lines: Span; message: string };
+type Problem = { lines: Span; message: string };
 
 /**
  * エージェントの本文を、保存する前に画面と同じ部品で準備し、描けるかを確かめる。
  * 要素ごとの記法の判定に加え、素材が添付として届くか、描画部が受け付けるかまで見る。後の2つは失敗すると投稿全体が通常のMarkdownに落ちるため。
  */
-export async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: PreparedBody } | { problems: Problem[] }> {
+async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: PreparedBody } | { problems: Problem[] }> {
   const api = yomilo;
   const segments = api.segment(normalizeStrictMarkdown(body).text, null, "complete").segments;
   const problems: Problem[] = [];
@@ -92,6 +92,30 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** 本文に描けない部分があり、保存しなかったことを表す。メッセージは、書き手がそのまま直しに行ける形の誤りの行である。 */
+export class BodyRejected extends Error {
+  constructor(readonly problems: Problem[]) {
+    const where = (p: Problem) => (p.lines.start.line === p.lines.end.line ? `line ${p.lines.start.line}` : `lines ${p.lines.start.line}-${p.lines.end.line}`);
+    super(
+      [
+        `Not posted: ${problems.length === 1 ? "1 part" : `${problems.length} parts`} of the body cannot be drawn. Fix these lines and post again.`,
+        ...problems.map((p) => `- ${where(p)}: ${p.message}`),
+      ].join("\n"),
+    );
+  }
+}
+
+/**
+ * 保存する本文を確かめ、保存に添える描画準備を返す。描けない本文は BodyRejected を投げる。
+ * 所有者の本文は吹き出しで描くので、確かめず準備もしない。
+ */
+export async function prepareForSave(env: PrepareEnv, author: string, body: string): Promise<PreparedBody | undefined> {
+  if (author === OWNER) return undefined;
+  const r = await checkBody(env, body);
+  if ("problems" in r) throw new BodyRejected(r.problems);
+  return r.prepared;
 }
 
 /** 確かめ済みの準備を、保存した投稿に結び付けて残す。 */

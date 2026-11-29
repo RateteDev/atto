@@ -8,7 +8,7 @@ import { createIcon } from "../../components/Icon";
 import { createScreenBody, type SettingsScreen } from "./types";
 
 /**
- * APIキーの発行。エージェントは、このキーでMCPやHTTPの口へ繋ぐ。
+ * APIキーの発行。エージェントは、このキーでローカルの受け口（MCP）やHTTPの口へ繋ぐ。
  * キーは発行したこの画面でだけ示し、場はハッシュしか持たない。
  */
 export function createApiKeyScreen(onError: (e: unknown) => void): SettingsScreen {

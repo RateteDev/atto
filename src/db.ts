@@ -189,31 +189,34 @@ export function participantNamed(db: Database, name: string): Participant | null
   return listParticipants(db).find((p) => p.name.toLowerCase() === key) ?? null;
 }
 
-// 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
+/** 語の探し方。3文字以上は trigram の索引（MATCH）で、2文字以下は索引を使わず部分一致で探す。 */
+function searchTerm(term: string): { trigram: boolean; arg: string } {
+  const trigram = [...term].length >= 3;
+  return { trigram, arg: trigram ? `"${term.replaceAll('"', '""')}"` : term };
+}
+
+/** 本文に語を含む投稿そのもの。エージェントの道具 search が読む。 */
 export function search(db: Database, q: string): (Post & { first_body: string | null })[] {
   const term = q.trim();
   if (!term) return [];
-  const sql =
-    [...term].length >= 3
-      ? `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN threads t ON t.id = p.thread_id
-         WHERE posts_fts MATCH ?1 ORDER BY p.seq DESC LIMIT 50`
-      : `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
-  const arg = [...term].length >= 3 ? `"${term.replaceAll('"', '""')}"` : term;
+  const { trigram, arg } = searchTerm(term);
+  const sql = trigram
+    ? `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN threads t ON t.id = p.thread_id
+       WHERE posts_fts MATCH ?1 ORDER BY p.seq DESC LIMIT 50`
+    : `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
   return db.query<Post & { first_body: string | null }, [string]>(sql).all(arg);
 }
 
 /**
  * 本文に語を含むスレッドと、その中で一番新しく当たった投稿。画面の一覧はスレッドを単位に並べるので、投稿の当たりをスレッドごとにまとめる。
- * 3文字以上は trigram の索引で、2文字以下は索引を使わずに探す。
  */
 export function searchThreads(db: Database, q: string): Post[] {
   const term = q.trim();
   if (!term) return [];
-  const trigram = [...term].length >= 3;
+  const { trigram, arg } = searchTerm(term);
   const matched = trigram
     ? "SELECT p.thread_id, max(p.seq) AS seq FROM posts_fts f JOIN posts p ON p.seq = f.rowid WHERE posts_fts MATCH ?1 GROUP BY p.thread_id"
     : "SELECT thread_id, max(seq) AS seq FROM posts WHERE body LIKE '%' || ?1 || '%' GROUP BY thread_id";
-  const arg = trigram ? `"${term.replaceAll('"', '""')}"` : term;
   return db.query<Post, [string]>(`SELECT p.* FROM (${matched}) m JOIN posts p ON p.seq = m.seq ORDER BY p.seq DESC LIMIT 200`).all(arg);
 }
 

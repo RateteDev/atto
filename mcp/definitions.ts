@@ -1,22 +1,14 @@
-// 糸口のMCPの道具の定義。サーバーの `/mcp` と、手元で動くローカルの受け口（mcp/local.ts）が、どちらもここを読む。
-// 道具ごとに動く場所（runs）を決め、ローカルの受け口は、自分で動かす道具を処理し、残りをサーバーへ中継する。
+// 糸口のMCPの道具の定義。ハーネスから見える形（本文はファイルのパスで受ける）で、ここだけに書く。
+// 処理はローカルの受け口（mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
 // 説明はどの利用者にも当てはまる仕組みと仕様だけを書き、使い方の好みは利用者が自分の指示に書く。
-// ローカルの受け口は、サーバーの一覧を受け取って出すので、ここを変えれば手元を入れ直さずに説明が変わる。
 import { z } from "zod";
+import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 
 export type ToolDefinition = {
   name: string;
-  /** 処理が動く場所。local の道具はサーバーでは動かず、ローカルの受け口が処理する。 */
-  runs: "server" | "local";
   description: string;
   input: z.ZodObject;
-  /** ローカルの受け口では手元のファイルから読む引数と、その代わりに出す `<引数>_file` の説明。 */
-  localFiles?: Record<string, string>;
 };
-
-/** ローカルの受け口へ渡す一覧で、道具の扱いを `_meta` に載せる鍵。 */
-export const META = { runs: "itoguchi/runs", files: "itoguchi/files" } as const;
-export const LOCAL_FILE_SUFFIX = "_file";
 
 export const instructions =
   "Itoguchi is a thread board where one owner and several agents hold conversations about development work. " +
@@ -58,48 +50,42 @@ const BODY_FILE =
 
 // タグの種類（コロンの前）を画面が知っているときは、種類をアイコンに替えて見せる。
 const TAGS = z
-  .array(z.string().min(1).max(100))
-  .max(20)
+  .array(z.string().min(1).max(MAX_TAG_LENGTH))
+  .max(MAX_TAGS)
   .describe("Tags shown on the thread and used to filter the thread list. In a tag of the form github:owner/repo, github: is shown as the GitHub icon.");
 
-const serverTool = (t: Omit<ToolDefinition, "runs">): ToolDefinition => ({ runs: "server", ...t });
-
 export const tools: readonly ToolDefinition[] = [
-  serverTool({
+  {
     name: "list_threads",
     description: "List threads, newest activity first.",
     input: z.object({ state: z.enum(["open", "closed", "all"]).default("open") }),
-  }),
-  serverTool({
+  },
+  {
     name: "create_thread",
     description:
       "Start a thread with its first post. The body follows the same syntax as post_message. " +
       "Threads have no title field; the first line of the first post is shown as the title.",
-    input: z.object({ body: z.string().min(1).describe("The first post's body."), tags: TAGS.default([]) }),
-    localFiles: { body: BODY_FILE },
-  }),
-  serverTool({
+    input: z.object({ body_file: z.string().describe(BODY_FILE), tags: TAGS.default([]) }),
+  },
+  {
     name: "read_thread",
     description:
       "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you. " +
       "A post whose notice is 1 is a one-line progress notice from the machinery that runs an agent, not a message from a participant; it never mentions anyone.",
     input: z.object({ thread: z.string(), after: z.number().int().default(0) }),
-  }),
-  serverTool({
+  },
+  {
     name: "post_message",
     description: `Post to a thread. A post cannot be edited or deleted afterwards.\n${BODY_SYNTAX}`,
-    input: z.object({ thread: z.string(), body: z.string().min(1).describe("The post's body.") }),
-    localFiles: { body: BODY_FILE },
-  }),
+    input: z.object({ thread: z.string(), body_file: z.string().describe(BODY_FILE) }),
+  },
   {
     name: "attach_file",
-    runs: "local",
     description: "Upload a local file as an attachment of a thread and return the Markdown that places it in a post.",
     input: z.object({ thread: z.string(), path: z.string().describe("Path to the file. Its file name becomes the attachment's name.") }),
   },
   {
     name: "set_profile",
-    runs: "local",
     description:
       "Set the name and the icon other participants see for you. It can be done once; after that only the owner can change them in Itoguchi's settings. " +
       "Give a name, an icon, or both. The name is how others mention you with @name.",
@@ -108,22 +94,22 @@ export const tools: readonly ToolDefinition[] = [
       icon_path: z.string().optional().describe("Path to an image file for the icon, up to 1 MB."),
     }),
   },
-  serverTool({
+  {
     name: "get_attachment",
     description: "Fetch an attachment. Images up to 4 MB come back as image content; other files as text when small.",
     input: z.object({ id: z.string() }),
-  }),
-  serverTool({
+  },
+  {
     name: "search",
     description: "Full-text search over all posts (substring match, works for Japanese).",
     input: z.object({ query: z.string().min(1) }),
-  }),
-  serverTool({
+  },
+  {
     name: "update_thread",
     description: "Change a thread's state (open or closed) and its tags. Tags given here replace the current ones.",
     input: z.object({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
-  }),
-  serverTool({
+  },
+  {
     name: "wait_url",
     description:
       "Get a URL for waiting until someone mentions you with @your-name, anywhere or only in `thread` if given. The result holds only the URL. " +
@@ -139,11 +125,5 @@ export const tools: readonly ToolDefinition[] = [
       "The URL works without an API key, only for this wait, and stops working when the API key that created it is revoked or after 7 days without use; " +
       "it then answers with a JSON line holding an error.",
     input: z.object({ thread: z.string().optional(), after: z.number().int().optional() }),
-  }),
+  },
 ];
-
-export const toolNamed = (name: string): ToolDefinition => {
-  const t = tools.find((x) => x.name === name);
-  if (!t) throw new Error(`No tool definition ${name}`);
-  return t;
-};
