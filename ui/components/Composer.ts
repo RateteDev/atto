@@ -1,6 +1,7 @@
 import { haptic } from "../client/haptics";
 import { play } from "../client/motion";
-import { mentionPattern, onProfilesChange } from "../client/profiles";
+import { mentionParts } from "../client/posts";
+import { onProfilesChange } from "../client/profiles";
 import { type Attachment, createAttachmentTray } from "./AttachmentTray";
 import { createAutoGrowingTextarea } from "./AutoGrowingTextarea";
 import { createIcon, type IconName } from "./Icon";
@@ -120,22 +121,8 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
 
   function renderHighlight(): void {
     const text = input.value;
-    const pattern = mentionPattern();
-    const parts: (string | Node)[] = [];
-    let last = 0;
-    if (pattern) {
-      for (const m of text.matchAll(pattern)) {
-        parts.push(text.slice(last, m.index));
-        const mention = document.createElement("span");
-        mention.className = "composer-mention";
-        mention.textContent = m[0];
-        parts.push(mention);
-        last = m.index + m[0].length;
-      }
-    }
     // 末尾の改行は、後ろに文字が無いと行として描かれず、文字の欄と行の数がずれる。
-    parts.push(`${text.slice(last)} `);
-    highlight.replaceChildren(...parts);
+    highlight.replaceChildren(...(mentionParts(text, "composer-mention", false) ?? [text]), " ");
     highlight.scrollTop = input.scrollTop;
   }
   input.addEventListener("scroll", () => (highlight.scrollTop = input.scrollTop), { passive: true });

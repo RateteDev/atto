@@ -23,7 +23,6 @@ import fileZip from "../assets/icons/file-zip.svg" with { type: "text" };
 import filter from "../assets/icons/filter.svg" with { type: "text" };
 import folder from "../assets/icons/folder.svg" with { type: "text" };
 import heart from "../assets/icons/heart.svg" with { type: "text" };
-import home from "../assets/icons/home.svg" with { type: "text" };
 import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
@@ -48,7 +47,6 @@ import world from "../assets/icons/world.svg" with { type: "text" };
 import x from "../assets/icons/x.svg" with { type: "text" };
 
 const sources = {
-  home,
   waiting: messageDots,
   robot,
   person,
@@ -104,6 +102,7 @@ export function createIcon(name: IconName): SVGSVGElement {
   const svg = parsed.documentElement;
   if (!(svg instanceof SVGSVGElement)) throw new Error(`Invalid SVG asset: ${name}`);
   const icon = document.importNode(svg, true);
+  icon.classList.add("ui-icon");
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("focusable", "false");
   return icon;

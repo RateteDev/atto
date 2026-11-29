@@ -2,7 +2,8 @@ import { createIcon } from "../components/Icon";
 import { call } from "./api";
 import { onFrame } from "./feed";
 import type { Profile } from "./types";
-import { mentionedNames, mentionPattern as sharedMentionPattern, sameMentions as sharedSameMentions } from "../../shared/mentions";
+import { mentionedIds, type Scan, scanMentions, sameMentions as sharedSameMentions, showOwnerAlias as sharedShowOwnerAlias } from "../../shared/mentions";
+import { setTimeZone } from "./format";
 
 // 投稿の書き手はIDで持ち、名前とアイコンは、エージェントが繋ぎ直したときや所有者が自分で替えたときに変わる。
 let profiles = new Map<string, Profile>();
@@ -10,6 +11,7 @@ const listeners = new Set<() => void>();
 
 export async function loadProfiles(): Promise<void> {
   profiles = new Map((await call<Profile[]>("/api/participants")).map((p) => [p.id, p]));
+  for (const { time_zone } of profiles.values()) if (time_zone) setTimeZone(time_zone);
   for (const listener of listeners) listener();
 }
 
@@ -29,19 +31,23 @@ export const displayName = (id: string) => profileOf(id).name;
 export const isHuman = (id: string) => profileOf(id).kind === "owner";
 export const agentProfiles = () => [...profiles.values()].filter((p) => p.kind === "agent");
 
-/** 本文の@呼びかけになる名前。サーバーが起こすときと同じく、所有者とエージェントの今の名前で呼ばれる。 */
-const mentionNames = () => [...profiles.values()].map((p) => p.name);
+const callables = () => [...profiles.values()];
 
-/** 本文の@呼びかけを見つける式。判定はサーバーと同じもの（shared/mentions.ts）を使い、色の付いた呼びかけは必ず相手に届くようにする。 */
-export const mentionPattern = (): RegExp | null => sharedMentionPattern(mentionNames());
+export const scan = (body: string): Scan => scanMentions(body, callables());
+
+export const showOwnerAlias = (body: string): string => sharedShowOwnerAlias(body, callables());
+
+export const ownerName = () => callables().find((p) => p.kind === "owner")?.name;
+
+export const mentions = (body: string, id: string): boolean => mentionedIds(body, callables()).includes(id);
 
 /** 2つの本文が呼びかける相手が同じか。判定はサーバーと同じもの（shared/mentions.ts）を使う。 */
-export const sameMentions = (before: string, after: string): boolean => sharedSameMentions(before, after, mentionNames());
+export const sameMentions = (before: string, after: string): boolean => sharedSameMentions(before, after, callables());
 
 /** 本文で@呼びかけたエージェントのID。既読の一覧で、呼んだのにまだ読んでいない相手を示すのに使う。 */
 export function mentionedAgents(body: string): string[] {
-  const byName = new Map(agentProfiles().map((p) => [p.name, p.id]));
-  return mentionedNames(body, mentionNames()).flatMap((name) => byName.get(name) ?? []);
+  const agents = new Set(agentProfiles().map((p) => p.id));
+  return mentionedIds(body, callables()).filter((id) => agents.has(id));
 }
 
 /** 顔の画像を持たない参加者は、所有者なら人、エージェントならロボットのアイコンで示す。地の色はCSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */

@@ -1,12 +1,12 @@
 import "./SettingsField.css";
 
-export type SettingsField<T extends HTMLInputElement | HTMLTextAreaElement> = {
+export type SettingsField<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> = {
   /** グループのカードへ行として入れる。 */
   element: HTMLElement;
   input: T;
 };
 
-function wrap<T extends HTMLInputElement | HTMLTextAreaElement>(
+function wrap<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
   input: T,
   label: string,
 ): SettingsField<T> {
@@ -35,6 +35,12 @@ export function createSettingsTextField(options: {
   input.autocapitalize = "none";
   if (options.secret) input.dataset.secret = "true";
   return wrap(input, options.label);
+}
+
+export function createSettingsSelectField(options: { label: string; options: readonly string[] }): SettingsField<HTMLSelectElement> {
+  const select = document.createElement("select");
+  select.append(...options.options.map((value) => new Option(value, value)));
+  return wrap(select, options.label);
 }
 
 /**

@@ -38,6 +38,10 @@
   .user-message-bubble .mention {
     color: var(--color-user-message-mention);
   }
+
+  .user-message-bubble .mention[data-unknown] {
+    color: inherit;
+  }
 }
 
 @layer design {

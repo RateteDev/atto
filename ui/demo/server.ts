@@ -3,18 +3,19 @@
 import { embedMarkdown, markdownToHtml } from "../article/markdown";
 import type { Yomilo } from "@yomilo/wasm/web";
 import { type PreparedBody, prepareBody } from "../article/prepare";
-import { sameMentions } from "../../shared/mentions";
+import { type Callable, mentionedIds, sameMentions } from "../../shared/mentions";
+import { PAGE_SIZE } from "../../shared/paging";
 import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
-type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
+type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; name: string; mime: string; blob: Blob };
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "participants" };
 type Read = { seq: number; thread_id: string; participant: string; read_at: number };
 type ApiKey = { id: string; label: string; created_at: number; last_used_at: number; stale: boolean };
 
 const ME = "owner";
-let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" }[] = [];
+let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent"; time_zone?: string }[] = [];
 export function setProfiles(p: typeof profiles) {
   profiles = p;
 }
@@ -25,7 +26,6 @@ const attachments = new Map<string, Attachment>();
 const reads: Read[] = [];
 let keys: ApiKey[] = [];
 const sockets = new Set<FakeSocket>();
-let seq = 0;
 let idCounter = 0;
 const newId = (p: string) => `${p}_${(++idCounter).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
@@ -77,7 +77,8 @@ async function prepare(body: string): Promise<PreparedBody | null> {
 }
 
 async function addPost(threadId: string, author: string, body: string, at = Date.now()): Promise<Post> {
-  const p = { seq: ++seq, thread_id: threadId, author, body, created_at: at, prepared: await prepare(body) };
+  const prepared = await prepare(body);
+  const p = { seq: postsOf(threadId).length + 1, thread_id: threadId, author, body, created_at: at, prepared };
   posts.push(p);
   const t = threads.get(threadId)!;
   t.updated_at = at;
@@ -86,20 +87,29 @@ async function addPost(threadId: string, author: string, body: string, at = Date
 }
 
 function createThread(by: string, at = Date.now()): Thread {
-  const t: Thread = { id: newId("th"), state: "open", tags: [], created_by: by, created_at: at, updated_at: at };
+  const t: Thread = { id: newId("th"), state: "open", tags: [], title: null, created_by: by, created_at: at, updated_at: at };
   threads.set(t.id, t);
   return t;
 }
 
 /** 投稿を読んだ記録を足す。同じ相手の2度目は数えない。 */
 function addRead(p: Post, participant: string, at = Date.now()) {
-  if (reads.some((r) => r.seq === p.seq && r.participant === participant)) return;
+  if (reads.some((r) => r.thread_id === p.thread_id && r.seq === p.seq && r.participant === participant)) return;
   reads.push({ seq: p.seq, thread_id: p.thread_id, participant, read_at: at });
   publish({ type: "read", thread_id: p.thread_id });
 }
 
-/** 呼びかけられる参加者の名前。本物のサーバーと同じく、連携の書き手は含めない。 */
-const callableNames = () => profiles.map((p) => p.name);
+const callables = (): Callable[] => profiles.map(({ id, name, kind }) => ({ id, name, kind }));
+
+const postsOf = (threadId: string) => posts.filter((p) => p.thread_id === threadId);
+
+function pageOf(threadId: string, before: string | null, after: string | null) {
+  const all = postsOf(threadId);
+  const page = after !== null ? all.filter((p) => p.seq > Number(after)).slice(0, PAGE_SIZE) : all.filter((p) => before === null || p.seq < Number(before)).slice(-PAGE_SIZE);
+  const first = page[0]?.seq ?? (after !== null ? Number(after) + 1 : Number(before ?? 1));
+  const last = page.at(-1)?.seq ?? (after !== null ? Number(after) : Number(before ?? 1) - 1);
+  return { posts: page, has_older: all.some((p) => p.seq < first), has_newer: all.some((p) => p.seq > last) };
+}
 
 const firstBody = (threadId: string) => posts.find((p) => p.thread_id === threadId)?.body.slice(0, 300) ?? null;
 
@@ -119,12 +129,8 @@ function summaries(state: string) {
 function scheduleAgentReply(threadId: string, body: string) {
   const t = threads.get(threadId);
   if (!t || t.state === "closed") return;
-  // 本物のサーバーと同じく、参加者の名前で呼ばれたかを英字の大小を区別せずに見る。画面が色を付ける呼びかけと、返事をする相手をそろえる。
-  const lower = body.toLowerCase();
-  const mentioned = AGENTS.filter((a) => {
-    const name = profiles.find((p) => p.id === a)?.name ?? a;
-    return lower.includes(`@${name.toLowerCase()}`);
-  });
+  const called = mentionedIds(body, callables());
+  const mentioned = AGENTS.filter((a) => called.includes(a));
   const lastAgent = [...posts].reverse().find((p) => p.thread_id === threadId && p.author !== ME)?.author;
   const who = mentioned.length > 0 ? mentioned : [lastAgent ?? "claude-code"];
   const asked = [...posts].reverse().find((p) => p.thread_id === threadId && p.author === ME);
@@ -146,7 +152,7 @@ function replyText(agent: string, body: string) {
   if (images > 0) lines.push(`画像を${images}枚受け取りました。`);
   if (files > 0) lines.push(`ファイルを${files}件受け取りました。`);
   lines.push(agent === "codex" ? "確認しました。\n手元で試してから結果を書きます。" : "読みました。\n進め方を整理して、このスレッドに返します。");
-  return `${quote}${lines.join("\n")}`;
+  return `@owner\n\n${quote}${lines.join("\n")}`;
 }
 
 // ---- /api/* の応答 ----
@@ -159,12 +165,13 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   if (parts[0] === "me" && parts.length === 1) {
     const me = profiles.find((p) => p.id === ME);
     if (m === "PATCH") {
-      const { name } = await body();
-      if (me) me.name = name;
+      const { name, time_zone } = await body();
+      if (me && name !== undefined) me.name = name;
+      if (me && time_zone !== undefined) me.time_zone = time_zone;
       publish({ type: "participants" });
       return json({ ok: true });
     }
-    return json({ id: ME, name: me?.name ?? ME });
+    return json({ ...me, id: ME, name: me?.name ?? ME });
   }
   if (parts[0] === "me" && parts[1] === "icon") return json({ changed: false });
   if (parts[0] === "participants") return json(profiles);
@@ -182,7 +189,7 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     if (!q) return json([]);
     // 本番と同じく、スレッドごとに一番新しく当たった投稿だけを返す。
     const latest = new Map(posts.filter((p) => p.body.includes(q)).map((p) => [p.thread_id, p]));
-    return json([...latest.values()].reverse());
+    return json([...latest.values()].sort((a, b) => b.created_at - a.created_at));
   }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return json(summaries(url.searchParams.get("state") ?? "open"));
@@ -196,11 +203,14 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   if (parts[0] === "threads" && parts[1]) {
     const t = threads.get(parts[1]);
     if (!t) return json({ error: "no such thread" }, 404);
-    if (parts.length === 2) {
-      const after = Number(url.searchParams.get("after") ?? 0);
-      return json({ thread: t, posts: posts.filter((p) => p.thread_id === t.id && p.seq > after), reads: reads.filter((r) => r.thread_id === t.id) });
+    if (parts.length === 2 && m === "PATCH") {
+      const { title } = await body();
+      if (title !== undefined) t.title = title?.trim() || null;
+      publish({ type: "thread", id: t.id, state: t.state });
+      return json(t);
     }
-    if (parts[2] === "reads") return json(reads.filter((r) => r.thread_id === t.id));
+    if (parts.length === 2) return json({ thread: t, ...pageOf(t.id, url.searchParams.get("before"), url.searchParams.get("after")) });
+    if (parts[2] === "reads") return json(reads.filter((r) => r.thread_id === t.id && r.seq >= Number(url.searchParams.get("from") ?? 1)));
     // 投稿の取得と編集。本物のサーバーと同じ条件・順序・状態の番号で断る。
     if (parts[2] === "posts" && parts[3] && m === "GET") {
       const p = posts.find((x) => x.thread_id === t.id && x.seq === Number(parts[3]));
@@ -212,8 +222,8 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
       const p = posts.find((x) => x.thread_id === t.id && x.seq === Number(parts[3]));
       if (!p) return json({ error: "no such post" }, 404);
       if (p.author !== ME) return json({ error: "only the owner's own posts can be edited" }, 403);
-      const read = reads.some((r) => r.seq === p.seq);
-      if (!sameMentions(p.body, next, callableNames())) return read ? json({ error: "the post has been read and can no longer be edited" }, 409) : json({ error: "the people mentioned cannot be changed" }, 422);
+      const read = reads.some((r) => r.thread_id === p.thread_id && r.seq === p.seq);
+      if (!sameMentions(p.body, next, callables())) return read ? json({ error: "the post has been read and can no longer be edited" }, 409) : json({ error: "the people mentioned cannot be changed" }, 422);
       if (read) return json({ error: "the post has been read and can no longer be edited" }, 409);
       if (t.state === "closed") return json({ error: "the thread is closed" }, 409);
       p.body = next;

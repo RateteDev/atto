@@ -41,6 +41,11 @@ export const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 const ATTACHMENT = /^attachments\/([\w]+)(?:\/[^?#]*)?$/;
 export const attachmentId = (ref: string | null) => (ref ? (ATTACHMENT.exec(ref)?.[1] ?? null) : null);
 
+export function attachmentName(ref: string): string | null {
+  const written = /^attachments\/\w+\/([^?#]+)$/.exec(ref)?.[1];
+  return written ? decodeURIComponent(written) : null;
+}
+
 const blobs = new Map<string, Promise<Blob>>();
 const blobUrls = new Map<string, Promise<string>>();
 const infos = new Map<string, Promise<AttachmentInfo>>();

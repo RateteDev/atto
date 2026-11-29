@@ -1,10 +1,11 @@
-// 所有者のアプリへの通知。ほかの参加者の発言を、FCMで所有者の端末へ送る。
 // アプリを背面に置くとOSが画面への繋がりを止めるので、背面にいる間の発言はこの経路でしか所有者に届かない。
 // FCM HTTP v1を直接呼び、サービスアカウントの鍵でJWTを署名してアクセストークンを得る。
 import type { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import * as db from "./db";
 import { log } from "./log";
+import { mentionedIds, showOwnerAlias } from "../shared/mentions";
+import { firstLine } from "../shared/title";
 
 export type ServiceAccount = { project_id: string; client_email: string; private_key: string; token_uri: string };
 export type PushEnv = { DB: Database; FCM: ServiceAccount | undefined };
@@ -90,24 +91,23 @@ export function registerDevice(env: PushEnv, token: unknown): boolean {
   return true;
 }
 
-/**
- * 参加者の発言を保存したあとに呼ぶ。所有者のほかの参加者の発言なら、所有者の端末へ知らせる。
- * 載せるのは、押したときに開く発言の位置と、通知に見せる書き手・抜粋・スレッドの題である。
- */
 export async function posted(env: PushEnv, threadId: string, seq: number): Promise<void> {
   const account = env.FCM;
   if (!account) return;
-  const post = db.readPosts(env.DB, threadId, seq - 1, 1)[0];
-  if (!post || post.seq !== seq || post.author_kind !== "agent") return;
+  const post = db.getPost(env.DB, threadId, seq);
+  if (!post || post.author_kind !== "agent") return;
+  const callables = db.callables(env.DB);
+  const owner = callables.find((c) => c.kind === "owner")!;
+  if (!mentionedIds(post.body, callables).includes(owner.id)) return;
   const devices = env.DB.query<{ token: string }, []>("SELECT token FROM devices").all();
   if (devices.length === 0) return;
-  const first = db.firstBody(env.DB, threadId);
+  const title = db.getThread(env.DB, threadId)?.title ?? firstLine(db.firstBody(env.DB, threadId));
   const data = {
     thread: threadId,
     seq: String(seq),
     author: post.author_name ?? post.author,
-    body: plainExcerpt(post.body, EXCERPT_LENGTH),
-    title: plainExcerpt(first?.split("\n").find((l) => l.trim() && !/^:{2,3}/.test(l.trim())) ?? "", TITLE_LENGTH),
+    body: plainExcerpt(showOwnerAlias(post.body, callables), EXCERPT_LENGTH),
+    title: plainExcerpt(showOwnerAlias(title, callables), TITLE_LENGTH),
   };
   const results = await Promise.allSettled(
     devices.map(async ({ token }) => {

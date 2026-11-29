@@ -15,6 +15,7 @@ export function createConversationMenu(
     /** itemは選んだ項目で、コピーの結果をそこへ示す。 */
     onCopyLink: (item: HTMLElement) => Promise<void>;
     onSetState: (state: ThreadState) => void;
+    onRename: () => void;
   },
 ): ConversationMenu {
   const sheet = createBottomSheet("スレッドの操作");
@@ -34,7 +35,15 @@ export function createConversationMenu(
         callbacks.onSetState(state === "closed" ? "open" : "closed");
       },
     });
-    sheet.open([copy, stateAction]);
+    const rename = createMenuItem({
+      icon: "edit",
+      label: "名前を変える",
+      onSelect: () => {
+        sheet.close();
+        callbacks.onRename();
+      },
+    });
+    sheet.open([rename, copy, stateAction]);
   });
   return {
     element: sheet.element,

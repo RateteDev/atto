@@ -28,6 +28,10 @@
     color: var(--color-muted);
   }
 
+  select.settings-field-input option {
+    background: var(--color-dialog);
+  }
+
   textarea.settings-field-input {
     field-sizing: content;
     resize: none;

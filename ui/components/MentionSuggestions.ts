@@ -18,10 +18,6 @@ const PARTIAL = /(?:^|[^\p{L}\p{N}_])([@＠])([^\s@＠]*)$/u;
 /** 入力欄が高くなりすぎないよう、一度に出すのはここまで。ほかの相手は名前を打って絞り込めば出る。 */
 const MAX_CANDIDATES = 3;
 
-/**
- * 入力欄の上に縦に並べる@呼びかけの候補。呼べるのはエージェントで、このスレッドで最近書いた順に先に出す。
- * 押すと「@名前 」を入れる。サーバーは名前の後ろに続く文字を区切りとして見ないので、空白を足して書き続けられるようにする。
- */
 export function createMentionSuggestions(
   input: HTMLTextAreaElement,
   recentAuthors: () => string[],
@@ -93,9 +89,9 @@ export function createMentionSuggestions(
     if (!found) return;
     const end = input.selectionStart;
     const after = input.value.slice(end);
-    const insert = `@${name}${/^\s/.test(after) ? "" : " "}`;
+    const insert = `@${name}${/^[ \n]/.test(after) ? "" : " "}`;
     input.setRangeText(insert, found.start, end, "end");
-    if (/^\s/.test(after)) input.setSelectionRange(found.start + insert.length + 1, found.start + insert.length + 1);
+    if (/^[ \n]/.test(after)) input.setSelectionRange(found.start + insert.length + 1, found.start + insert.length + 1);
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.focus();
   }

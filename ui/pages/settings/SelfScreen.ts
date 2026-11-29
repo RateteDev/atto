@@ -3,7 +3,7 @@ import { call } from "../../client/api";
 import { createAvatar } from "../../client/profiles";
 import type { Profile } from "../../client/types";
 import { createSettingsButton } from "../../components/SettingsButton";
-import { createSettingsTextField } from "../../components/SettingsField";
+import { createSettingsSelectField, createSettingsTextField } from "../../components/SettingsField";
 import { createSettingsGroup } from "../../components/SettingsGroup";
 import { createSettingsRow } from "../../components/SettingsRow";
 import { createScreenBody, type SettingsScreen } from "./types";
@@ -24,7 +24,6 @@ async function shrinkIcon(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("画像を変換できませんでした"))), "image/png"));
 }
 
-/** 所有者自身の名前とアイコン。投稿の書き手として出る名前で、エージェントの名前とアイコンはエージェントが自分で決めるので、ここでは替えない。 */
 export function createSelfScreen(initial: Profile, onError: (e: unknown) => void): SelfScreen {
   let profile = initial;
   const picker = document.createElement("input");
@@ -66,7 +65,18 @@ export function createSelfScreen(initial: Profile, onError: (e: unknown) => void
       save.disabled = false;
     }
   });
-  const body = createScreenBody(icon.element, nameGroup.element, save);
+  const zone = createSettingsSelectField({ label: "タイムゾーン", options: [...new Set([initial.time_zone!, "UTC", ...Intl.supportedValuesOf("timeZone")])] });
+  zone.input.value = initial.time_zone!;
+  zone.input.addEventListener("change", async () => {
+    try {
+      await call("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ time_zone: zone.input.value }) });
+    } catch (e) {
+      zone.input.value = profile.time_zone!;
+      onError(e);
+    }
+  });
+  const zoneGroup = createSettingsGroup({ title: "タイムゾーン", rows: [zone.element] });
+  const body = createScreenBody(icon.element, nameGroup.element, save, zoneGroup.element);
   body.append(picker);
   return {
     title: profile.name,
@@ -75,6 +85,7 @@ export function createSelfScreen(initial: Profile, onError: (e: unknown) => void
       const edited = name.input.value !== profile.name;
       profile = next;
       if (!edited) name.input.value = next.name;
+      zone.input.value = next.time_zone!;
       showAvatar();
     },
   };

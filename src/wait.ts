@@ -10,16 +10,14 @@ export type WaitEnv = { DB: Database; HUB: Hub };
 /** 繋いだまま何も送らないと途中の経路に切られるので、待つ間はこの間隔で確かめ直し、呼ぶ側に知らせる。 */
 const TICK_MS = 20_000;
 
-// 自分を@で呼ぶ新しい投稿が来るまで待つ。先に配信を受け取り始めてから確かめるので、その間の投稿を取りこぼさない。
 export async function waitForEvents(
   env: WaitEnv,
   me: string,
-  after: number,
   threadId: string | undefined,
   timeoutMs: number,
   onTick?: () => void,
   signal?: AbortSignal,
-): Promise<db.Mention[]> {
+): Promise<db.MentionPlace[]> {
   let arrived = false;
   let wake: (() => void) | undefined;
   const unsubscribe = env.HUB.subscribe((f) => {
@@ -31,7 +29,7 @@ export async function waitForEvents(
   try {
     for (;;) {
       arrived = false;
-      const found = db.mentionsFor(env.DB, me, after, threadId);
+      const found = db.unreadMentions(env.DB, me, threadId);
       if (found.length > 0) return found;
       const left = timeoutMs - (Date.now() - started);
       if (left <= 0 || signal?.aborted) return [];
@@ -67,24 +65,20 @@ const WAIT_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 const WAIT_HOLD_MS = 10 * 60 * 1000;
 
 /** 印を作り、待つURLを返す。待つ相手は participantId の参加者で、印は発行したAPIキー（keyId）が取り消されると使えなくなる。URLの頭は設定の公開のURLである。 */
-export function waitUrl(env: WaitEnv & { ORIGIN: string }, keyId: string, participantId: string, after: number, threadId: string | null): string {
+export function waitUrl(env: WaitEnv & { ORIGIN: string }, keyId: string, participantId: string, threadId: string | null): string {
   const token = randomToken();
   const now = Date.now();
   env.DB.transaction(() => {
     env.DB.query("DELETE FROM waits WHERE used_at < ?").run(now - WAIT_IDLE_MS);
-    env.DB.query("INSERT INTO waits (token_hash, api_key_id, participant_id, thread_id, after_seq, used_at) VALUES (?, ?, ?, ?, ?, ?)").run(sha256(token), keyId, participantId, threadId, after, now);
+    env.DB.query("INSERT INTO waits (token_hash, api_key_id, participant_id, thread_id, used_at) VALUES (?, ?, ?, ?, ?)").run(sha256(token), keyId, participantId, threadId, now);
   })();
   return `${env.ORIGIN}/waits/${token}`;
 }
 
-/**
- * 待つURLの口。呼ばれるまで空行だけを送り、呼ばれたら場所を1行で送って閉じる。
- * 知らせ終えた位置を印に残すので、同じURLへ繋ぎ直すと、その続きから待つ。
- */
 export function holdWait(env: WaitEnv, token: string, requestSignal: AbortSignal): Response {
   const hash = sha256(token);
   const wait = env.DB
-    .query<{ participant_id: string; thread_id: string | null; after_seq: number }, [string, number]>("SELECT participant_id, thread_id, after_seq FROM waits WHERE token_hash = ? AND used_at >= ?")
+    .query<{ participant_id: string; thread_id: string | null }, [string, number]>("SELECT participant_id, thread_id FROM waits WHERE token_hash = ? AND used_at >= ?")
     .get(hash, Date.now() - WAIT_IDLE_MS);
   // 待つ側は空でない行が出るまで繋ぎ直すので、使えない印には理由を1行で返し、繋ぎ直し続けさせない。
   if (!wait) return Response.json({ error: "This wait URL is no longer valid." }, { status: 404 });
@@ -98,14 +92,8 @@ export function holdWait(env: WaitEnv, token: string, requestSignal: AbortSignal
       const line = (text: string) => controller.enqueue(encoder.encode(`${text}\n`));
       try {
         line("");
-        const mentions = await waitForEvents(env, wait.participant_id, wait.after_seq, wait.thread_id ?? undefined, WAIT_HOLD_MS, () => line(""), abort.signal);
-        if (mentions.length > 0) {
-          // 呼ばれた場所だけを返し、本文は含めない。中身は read_thread でスレッドの流れごと読ませる。cursor は次に待つときの after である。
-          const cursor = mentions[mentions.length - 1].seq;
-          line(JSON.stringify({ cursor, mentions: mentions.map((m) => ({ thread: m.thread_id, seq: m.seq })) }));
-          // 送れてから位置を進める。相手が切れていて送れなければ、次に繋いだときに同じ呼びかけを知らせる。
-          env.DB.query("UPDATE waits SET after_seq = ? WHERE token_hash = ?").run(cursor, hash);
-        }
+        const mentions = await waitForEvents(env, wait.participant_id, wait.thread_id ?? undefined, WAIT_HOLD_MS, () => line(""), abort.signal);
+        if (mentions.length > 0) line(JSON.stringify({ mentions: mentions.map((m) => ({ thread: m.thread_id, seq: m.seq })) }));
       } catch (e) {
         // 相手が先に切ると、書き込みが理由のない失敗になる。それは待ちの終わりとして扱う。
         if (!abort.signal.aborted) log.error({ err: e }, "wait failed");

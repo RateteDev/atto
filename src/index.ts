@@ -2,6 +2,9 @@
 import { join, normalize } from "node:path";
 import type { PreparedBody } from "../ui/article/prepare";
 import { sameMentions } from "../shared/mentions";
+import type { Cursor } from "../shared/paging";
+import { isTimeZone } from "../shared/time";
+import { MAX_TITLE_LENGTH } from "../shared/title";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 import * as auth from "./auth";
 import * as db from "./db";
@@ -16,7 +19,7 @@ import { holdWait, waitUrl } from "./wait";
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
 // 版は画像の中身のハッシュから導くので、同じ画像を送り直しても画面は読み込み直さず、替えたときだけ新しいURLになる。
 const iconUrl = (p: db.Participant) => (p.icon_sha256 ? `/api/participants/${p.id}/icon?v=${p.icon_sha256.slice(0, 8)}` : null);
-const participantView = (p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p) });
+const participantView = (env: Env, p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p), ...(p.kind === "owner" ? { time_zone: db.ownerProfile(env.DB).time_zone } : {}) });
 
 const bad = (status: number, message: string) => Response.json({ error: message }, { status });
 
@@ -29,11 +32,26 @@ function tagsOf(value: unknown): string[] {
   return value;
 }
 
-/** 0以上の整数の位置を検める。無ければ既定の値にする。 */
-function seqOf(value: unknown, fallback: number): number {
-  if (value === undefined) return fallback;
-  if (!Number.isInteger(value) || (value as number) < 0) throw new RangeError("after must be a non-negative integer");
-  return value as number;
+function positionOf(name: string, value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  const position = typeof value === "string" ? Number(value) : value;
+  if (!Number.isInteger(position) || (position as number) < 0 || value === "") throw new RangeError(`${name} must be a non-negative integer`);
+  return position as number;
+}
+
+function cursorOf(rawBefore: unknown, rawAfter: unknown): Cursor {
+  const before = positionOf("before", rawBefore);
+  const after = positionOf("after", rawAfter);
+  if (before !== undefined && after !== undefined) throw new RangeError("give either before or after, not both");
+  return { before, after };
+}
+
+function titleOf(value: unknown): string | null {
+  if (value !== null && typeof value !== "string") throw new RangeError("title must be a string or null");
+  const title = value?.trim() ?? "";
+  if ([...title].length > MAX_TITLE_LENGTH) throw new RangeError(`title must be at most ${MAX_TITLE_LENGTH} characters`);
+  if (/\p{Cc}/u.test(title)) throw new RangeError("title must not contain control characters");
+  return title || null;
 }
 
 /**
@@ -42,14 +60,19 @@ function seqOf(value: unknown, fallback: number): number {
  */
 function savePost(env: Env, author: string, threadId: string, body: string, prepared: PreparedBody | undefined): db.Post {
   const post = db.addPost(env.DB, threadId, author, body);
-  if (prepared) savePrepared(env, post.seq, prepared);
+  if (prepared) savePrepared(env, post, prepared);
   env.HUB.publish({ type: "post", seq: post.seq, thread_id: threadId, author });
   return post;
 }
 
-function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[] }): db.Thread {
+function waitUrlFor(env: Env, session: auth.Session, me: db.Participant, threadId: string): { wait_url?: string } {
+  return session.kind === "api_key" ? { wait_url: waitUrl(env, session.key_id, me.id, threadId) } : {};
+}
+
+function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[]; title?: string | null }): db.Thread {
   if (change.state) db.setThreadState(env.DB, id, change.state);
   if (change.tags) db.setThreadTags(env.DB, id, change.tags);
+  if (change.title !== undefined) db.setThreadTitle(env.DB, id, change.title);
   const thread = db.getThread(env.DB, id)!;
   env.HUB.publish({ type: "thread", id, state: thread.state });
   return thread;
@@ -86,13 +109,18 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     return push.registerDevice(env, ((await request.json().catch(() => ({}))) as { token?: unknown }).token) ? Response.json({ ok: true }) : bad(400, "token is not an FCM registration token");
   }
   // 繋いでいる参加者自身。所有者は名前を画面から替えられ、エージェントの名前は繋ぐたびの見出しで決まるので替えられない。
-  if (parts[0] === "me" && parts.length === 1 && m === "GET") return Response.json(participantView(me));
+  if (parts[0] === "me" && parts.length === 1 && m === "GET") return Response.json(participantView(env, me));
   if (parts[0] === "me" && parts.length === 1 && m === "PATCH") {
-    if (session.kind !== "owner") return bad(403, "only the owner renames themselves; an agent's name is the one it connects with");
-    const { name } = (await request.json().catch(() => ({}))) as { name?: unknown };
-    const next = auth.cleanName(name);
-    auth.requireFreeName(env, next, me.id);
-    db.renameParticipant(env.DB, me.id, next);
+    if (session.kind !== "owner") return bad(403, "only the owner changes their profile; an agent's name is the one it connects with");
+    const { name, time_zone } = (await request.json().catch(() => ({}))) as { name?: unknown; time_zone?: unknown };
+    if (name === undefined && time_zone === undefined) return bad(400, "name or time_zone is required");
+    if (time_zone !== undefined && (typeof time_zone !== "string" || !isTimeZone(time_zone))) return bad(400, "time_zone must be an IANA time zone name");
+    const next = name === undefined ? undefined : auth.cleanName(name);
+    if (next !== undefined) {
+      auth.requireFreeName(env, next, me.id);
+      db.renameParticipant(env.DB, me.id, next);
+    }
+    if (typeof time_zone === "string") db.setTimeZone(env.DB, me.id, time_zone);
     env.HUB.publish({ type: "participants" });
     return Response.json({ ok: true });
   }
@@ -101,7 +129,8 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     const changed = await saveIcon(env, me, request.headers.get("Content-Type") ?? "", await request.arrayBuffer());
     return Response.json({ changed });
   }
-  if (parts[0] === "participants" && parts.length === 1) return Response.json(db.listParticipants(env.DB).map(participantView));
+  if (parts[0] === "participants" && parts.length === 1) return Response.json(db.listParticipants(env.DB).map((p) => participantView(env, p)));
+  if (parts[0] === "owner" && parts.length === 1 && m === "GET") return Response.json(db.ownerProfile(env.DB));
   if (parts[0] === "participants" && parts[2] === "icon" && m === "GET") {
     const file = await env.FILES.get("icons", parts[1]);
     if (!file) return bad(404, "no icon");
@@ -117,13 +146,18 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
   }
   // 画面はスレッドを単位に並べるので当たりをスレッドごとにまとめ、エージェントは当たった投稿そのものを読む。
   if (parts[0] === "search" && parts.length === 1) return Response.json(db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
-  if (parts[0] === "search" && parts[1] === "posts") return Response.json(db.search(env.DB, url.searchParams.get("q") ?? ""));
+  if (parts[0] === "search" && parts[1] === "posts") {
+    const thread = url.searchParams.get("thread");
+    if (!thread) return bad(400, "thread is required");
+    if (!db.getThread(env.DB, thread)) return bad(404, "no such thread");
+    return Response.json(db.searchPosts(env.DB, url.searchParams.get("q") ?? "", thread, positionOf("before", url.searchParams.get("before"))));
+  }
   // 待つURLを発行する。待つ印はAPIキーに結び付くので、所有者は使えない。
   if (parts[0] === "waits" && parts.length === 1 && m === "POST") {
     if (session.kind !== "api_key") return bad(403, "only an agent waits for mentions; the owner does not");
-    const { thread, after } = (await request.json().catch(() => ({}))) as { thread?: unknown; after?: unknown };
+    const { thread } = (await request.json().catch(() => ({}))) as { thread?: unknown };
     if (thread !== undefined && (typeof thread !== "string" || !db.getThread(env.DB, thread))) return bad(404, "no such thread");
-    return Response.json({ url: waitUrl(env, session.key_id, me.id, seqOf(after, db.latestSeq(env.DB)), thread ?? null) });
+    return Response.json({ url: waitUrl(env, session.key_id, me.id, thread ?? null) });
   }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return Response.json(db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
@@ -132,52 +166,56 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
       const prepared = await prepareForSave(env, me.id, body);
       const thread = db.createThread(env.DB, me.id, tagsOf(tags));
-      return Response.json({ thread, post: savePost(env, me.id, thread.id, body, prepared) });
+      const post = savePost(env, me.id, thread.id, body, prepared);
+      return Response.json({ thread, post, ...waitUrlFor(env, session, me, thread.id) });
     }
   }
   if (parts[0] === "threads" && parts[1]) {
     const thread = db.getThread(env.DB, parts[1]);
     if (!thread) return bad(404, "no such thread");
     if (parts.length === 2 && m === "GET") {
-      const posts = db.readPosts(env.DB, thread.id, Number(url.searchParams.get("after") ?? 0));
-      return Response.json({ thread, posts: await withPrepared(env, posts), reads: db.readsOf(env.DB, thread.id) });
+      const page = db.readPage(env.DB, thread.id, cursorOf(url.searchParams.get("before"), url.searchParams.get("after")));
+      return Response.json({ thread, ...page, posts: await withPrepared(env, page.posts) });
     }
     if (parts.length === 2 && m === "PATCH") {
-      const { state, tags } = (await request.json().catch(() => ({}))) as { state?: unknown; tags?: unknown };
+      const { state, tags, title } = (await request.json().catch(() => ({}))) as { state?: unknown; tags?: unknown; title?: unknown };
       if (state !== undefined && state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
-      return Response.json(updateThread(env, thread.id, { state, tags: tags === undefined ? undefined : tagsOf(tags) }));
+      if (title !== undefined && session.kind !== "owner") return bad(403, "only the owner renames a thread");
+      const change = { state: state as "open" | "closed" | undefined, tags: tags === undefined ? undefined : tagsOf(tags), title: title === undefined ? undefined : titleOf(title) };
+      return Response.json(updateThread(env, thread.id, change));
     }
-    if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id));
+    if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id, positionOf("from", url.searchParams.get("from"))));
     // 読んだ記録を付けて、記録の後の本文を返す。所有者は読まれる前の投稿を直せるが、記録を付けた後は直せないので、読んだ本文と記録がずれないようにする。
     if (parts[2] === "reads" && m === "POST") {
-      const { after } = (await request.json().catch(() => ({}))) as { after?: unknown };
-      const from = seqOf(after, 0);
-      let posts = db.readPosts(env.DB, thread.id, from);
-      if (db.markRead(env.DB, me.id, posts)) env.HUB.publish({ type: "read", thread_id: thread.id });
-      if (posts.length > 0) posts = db.readPosts(env.DB, thread.id, from, posts.length);
-      return Response.json({ thread, posts });
+      const { before, after } = (await request.json().catch(() => ({}))) as { before?: unknown; after?: unknown };
+      const cursor = cursorOf(before, after);
+      const page = db.readPage(env.DB, thread.id, cursor);
+      if (db.markRead(env.DB, me.id, thread.id, page.posts)) env.HUB.publish({ type: "read", thread_id: thread.id });
+      const posts = page.posts.map((p) => db.getPost(env.DB, thread.id, p.seq)!);
+      return Response.json({ thread, ...page, posts });
     }
     if (parts[2] === "posts" && m === "POST") {
       const { body } = (await request.json()) as { body: string };
       if (!body?.trim()) return bad(400, "body is required");
-      return Response.json(savePost(env, me.id, thread.id, body, await prepareForSave(env, me.id, body)));
+      const post = savePost(env, me.id, thread.id, body, await prepareForSave(env, me.id, body));
+      return Response.json({ ...post, ...waitUrlFor(env, session, me, thread.id) });
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
     if (Number.isInteger(seq) && m === "GET") {
-      const post = db.getPost(env.DB, seq);
-      if (!post || post.thread_id !== thread.id) return bad(404, "no such post");
+      const post = db.getPost(env.DB, thread.id, seq);
+      if (!post) return bad(404, "no such post");
       return Response.json((await withPrepared(env, [post]))[0]);
     }
     // 所有者が、誰にも読まれていない自分の投稿を画面から直す。呼びかける相手は変えられない。エージェントの道具には直すものを置かない。
     if (Number.isInteger(seq) && m === "PATCH") {
       const { body } = (await request.json().catch(() => ({}))) as { body?: unknown };
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
-      const before = db.getPost(env.DB, seq);
-      if (!before || before.thread_id !== thread.id) return bad(404, "no such post");
+      const before = db.getPost(env.DB, thread.id, seq);
+      if (!before) return bad(404, "no such post");
       if (before.author !== me.id || before.author_kind !== "owner") return bad(403, "only the owner's own posts can be edited");
-      if (!sameMentions(before.body, body, db.callableNames(env.DB))) {
+      if (!sameMentions(before.body, body, db.callables(env.DB))) {
         // 読まれた後は、呼びかけの違いより先に、読まれたことを理由にする。
-        return db.isRead(env.DB, seq) ? bad(409, "the post has been read and can no longer be edited") : bad(422, "the people mentioned cannot be changed");
+        return db.isRead(env.DB, thread.id, seq) ? bad(409, "the post has been read and can no longer be edited") : bad(422, "the people mentioned cannot be changed");
       }
       const r = db.editPost(env.DB, thread.id, seq, me.id, body);
       if ("refused" in r) {

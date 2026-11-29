@@ -1,5 +1,5 @@
-import { markOf, rowDataOf } from "../client/overview";
-import type { ThreadSummary } from "../client/types";
+import { markOf, postRowDataOf } from "../client/overview";
+import type { Post, ThreadSummary } from "../client/types";
 import { createThreadRow } from "./ThreadRow";
 import "./ArrivalBanner.css";
 
@@ -11,7 +11,7 @@ const DISMISS_PIXELS = 24;
 export type ArrivalBanner = {
   element: HTMLElement;
   /** スレッドの行を出す。前の知らせが出ていれば差し替える。押すとonOpenを呼んで引っ込む。 */
-  show: (thread: ThreadSummary, onOpen: () => void) => void;
+  show: (thread: ThreadSummary, post: Post, onOpen: () => void) => void;
   hide: () => void;
 };
 
@@ -86,9 +86,9 @@ export function createArrivalBanner(me: string): ArrivalBanner {
 
   return {
     element: banner,
-    show(thread, onOpen) {
+    show(thread, post, onOpen) {
       const present = () => {
-        const row = createThreadRow(rowDataOf(thread), {
+        const row = createThreadRow(postRowDataOf(thread, post), {
           mark: markOf(thread, me),
           onSelect: () => {
             // 払った指を離したときの押下では、移らない。

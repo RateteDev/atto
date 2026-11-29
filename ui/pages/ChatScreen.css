@@ -165,10 +165,6 @@
     }
   }
 
-  /*
-   * 画面を替えたときは、中身を下から少し持ち上げながら出す。ダッシュボードは上のまとまりから順に出す。
-   * 右下の＋は画面に固定しているので、親ごと動かすと位置がずれる。親でなく中のまとまりを動かし、＋は別に弾ませて出す。
-   */
   .chat-board > * > :not(.thread-list-new) {
     animation: rise-in var(--motion-slow) var(--ease-out) backwards;
   }

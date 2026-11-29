@@ -3,6 +3,7 @@
 import type { Database } from "bun:sqlite";
 import * as yomilo from "@yomilo/wasm";
 import { renderArticleBody } from "@yomilo/html/engine";
+import { scanMentions } from "../shared/mentions";
 import { markdownToHtml } from "../ui/article/markdown";
 import { type PreparedBody, type PrepareHost, prepareBody } from "../ui/article/prepare";
 import { normalizeStrictMarkdown } from "../ui/article/strict-compat";
@@ -50,7 +51,7 @@ type Problem = { lines: Span; message: string };
 async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: PreparedBody } | { problems: Problem[] }> {
   const api = yomilo;
   const segments = api.segment(normalizeStrictMarkdown(body).text, null, "complete").segments;
-  const problems: Problem[] = [];
+  const problems: Problem[] = mentionProblems(env, body);
   const fromDiagnostics = (diagnostics: Diagnostic[]) => problems.push(...diagnostics.map((d) => ({ lines: d.span, message: d.message })));
   // 誤りを1回で全部返すため、要素ごとに描けるところまで確かめる。URLカードは取りに行かず、取れなかった形で描けるかだけを見る。
   for (const item of segments) {
@@ -82,8 +83,19 @@ async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: Pre
       else problems.push({ lines: item.span, message: error instanceof Error ? error.message : String(error) });
     }
   }
-  if (problems.length > 0) return { problems };
+  if (problems.length > 0) return { problems: problems.sort((a, b) => a.lines.start.line - b.lines.start.line) };
   return { prepared: await prepareBody(api, body, host(env)) };
+}
+
+function mentionProblems(env: PrepareEnv, body: string): Problem[] {
+  return scanMentions(body, db.callables(env.DB)).undelimited.map(({ start, end, next }) => {
+    const line = body.slice(0, start).split("\n").length;
+    const written = body.slice(start, end);
+    return {
+      lines: { start: { line }, end: { line } },
+      message: `${written} is followed by ${JSON.stringify(next)}, so it mentions nobody. Put a half-width space or a newline right after it, or wrap the text in backticks if it is not a mention`,
+    };
+  });
 }
 
 function parseJson(text: string): unknown {
@@ -119,33 +131,34 @@ export async function prepareForSave(env: PrepareEnv, author: string, body: stri
 }
 
 /** 確かめ済みの準備を、保存した投稿に結び付けて残す。 */
-export function savePrepared(env: PrepareEnv, seq: number, prepared: PreparedBody): void {
-  db.claimPreparation(env.DB, seq);
-  db.savePrepared(env.DB, seq, JSON.stringify(prepared));
+export function savePrepared(env: PrepareEnv, post: { thread_id: string; seq: number }, prepared: PreparedBody): void {
+  db.claimPreparation(env.DB, post.thread_id, post.seq);
+  db.savePrepared(env.DB, post.thread_id, post.seq, JSON.stringify(prepared));
 }
 
 /**
  * 投稿を準備してSQLiteに残す。先に「試した」印を置いてから準備するので、計算の上限で止まっても、その投稿は通常のMarkdownで描かれ、
  * 開くたびに準備をやり直して止まり続けることはない。失敗は投稿を妨げず、記録だけ残す。
  */
-export async function preparePost(env: PrepareEnv, post: { seq: number; author: string; body: string }): Promise<void> {
+export async function preparePost(env: PrepareEnv, post: { thread_id: string; seq: number; author: string; body: string }): Promise<void> {
   if (post.author === OWNER) return;
-  if (!db.claimPreparation(env.DB, post.seq)) return;
+  if (!db.claimPreparation(env.DB, post.thread_id, post.seq)) return;
   try {
     const prepared = await prepareBody(yomilo, post.body, host(env));
-    db.savePrepared(env.DB, post.seq, JSON.stringify(prepared));
+    db.savePrepared(env.DB, post.thread_id, post.seq, JSON.stringify(prepared));
   } catch (error) {
-    log.error({ seq: post.seq, err: error }, "prepare failed");
+    log.error({ thread: post.thread_id, seq: post.seq, err: error }, "prepare failed");
   }
 }
 
 /** 画面へ返す投稿に、描画準備を添える。準備していない古い投稿は、少しずつここで準備する。 */
-export async function withPrepared<T extends { seq: number; author: string; body: string }>(env: PrepareEnv, posts: T[]): Promise<(T & { prepared: unknown })[]> {
-  let found = db.readPrepared(env.DB, posts.map((p) => p.seq));
+export async function withPrepared<T extends { thread_id: string; seq: number; author: string; body: string }>(env: PrepareEnv, posts: T[]): Promise<(T & { prepared: unknown })[]> {
+  const read = () => (posts[0] ? db.readPrepared(env.DB, posts[0].thread_id, posts.map((p) => p.seq)) : new Map<number, string | null>());
+  let found = read();
   const missing = posts.filter((p) => p.author !== OWNER && !found.has(p.seq)).slice(0, BACKFILL_PER_REQUEST);
   if (missing.length > 0) {
     for (const p of missing) await preparePost(env, p);
-    found = db.readPrepared(env.DB, posts.map((p) => p.seq));
+    found = read();
   }
   return posts.map((p) => {
     const prepared = found.get(p.seq);

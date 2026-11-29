@@ -1,3 +1,4 @@
+import { dateText } from "./format";
 import { awaitsReply } from "./overview";
 import type { ThreadSummary } from "./types";
 
@@ -16,11 +17,10 @@ export const PERIOD_LABEL: Record<Period, string> = { day: "今日", week: "1週
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** この時刻より後に更新されたものを残す。「今日」は、端末の暦で今日の0時から。 */
-function since(period: Period, now: number): number {
-  if (period === "all") return -Infinity;
-  if (period === "day") return new Date(now).setHours(0, 0, 0, 0);
-  return now - (period === "week" ? 7 : 30) * DAY;
+function within(period: Period, updated: number, now: number): boolean {
+  if (period === "all") return true;
+  if (period === "day") return dateText(updated) === dateText(now);
+  return updated > now - (period === "week" ? 7 : 30) * DAY;
 }
 
 export const isFiltering = (f: ThreadFilter) => f.waiting || f.participants.length > 0 || f.tags.length > 0 || f.period !== "all";
@@ -29,5 +29,5 @@ export function matchesFilter(thread: ThreadSummary, f: ThreadFilter, me: string
   if (f.waiting && !awaitsReply(thread, me)) return false;
   if (f.participants.length > 0 && !f.participants.some((id) => thread.authors.includes(id))) return false;
   if (f.tags.length > 0 && !f.tags.some((tag) => thread.tags.includes(tag))) return false;
-  return thread.updated_at > since(f.period, now);
+  return within(f.period, thread.updated_at, now);
 }

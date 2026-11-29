@@ -94,8 +94,6 @@
     /* 部品の下に落とす濃い影と、面の上の縁に入れる明るい線。厚みのある板に見せる。 */
     --pixel-ink: #0e0b17;
     --pixel-shine: #7786a3;
-    --pixel-leaf: #3e8948;
-    --pixel-leaf-light: #63c74d;
     --pixel-paper-edge: #b86f50;
     --pixel-ridge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='40' viewBox='0 0 128 40' shape-rendering='crispEdges'%3E%3Cpath fill='%23221d3a' d='M0 40V24h8v-4h8v-4h12v4h8v4h12v-8h8v-4h8v-4h8v4h8v8h12v4h8v-4h8v8h12v16z'/%3E%3Cpath fill='%23120f1c' d='M0 40V34h12v-2h10v2h14v-4h6v-6h4v6h6v4h16v-2h12v2h10v-6h4v-4h4v4h4v6h14v-2h12v8z'/%3E%3C/svg%3E");
     --pixel-stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180' shape-rendering='crispEdges'%3E%3Crect x='12' y='20' width='2' height='2' fill='%23ffffff' fill-opacity='0.7'/%3E%3Crect x='70' y='8' width='2' height='2' fill='%23c0cbdc' fill-opacity='0.5'/%3E%3Crect x='130' y='44' width='2' height='2' fill='%23ffffff' fill-opacity='0.6'/%3E%3Crect x='40' y='90' width='2' height='2' fill='%232ce8f5' fill-opacity='0.5'/%3E%3Crect x='100' y='120' width='2' height='2' fill='%23ffffff' fill-opacity='0.45'/%3E%3Crect x='160' y='150' width='2' height='2' fill='%23c0cbdc' fill-opacity='0.5'/%3E%3Crect x='20' y='160' width='2' height='2' fill='%23fee761' fill-opacity='0.5'/%3E%3Crect x='150' y='96' width='4' height='4' fill='%23ffffff' fill-opacity='0.25'/%3E%3C/svg%3E");
@@ -163,7 +161,7 @@
   }
 
   /* 題の文字は、濃い色を下に1つずらして重ね、板から浮かせる。細い字をふちどると潰れる。 */
-  [data-theme="pixel"] :is(.sidebar-title, .page-header-title, .dashboard-heading h2, .dashboard-count-label) {
+  [data-theme="pixel"] :is(.sidebar-title, .page-header-title) {
     font-family: var(--font-display);
     letter-spacing: 0.06em;
     text-shadow: 0 2px 0 var(--pixel-ink);
@@ -172,33 +170,6 @@
   [data-theme="pixel"] .sidebar-title {
     color: var(--color-accent);
     font-size: 1.75rem;
-  }
-
-  [data-theme="pixel"] .dashboard-heading h2 {
-    color: var(--color-accent-secondary);
-  }
-
-  /* 入口のタイルは厚みのあるボタンにし、開いているほうを草の緑で塗る。 */
-  [data-theme="pixel"] .dashboard-count[data-state="open"] {
-    --tile-tone: var(--color-text);
-
-    border-color: var(--pixel-leaf-light);
-    background: var(--pixel-leaf);
-  }
-
-  [data-theme="pixel"] .dashboard-count[data-state="closed"] {
-    --tile-tone: var(--color-text-secondary);
-
-    background: var(--color-button);
-  }
-
-  [data-theme="pixel"] .dashboard-count-chevron {
-    color: var(--color-text-secondary);
-  }
-
-  /* 一覧の行は点線で区切り、指すと地が明るくなって題が金色になる。 */
-  [data-theme="pixel"] .dashboard-card > :not(:first-child) {
-    border-top: 2px dotted var(--color-rule);
   }
 
   [data-theme="pixel"] .thread-row:is(:active, :focus-visible) .thread-row-title,
@@ -362,18 +333,18 @@
   }
 
   /* 面は厚みのある板にする。上の縁に明るい線を入れ、下に濃い影を落とす。 */
-  [data-theme="pixel"] :is(.dashboard-card, .settings-group-card, .composer, .segmented, .chat-closed, .theme-option) {
+  [data-theme="pixel"] :is(.settings-group-card, .composer, .segmented, .chat-closed, .theme-option) {
     box-shadow: inset 0 2px 0 color-mix(in srgb, var(--pixel-shine) 45%, transparent), 0 4px 0 var(--pixel-ink);
   }
 
   /* 押せる部品は、押すと影の分だけ沈む。 */
-  [data-theme="pixel"] :is(.header-button, .page-header-button, .dashboard-count, .composer-submit:not(:disabled), .thread-list-new, .scroll-to-bottom) {
+  [data-theme="pixel"] :is(.header-button, .page-header-button, .composer-submit:not(:disabled), .thread-list-new, .scroll-to-bottom) {
     box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 28%, transparent), 0 4px 0 var(--pixel-ink);
     backdrop-filter: none;
     transition: translate 80ms steps(2, end), box-shadow 80ms steps(2, end);
   }
 
-  [data-theme="pixel"] :is(.header-button, .page-header-button, .dashboard-count, .composer-submit, .thread-list-new, .scroll-to-bottom):active:not(:disabled) {
+  [data-theme="pixel"] :is(.header-button, .page-header-button, .composer-submit, .thread-list-new, .scroll-to-bottom):active:not(:disabled) {
     box-shadow: inset 0 2px 0 color-mix(in srgb, var(--color-text) 28%, transparent), 0 0 0 var(--pixel-ink);
     translate: 0 4px;
   }

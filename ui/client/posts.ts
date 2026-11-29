@@ -7,9 +7,10 @@ import { createAttachmentPreview } from "../components/AttachmentPreview";
 import { type Attachment, createAttachmentTile } from "../components/AttachmentTray";
 import { createFileNameLabel } from "../components/FileNameLabel";
 import { call } from "./api";
-import { attachmentId, attachmentInfo, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
-import { mentionPattern } from "./profiles";
-import type { Post } from "./types";
+import { attachmentId, attachmentInfo, attachmentName, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
+import { firstLine } from "../../shared/title";
+import { ownerName, scan, showOwnerAlias } from "./profiles";
+import type { Post, ThreadSummary } from "./types";
 
 /** 添付を上げ、本文に埋め込む行を返す。添付はスレッドに結び付かないので、スレッドを立てる最初の投稿より先にも上げられる。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
 export async function uploadAll(files: File[]): Promise<string[]> {
@@ -27,8 +28,6 @@ export async function uploadAll(files: File[]): Promise<string[]> {
 
 /** 本文の@呼びかけを目立たせる。コードとリンクの中は呼びかけとして扱わない。 */
 export function highlightMentions(root: HTMLElement): void {
-  const pattern = mentionPattern();
-  if (!pattern) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const targets: Text[] = [];
   while (walker.nextNode()) {
@@ -36,20 +35,28 @@ export function highlightMentions(root: HTMLElement): void {
     if (node.data.includes("@") && !node.parentElement?.closest("pre, code, a, .mention")) targets.push(node);
   }
   for (const node of targets) {
-    const parts: (string | Node)[] = [];
-    let last = 0;
-    for (const m of node.data.matchAll(pattern)) {
-      parts.push(node.data.slice(last, m.index));
-      const mention = document.createElement("span");
-      mention.className = "mention";
-      mention.textContent = m[0];
-      parts.push(mention);
-      last = m.index + m[0].length;
-    }
-    if (last === 0) continue;
-    parts.push(node.data.slice(last));
-    node.replaceWith(...parts);
+    const parts = mentionParts(node.data, "mention", true);
+    if (parts) node.replaceWith(...parts);
   }
+}
+
+export function mentionParts(text: string, className: string, showAlias: boolean): (string | Node)[] | null {
+  const found = scan(text);
+  const hits = [...found.mentions.map((m) => ({ ...m, unknown: false })), ...found.unknown.map((m) => ({ ...m, alias: false, unknown: true }))].sort((a, b) => a.start - b.start);
+  if (hits.length === 0) return null;
+  const parts: (string | Node)[] = [];
+  let last = 0;
+  for (const hit of hits) {
+    parts.push(text.slice(last, hit.start));
+    const mention = document.createElement("span");
+    mention.className = className;
+    if (hit.unknown) mention.dataset.unknown = "true";
+    mention.textContent = showAlias && hit.alias ? `@${ownerName()}` : text.slice(hit.start, hit.end);
+    parts.push(mention);
+    last = hit.end;
+  }
+  parts.push(text.slice(last));
+  return parts;
 }
 
 /** 所有者の吹き出しはMarkdownとして描かないが、URLだけは押せるリンクにする。 */
@@ -206,9 +213,10 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
     void attachmentUrl(id).then((u) => (el.src = u));
   }
   for (const a of div.querySelectorAll<HTMLAnchorElement>("a[href]")) {
-    const id = attachmentId(a.getAttribute("href"));
+    const href = a.getAttribute("href");
+    const id = attachmentId(href);
     if (id) {
-      const name = a.textContent?.trim() || "添付";
+      const name = attachmentName(href!) ?? (a.textContent?.trim() || "添付");
       a.removeAttribute("href");
       a.classList.add("attachment-link");
       a.tabIndex = 0;
@@ -274,7 +282,7 @@ function placePreviews(placements: Placement[]): void {
 
 // 一覧や検索の抜粋。Markdownの記号を出さず、画像は[画像]、表は値だけにする。
 export function plainText(md: string): string {
-  md = md
+  md = showOwnerAlias(md)
     .replace(/^::image\{.*\}[ \t]*$/gm, "[画像]")
     .replace(/^::video\{.*\}[ \t]*$/gm, "[動画]")
     .replace(/^::(url|tweet)-card\{.*\}[ \t]*$/gm, "[リンク]")
@@ -290,11 +298,8 @@ export function plainText(md: string): string {
 
 export const UNTITLED = "（まだ投稿がありません）";
 
-// スレッドは題を持たないので、最初の投稿の最初の行を題として見せる。
-export function titleOf(firstBody: string | null): string {
-  const line = firstBody
-    ?.split("\n")
-    .map((l) => l.trim())
-    .find((l) => l && !/^:{2,3}/.test(l));
+export function titleOf({ title, first_body }: Pick<ThreadSummary, "title" | "first_body">): string {
+  if (title) return title;
+  const line = firstLine(first_body);
   return (line && plainText(line)) || UNTITLED;
 }

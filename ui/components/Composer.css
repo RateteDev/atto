@@ -51,6 +51,11 @@
     color: var(--color-mention);
   }
 
+  .composer-mention[data-unknown] {
+    color: inherit;
+    opacity: 0.55;
+  }
+
   .composer-tools {
     display: flex;
     grid-column: 1;

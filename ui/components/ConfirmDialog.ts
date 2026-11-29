@@ -9,7 +9,8 @@ export type ConfirmRequest = {
   danger?: boolean;
   /** チェックボックスの文言。無ければ出さない。チェックを付けて実行すると、onConfirmにtrueで渡る。 */
   remember?: string;
-  onConfirm: (remembered: boolean) => void;
+  field?: { label: string; value: string; placeholder: string; maxLength: number };
+  onConfirm: (remembered: boolean, value: string) => void;
 };
 
 export type ConfirmDialog = {
@@ -44,6 +45,10 @@ export function createConfirmDialog(
   rememberCheckbox.type = "checkbox";
   const rememberLabel = document.createElement("span");
   remember.append(rememberCheckbox, rememberLabel);
+  const field = document.createElement("input");
+  field.type = "text";
+  field.className = "confirm-dialog-field";
+  field.enterKeyHint = "done";
   const actions = document.createElement("div");
   actions.className = "confirm-dialog-actions";
   const cancel = document.createElement("button");
@@ -54,7 +59,7 @@ export function createConfirmDialog(
   confirm.type = "button";
   confirm.className = "confirm-dialog-confirm pressable";
   actions.append(cancel, confirm);
-  body.append(title, message, remember, actions);
+  body.append(title, message, field, remember, actions);
   dialog.append(body);
   dialog.setAttribute("aria-labelledby", title.id);
 
@@ -64,8 +69,12 @@ export function createConfirmDialog(
   confirm.addEventListener("click", () => {
     const request = pending;
     const remembered = rememberCheckbox.checked;
+    const value = field.value;
     dialog.close();
-    request?.onConfirm(remembered);
+    request?.onConfirm(remembered, value);
+  });
+  field.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) confirm.click();
   });
   // 本体は余白ごと内側の要素が覆うため、dialog自体に届く押下は外側の幕である。
   dialog.addEventListener("click", (event) => {
@@ -87,7 +96,13 @@ export function createConfirmDialog(
       remember.hidden = request.remember === undefined;
       rememberCheckbox.checked = false;
       rememberLabel.textContent = request.remember ?? "";
+      field.hidden = request.field === undefined;
+      field.value = request.field?.value ?? "";
+      field.placeholder = request.field?.placeholder ?? "";
+      field.setAttribute("aria-label", request.field?.label ?? "");
+      if (request.field) field.maxLength = request.field.maxLength;
       if (!dialog.open) dialog.showModal();
+      if (request.field) field.focus();
       onVisibilityChange();
     },
     close: () => dialog.close(),

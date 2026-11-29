@@ -4,6 +4,7 @@
 import type { Database } from "bun:sqlite";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sha256 } from "../shared/access-key";
+import { OWNER_ALIAS } from "../shared/mentions";
 import { MAX_NAME_LENGTH, NAME_HEADER } from "../shared/profile";
 import * as db from "./db";
 import type { Hub } from "./hub";
@@ -90,6 +91,7 @@ export function participantOf(env: AuthEnv, session: Session, request: Request):
     throw new HttpError(400, `${NAME_HEADER} must be percent-encoded UTF-8`);
   }
   const name = cleanName(decoded);
+  if (name.toLowerCase() === OWNER_ALIAS) throw new HttpError(409, `"${OWNER_ALIAS}" is reserved for mentioning the owner; connect with another name`);
   const holder = db.participantNamed(env.DB, name);
   if (holder?.kind === "owner") throw new HttpError(409, `name is already used by the owner: ${holder.name}`);
   if (holder) return holder;

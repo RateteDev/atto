@@ -28,7 +28,7 @@ export type Sidebar = {
   setCurrent: (place: SidebarPlace | null) => void;
 };
 
-export type SidebarPlace = "home" | "list" | "search" | "theme" | "settings";
+export type SidebarPlace = "list" | "search" | "theme" | "settings";
 
 /** 指の下に、横へ送れる要素や、横の動きを自分で使う要素があるか。 */
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
@@ -53,11 +53,7 @@ function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
   return false;
 }
 
-/**
- * 画面を移る行だけを置く。スレッドはホームと一覧で選び、サイドバーには並べない。
- */
 export function createSidebar(callbacks: {
-  onDashboard: () => void;
   onList: () => void;
   onSearch: () => void;
   onSettings: () => void;
@@ -97,7 +93,6 @@ export function createSidebar(callbacks: {
     return row;
   };
   places.append(
-    place("home", "home", "ホーム", callbacks.onDashboard),
     place("list", "list", "一覧", callbacks.onList),
     place("search", "search", "検索", callbacks.onSearch),
   );

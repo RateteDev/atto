@@ -1,13 +1,18 @@
-const pad = (n: number) => String(n).padStart(2, "0");
+import { zonedParts } from "../../shared/time";
+
+let timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** 年月日。月と日を0で埋め、どの行でも同じ幅にして並べたときの見える長さをそろえる。 */
 export function dateText(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+  const p = zonedParts(ms, timeZone);
+  return `${p.year}/${p.month}/${p.day}`;
 }
 
 /** 時刻まで含めた日時。相対の書き方では隠れる正確な日時を、PCで時刻に重ねたときに見せる。 */
-export const dateTimeText = (ms: number) => `${dateText(ms)} ${new Date(ms).getHours()}:${pad(new Date(ms).getMinutes())}`;
+export const dateTimeText = (ms: number) => {
+  const p = zonedParts(ms, timeZone);
+  return `${dateText(ms)} ${Number(p.hour)}:${p.minute}`;
+};
 
 /**
  * 画面の時刻はこの書き方にそろえる。24時間未満はどれくらい前か、それより前は年月日で示す。
@@ -34,10 +39,20 @@ export function createRelativeTime(ms: number, className = ""): HTMLTimeElement 
   return time;
 }
 
-setInterval(() => {
+function refreshTimes(): void {
   const now = Date.now();
   for (const time of document.querySelectorAll<HTMLTimeElement>("time[data-relative]")) {
-    const text = relativeTime(Number(time.dataset.relative), now);
+    const ms = Number(time.dataset.relative);
+    const text = relativeTime(ms, now);
     if (time.textContent !== text) time.textContent = text;
+    time.title = dateTimeText(ms);
   }
-}, 60_000);
+}
+
+export function setTimeZone(next: string): void {
+  if (next === timeZone) return;
+  timeZone = next;
+  refreshTimes();
+}
+
+setInterval(refreshTimes, 60_000);

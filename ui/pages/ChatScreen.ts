@@ -1,3 +1,5 @@
+import type { Cursor } from "../../shared/paging";
+import { MAX_TITLE_LENGTH } from "../../shared/title";
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, HttpError, postJson } from "../client/api";
 import { onFrame, onSync } from "../client/feed";
@@ -5,11 +7,11 @@ import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
-import { joinHumanBody, splitHumanBody, uploadAll } from "../client/posts";
-import { knowsProfile, loadProfiles, sameMentions } from "../client/profiles";
+import { joinHumanBody, splitHumanBody, titleOf, uploadAll } from "../client/posts";
+import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
-import type { Me, Post, Read, Thread, ThreadState, ThreadSummary } from "../client/types";
+import type { Me, Post, Read, Thread, ThreadPage, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
 import { type ChatHeaderView, createChatHeader } from "../components/ChatHeader";
 import { createComposer, type Draft, EditRefused } from "../components/Composer";
@@ -21,7 +23,6 @@ import { createFigureViewer } from "../components/FigureViewer";
 import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar } from "../components/Sidebar";
-import { createDashboardPage } from "./DashboardPage";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
 import { createThemePage } from "./ThemePage";
 import { createThreadFilterPage } from "./ThreadFilterPage";
@@ -34,6 +35,18 @@ const MENTION_CHANGED = "編集では@呼びかけを変えられません。\n�
 const ALREADY_READ = "相手が読んだので直せません。\n訂正は新しい投稿で送ってください。";
 /** コピーできた印を見せてから、メニューを閉じるまでの時間。 */
 const COPY_SETTLE_MILLISECONDS = 700;
+const EDGE_PIXELS = 600;
+
+type Open = { id: string; state: ThreadState; title: string | null; hasOlder: boolean; hasNewer: boolean; loadingOlder: boolean; loadingNewer: boolean };
+
+function fetchPage(id: string, cursor: Cursor = {}): Promise<ThreadPage> {
+  const query = new URLSearchParams(Object.entries(cursor).map(([key, value]) => [key, String(value)]));
+  return call<ThreadPage>(`/api/threads/${id}?${query}`);
+}
+
+async function ensureProfiles(posts: readonly Post[]): Promise<void> {
+  if (posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
+}
 
 export type ChatScreen = {
   element: HTMLElement;
@@ -42,10 +55,6 @@ export type ChatScreen = {
   dispose: () => void;
 };
 
-/**
- * Meplyの会話の画面と同じ作りの、スレッドの画面。起動するとダッシュボードを開く。
- * ダッシュボード・一覧・新しいスレッド・スレッドは見出しとサイドバーを共有して切り替え、検索と設定はいまの画面の上に重ねて開く。
- */
 export function createChatScreen(me: Me): ChatScreen {
   const screen = document.createElement("main");
   screen.className = "chat-screen";
@@ -53,7 +62,7 @@ export function createChatScreen(me: Me): ChatScreen {
 
   let summaries: ThreadSummary[] = [];
   /** 開いているスレッド。スレッドの画面のほかではnull。 */
-  let open: { id: string; state: ThreadState } | null = null;
+  let open: Open | null = null;
   let filter: ThreadFilter = NO_FILTER;
   let page: { element: HTMLElement; settings?: SettingsPage; leave?: () => void } | null = null;
 
@@ -89,8 +98,28 @@ export function createChatScreen(me: Me): ChatScreen {
     }
   }
 
+  async function rename(id: string, title: string): Promise<void> {
+    try {
+      await call<Thread>(`/api/threads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+    } catch (e) {
+      showError(e);
+    }
+  }
+  function askName(): void {
+    const target = open;
+    if (!target) return;
+    const summary = summaries.find((t) => t.id === target.id);
+    confirm.open({
+      title: "スレッドの名前",
+      message: "空にすると最初の投稿の1行目を表示します。",
+      action: "保存",
+      danger: false,
+      field: { label: "スレッドの名前", value: target.title ?? "", placeholder: summary ? titleOf({ ...summary, title: null }) : "", maxLength: MAX_TITLE_LENGTH },
+      onConfirm: (_, value) => void rename(target.id, value),
+    });
+  }
+
   const sidebar = createSidebar({
-    onDashboard: () => go({ view: "dashboard" }),
     onList: () => go({ view: "list", state: "open" }),
     onSearch: openSearch,
     onSettings: openSettings,
@@ -103,11 +132,7 @@ export function createChatScreen(me: Me): ChatScreen {
     onSetState: (state) => {
       if (open) void setState(open.id, state);
     },
-    onSearch: openSearch,
-  });
-  const dashboard = createDashboardPage(me.id, {
-    onOpenThread: (id) => go({ view: "thread", id }),
-    onOpenList: (state) => go({ view: "list", state }),
+    onRename: askName,
   });
   const list = createThreadListPage(me.id, {
     onOpenThread: (id, seq) => go({ view: "thread", id, ...(seq ? { seq } : {}) }),
@@ -116,12 +141,11 @@ export function createChatScreen(me: Me): ChatScreen {
     onNewThread: () => go({ view: "new" }),
     onChangeFilter: setFilter,
   });
-  /** ダッシュボードと一覧を描く欄。見出しの下からスクロールする。 */
   const board = document.createElement("div");
   board.className = "chat-board";
   let listState: ThreadState = "open";
+  board.append(list.element);
   function renderBoard(): void {
-    if (view === "dashboard") dashboard.render(summaries);
     if (view === "list") list.render(summaries, listState, filter);
   }
   function setFilter(next: ThreadFilter): void {
@@ -181,7 +205,7 @@ export function createChatScreen(me: Me): ChatScreen {
           if (e instanceof HttpError && e.status === 422) throw new EditRefused(MENTION_CHANGED);
           if (e instanceof HttpError && e.status === 409) {
             // 保存と読まれるのが重なったときは読まれたほうが勝つ。読んだ記録を読み直し、編集のボタンを消す。
-            showReads(await call<Read[]>(`/api/threads/${post.thread_id}/reads`));
+            if (open) await refreshReads(open);
             if (conversation.isRead(post.seq)) throw new EditRefused(ALREADY_READ, true);
           }
           showError(e);
@@ -208,7 +232,8 @@ export function createChatScreen(me: Me): ChatScreen {
       const embeds = await uploadAll(files);
       const body = [text, ...embeds].filter(Boolean).join("\n\n");
       if (target) {
-        conversation.append([await postJson<Post>(`/api/threads/${target.id}/posts`, { body })], true);
+        const post = await postJson<Post>(`/api/threads/${target.id}/posts`, { body });
+        void enqueue((current) => showSent(current, post)).catch(showError);
       } else {
         const { thread } = await postJson<{ thread: Thread }>("/api/threads", { body });
         go({ view: "thread", id: thread.id }, { replace: true });
@@ -224,7 +249,10 @@ export function createChatScreen(me: Me): ChatScreen {
   const closed = document.createElement("p");
   closed.className = "chat-closed";
   closed.textContent = "閉じたスレッドです";
-  const toBottom = createScrollToBottom(conversation.element);
+  const toBottom = createScrollToBottom(conversation.element, {
+    exists: () => open?.hasNewer === true,
+    jump: () => void enqueue(showLatest).catch(showError),
+  });
   const footer = document.createElement("div");
   footer.className = "chat-footer";
   footer.append(notice, toBottom.element, composer.element, closed);
@@ -253,10 +281,9 @@ export function createChatScreen(me: Me): ChatScreen {
     if (next === view) return;
     view = next;
     header.setView(next);
-    sidebar.setCurrent(next === "dashboard" ? "home" : next === "list" ? "list" : null);
-    const onBoard = next === "dashboard" || next === "list";
+    sidebar.setCurrent(next === "list" ? "list" : null);
+    const onBoard = next === "list";
     board.hidden = !onBoard;
-    if (onBoard) board.replaceChildren(next === "dashboard" ? dashboard.element : list.element);
     conversation.element.hidden = next !== "thread";
     empty.hidden = next !== "new";
     footer.hidden = onBoard;
@@ -301,10 +328,16 @@ export function createChatScreen(me: Me): ChatScreen {
       return;
     }
     try {
-      const { thread, posts, reads } = await call<{ thread: Thread; posts: Post[]; reads: Read[] }>(`/api/threads/${route.id}`);
+      const [older, latest] = await Promise.all([
+        route.seq ? fetchPage(route.id, { before: route.seq }) : null,
+        fetchPage(route.id, route.seq ? { after: route.seq - 1 } : {}),
+      ]);
+      const posts = [...(older?.posts ?? []), ...latest.posts];
+      await ensureProfiles(posts);
+      const reads = await call<Read[]>(`/api/threads/${route.id}/reads?from=${posts[0]?.seq ?? 1}`);
       if (ticket !== loading) return;
-      if (posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
-      open = { id: thread.id, state: thread.state };
+      const { thread } = latest;
+      open = { id: thread.id, state: thread.state, title: thread.title, hasOlder: (older ?? latest).has_older, hasNewer: latest.has_newer, loadingOlder: false, loadingNewer: false };
       setView("thread");
       showState(thread.state);
       showTags(thread.tags, thread.state);
@@ -312,12 +345,96 @@ export function createChatScreen(me: Me): ChatScreen {
       conversation.append(posts, false);
       showReads(reads);
       conversation.reveal(route.seq);
+      toBottom.refresh();
+      fillEdges();
+      void catchUp().catch(showError);
     } catch (e) {
       if (ticket === loading) showError(e);
     } finally {
       if (ticket === loading) screen.dataset.loading = "false";
     }
   }
+
+  let queue: Promise<unknown> = Promise.resolve();
+  function enqueue(job: (target: Open) => Promise<void>): Promise<void> {
+    const target = open;
+    const run = queue.then(() => (target && open === target ? job(target) : undefined));
+    queue = run.catch(() => {});
+    return run;
+  }
+
+  async function refreshReads(target: Open): Promise<void> {
+    const reads = await call<Read[]>(`/api/threads/${target.id}/reads?from=${conversation.first() || 1}`);
+    if (open === target) showReads(reads);
+  }
+
+  async function showLatest(target: Open): Promise<void> {
+    const page = await fetchPage(target.id);
+    await ensureProfiles(page.posts);
+    if (open !== target) return;
+    conversation.clear();
+    conversation.append(page.posts, false);
+    target.hasOlder = page.has_older;
+    target.hasNewer = page.has_newer;
+    conversation.reveal();
+    toBottom.refresh();
+    await refreshReads(target);
+  }
+
+  async function showSent(target: Open, post: Post): Promise<void> {
+    if (!target.hasNewer && post.seq > conversation.last() + 1) await appendNewer(target);
+    if (open !== target) return;
+    if (target.hasNewer) await showLatest(target);
+    else conversation.append([post], true);
+    conversation.reveal();
+  }
+
+  function loadOlder(): void {
+    const target = open;
+    if (!target?.hasOlder || target.loadingOlder) return;
+    target.loadingOlder = true;
+    void enqueue(async () => {
+      const page = await fetchPage(target.id, { before: conversation.first() });
+      await ensureProfiles(page.posts);
+      if (open !== target) return;
+      conversation.prepend(page.posts);
+      target.hasOlder = page.has_older;
+      await refreshReads(target);
+    })
+      .finally(() => (target.loadingOlder = false))
+      .then(fillEdges, showError);
+  }
+
+  async function appendNewer(target: Open): Promise<void> {
+    const page = await fetchPage(target.id, { after: conversation.last() });
+    await ensureProfiles(page.posts);
+    if (open !== target) return;
+    target.hasNewer = page.has_newer;
+    if (page.posts.length === 0) return;
+    const stick = conversation.nearBottom();
+    conversation.append(page.posts, stick);
+    if (!stick) toBottom.notify();
+    toBottom.refresh();
+    if (page.posts.some((p) => p.author !== me.id && mentions(p.body, me.id))) haptic("tick");
+    await refreshReads(target);
+  }
+
+  function loadNewer(): void {
+    const target = open;
+    if (!target?.hasNewer || target.loadingNewer) return;
+    target.loadingNewer = true;
+    void enqueue(appendNewer)
+      .finally(() => (target.loadingNewer = false))
+      .then(fillEdges, showError);
+  }
+
+  function fillEdges(): void {
+    if (view !== "thread" || !open) return;
+    const { scrollTop, scrollHeight, clientHeight } = conversation.element;
+    if (scrollTop < EDGE_PIXELS) loadOlder();
+    if (scrollHeight - scrollTop - clientHeight < EDGE_PIXELS) loadNewer();
+  }
+  conversation.element.addEventListener("scroll", fillEdges, { passive: true });
 
   /**
    * 検索と設定は、いまの画面の上に重ねて開く。開いている間、下の画面は操作できない。
@@ -382,44 +499,53 @@ export function createChatScreen(me: Me): ChatScreen {
     // エージェントがタグを直したり、ほかの端末でスレッドを閉じたりしたら、開いているスレッドにも映す。
     const current = open && summaries.find((t) => t.id === open!.id);
     if (current) {
+      open!.title = current.title;
       showTags(current.tags, current.state);
       if (current.state !== open!.state) showState(current.state);
     }
     renderBoard();
-    const arrived = arrivalIn(summaries);
-    if (arrived) announce(arrived);
+    const arrived = await arrivalIn(summaries);
+    if (arrived) announce(arrived.thread, arrived.post);
   }
 
-  /**
-   * 読み直した一覧を前の一覧と比べ、ほかの参加者の発言が増えたスレッドのうち、いちばん新しいものを返す。
-   * 届いた出来事からでなく一覧の差から求めるので、アプリを背面に置いていた間に届いた発言も、戻ったときに同じように見つかる。
-   */
   let lastSeqs: Map<string, number> | null = null;
-  function arrivalIn(threads: readonly ThreadSummary[]): ThreadSummary | null {
+  async function arrivalIn(threads: readonly ThreadSummary[]): Promise<{ thread: ThreadSummary; post: Post } | null> {
     const before = lastSeqs;
     lastSeqs = new Map(threads.map((t) => [t.id, t.last_seq ?? 0]));
     if (!before) return null;
-    let newest: ThreadSummary | null = null;
-    for (const t of threads) {
-      if (t.last_author === null || t.last_author === me.id || (t.last_seq ?? 0) <= (before.get(t.id) ?? 0)) continue;
-      if (!newest || t.last_seq! > newest.last_seq!) newest = t;
+    let newest: { thread: ThreadSummary; post: Post } | null = null;
+    try {
+      for (const thread of threads) {
+        let after = before.get(thread.id) ?? 0;
+        while (after < (thread.last_seq ?? 0)) {
+          const { posts } = await fetchPage(thread.id, { after });
+          if (posts.length === 0) break;
+          await ensureProfiles(posts);
+          for (const post of posts) {
+            if (post.author !== me.id && mentions(post.body, me.id) && (!newest || post.created_at > newest.post.created_at)) newest = { thread, post };
+          }
+          after = posts.at(-1)!.seq;
+        }
+      }
+    } catch (e) {
+      lastSeqs = before;
+      throw e;
     }
     return newest;
   }
 
-  /** ほかの参加者の発言が届いたことを、画面の上から降りてくる行で知らせる。見ているスレッドの発言は、投稿の並びに出るので知らせない。 */
   const tabTitle = document.title;
-  function announce(thread: ThreadSummary): void {
+  function announce(thread: ThreadSummary, post: Post): void {
     const hidden = document.visibilityState === "hidden";
-    if (open?.id === thread.id && !page && !hidden) return;
+    if (open?.id === thread.id && !open.hasNewer && !page && !hidden) return;
     // PCのブラウザで別のタブを見ている間は、タブの題に印を付け、戻るまで残す。
     if (hidden) document.title = `● ${tabTitle}`;
     haptic("tick");
-    banner.show(thread, () => {
+    banner.show(thread, post, () => {
       removePage(false);
       closeOpenSheets();
       if (sidebar.isOpen()) sidebar.close();
-      go({ view: "thread", id: thread.id, ...(thread.last_seq ? { seq: thread.last_seq } : {}) });
+      go({ view: "thread", id: thread.id, seq: post.seq });
     });
   }
   const clearTabMark = () => {
@@ -428,20 +554,12 @@ export function createChatScreen(me: Me): ChatScreen {
   document.addEventListener("visibilitychange", clearTabMark);
 
   /** 開いているスレッドの、まだ出していない投稿を読んで末尾へ足す。末尾を見ていなければ、末尾へ送るボタンに点を付ける。 */
-  async function catchUp(): Promise<void> {
-    if (!open) return;
-    const id = open.id;
-    const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${conversation.last()}`);
-    if (open?.id !== id) return;
-    // 開いた後に初めて繋いだエージェントの投稿は、名前とアイコンを読み直してから描く。
-    if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
-    if (open?.id !== id) return;
-    const fresh = r.posts.filter((p) => p.seq > conversation.last());
-    if (fresh.length === 0) return;
-    const stick = conversation.nearBottom();
-    conversation.append(fresh, stick);
-    if (!stick) toBottom.notify();
-    if (fresh.some((p) => p.author !== me.id)) haptic("tick");
+  function catchUp(): Promise<void> {
+    return enqueue(async (target) => {
+      if (target.hasNewer) return toBottom.notify();
+      await appendNewer(target);
+      fillEdges();
+    });
   }
   const scheduleRefresh = () => {
     window.clearTimeout(refreshTimer);
@@ -455,12 +573,8 @@ export function createChatScreen(me: Me): ChatScreen {
       const post = await call<Post>(`/api/threads/${id}/posts/${f.seq}`);
       if (open?.id === id) conversation.update(post);
     }
-    if (f.type === "read" && open && f.thread_id === open.id) {
-      const id = open.id;
-      const reads = await call<Read[]>(`/api/threads/${id}/reads`);
-      if (open?.id === id) showReads(reads);
-    }
-    if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) await catchUp();
+    if (f.type === "read" && open && f.thread_id === open.id) await refreshReads(open);
+    if (f.type === "post" && open && f.thread_id === open.id && f.seq > conversation.last()) await catchUp().catch(showError);
     if (f.type === "thread" && open && f.id === open.id) showState(f.state as ThreadState);
   });
   // 出来事を取りこぼしたかもしれないとき（背面から戻った・繋ぎ直した）は、出来事を待たずに読み直す。
@@ -469,11 +583,7 @@ export function createChatScreen(me: Me): ChatScreen {
     const quiet = (e: unknown) => console.warn("resync failed", e);
     refreshThreads().catch(quiet);
     catchUp().catch(quiet);
-    const id = open?.id;
-    if (id)
-      call<Read[]>(`/api/threads/${id}/reads`)
-        .then((reads) => open?.id === id && showReads(reads))
-        .catch(quiet);
+    if (open) refreshReads(open).catch(quiet);
   });
 
   sidebar.bindSwipe(screen, () => !page && !hasOpenSheet() && !confirm.isOpen() && !viewer.isOpen() && !documentViewer.isOpen());

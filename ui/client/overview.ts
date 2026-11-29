@@ -15,10 +15,9 @@ function excerptOf(thread: ThreadSummary): string {
   return plainText(lines.slice(first + 1).join("\n"));
 }
 
-/** 一覧のAPIが返す要約を、ダッシュボードと一覧の行に描く形へ直す。 */
 export function rowDataOf(thread: ThreadSummary): ThreadRowData {
   return {
-    title: titleOf(thread.first_body),
+    title: titleOf(thread),
     last:
       thread.last_author === null
         ? null
@@ -49,14 +48,16 @@ function snippetOf(body: string, query: string): Node {
   return fragment;
 }
 
-/** 検索で当たったスレッドの行。2行目と顔と時刻は、最後の投稿の代わりに当たった投稿のものにする。 */
-export function hitRowDataOf(thread: ThreadSummary, hit: Post, query: string): ThreadRowData {
+export function postRowDataOf(thread: ThreadSummary, post: Post, excerpt: string | Node = plainText(post.body)): ThreadRowData {
   return {
-    title: titleOf(thread.first_body),
-    last: { name: isHuman(hit.author) ? null : displayName(hit.author), avatar: createAvatar(hit.author), excerpt: snippetOf(hit.body, query) },
-    updated: hit.created_at,
+    title: titleOf(thread),
+    last: { name: isHuman(post.author) ? null : displayName(post.author), avatar: createAvatar(post.author), excerpt },
+    updated: post.created_at,
   };
 }
+
+/** 検索で当たったスレッドの行。2行目と顔と時刻は、最後の投稿の代わりに当たった投稿のものにする。 */
+export const hitRowDataOf = (thread: ThreadSummary, hit: Post, query: string): ThreadRowData => postRowDataOf(thread, hit, snippetOf(hit.body, query));
 
 /**
  * 所有者の返事を待っているスレッド。エージェントは@名前で呼ばれたときだけ起きるので、

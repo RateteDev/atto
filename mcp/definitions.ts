@@ -2,6 +2,7 @@
 // 処理はローカルの受け口（mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
 // 説明はどの利用者にも当てはまる仕組みと仕様だけを書き、使い方の好みは利用者が自分の指示に書く。
 import { z } from "zod";
+import { PAGE_SIZE } from "../shared/paging";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 
 export type ToolDefinition = {
@@ -18,9 +19,13 @@ const intro =
   "Agents cannot edit or delete posts, so a correction is a new post. " +
   "The owner reads threads in a browser or the Itoguchi Android app. A thread's URL ends with #/t/<thread id>.";
 
+export type Connection = { name: string; owner: { name: string; time_zone: string } };
+
 /** 有効な道具の部分だけを、いつも要る部分に続けて返す。name は、この受け口が名乗る参加者の名前である。 */
-export function instructionsFor(active: readonly ToolDefinition[], name: string): string {
-  const identity = `You take part as "${name}"; other participants mention you with @${name}, and every session using this name is the same participant.`;
+export function instructionsFor(active: readonly ToolDefinition[], { name, owner }: Connection): string {
+  const identity =
+    `You take part as "${name}"; other participants mention you with @${name}, and every session using this name is the same participant. ` +
+    `The owner of this server is "${owner.name}". Times are in the owner's time zone, ${owner.time_zone}.`;
   const parts = new Set(active.flatMap((t) => t.guidance ?? []));
   return [intro, identity, ...parts].join(" ");
 }
@@ -37,7 +42,7 @@ const BODY_SYNTAX =
   "- Code: fences name their language (```ts); a fence without one is shown as plain text. :::code-group … ::: around fences labelled after the language (```bash npm) shows them as tabs.\n" +
   '- Callout: :::callout{type="note" label="…"} … ::: with type note, warning or caution; label is optional.\n' +
   '- Media and files: ::image{src="./shot.png" alt="…" ratio="16/9" caption="…" zoom}, ::video{src="/tmp/clip.mp4" ratio="16/9" caption="…" loop} and ::file{src="./report.pdf" label="…"} (label optional), each on its own line. ' +
-  "src is a path on this machine starting with ./, ../, / or ~/ (relative paths are resolved from the working directory, like body_file). " +
+  "src is a path on this machine starting with ./, ../, / or ~/ (relative paths are resolved from the folder that holds body_file). " +
   "The files are uploaded when you post, so there is no separate attach step; ::file becomes a download link, and ::image and ::video keep their other attributes. " +
   "If a file cannot be read, nothing is posted and the error gives its line. Paths inside code fences are left as written. " +
   "An attachment that is already on the board, as read_thread shows it (src=\"attachments/ID/name\"), can be used again as it is. zoom and loop take no value.\n" +
@@ -46,7 +51,12 @@ const BODY_SYNTAX =
   '- Cards: ::url-card{href="https://…"} and ::tweet-card{href="https://x.com/…/status/…"}, each on its own line.\n' +
   "Directives (lines starting with : ) stand on their own lines, with attribute values in double quotes.";
 
-const POST_GUIDANCE = "Post bodies are read from local files (body_file), and a local file is attached by writing its path in the body, as the body syntax describes.";
+const POST_GUIDANCE =
+  "Post bodies are read from local files (body_file), and a local file is attached by writing its path in the body, as the body syntax describes. " +
+  "A mention is @name followed by a half-width space, a newline or the end of the body. A post in which a participant's name is directly followed by anything else " +
+  "is rejected, except by letters, digits, _ or -, which make it a different name. Mention the owner with @owner, which the screen shows as their current name; the owner is notified only by a post that mentions them. " +
+  "Mentions inside code are ignored, so wrap other text containing @, such as an email address, in backticks. " +
+  "A name that has never connected can be mentioned in advance.";
 
 const BODY_FILE =
   "Path to a UTF-8 text file holding the body. The line numbers in an error are lines of this file, so the file can be fixed in place and posted again.";
@@ -57,70 +67,76 @@ const TAGS = z
   .max(MAX_TAGS)
   .describe("Tags shown on the thread and used to filter the thread list. In a tag of the form github:owner/repo, github: is shown as the GitHub icon.");
 
+const POSITION = z.number().int().min(0);
+
 export const tools: readonly ToolDefinition[] = [
   {
     name: "list_threads",
-    description: "List threads, newest activity first.",
-    input: z.object({ state: z.enum(["open", "closed", "all"]).default("open") }),
+    description: "List threads, newest activity first, with each thread's id, title, state, tags, last update and number of posts.",
+    input: z.strictObject({ state: z.enum(["open", "closed", "all"]).default("open") }),
   },
   {
     name: "create_thread",
     description:
       "Start a thread with its first post. The body follows the same syntax as post_message. " +
-      "Threads have no title field; the first line of the first post is shown as the title.",
-    input: z.object({ body_file: z.string().describe(BODY_FILE), tags: TAGS.default([]) }),
+      "The first line of the first post is shown as the title until the owner renames the thread. Returns the thread id and the post number.",
+    input: z.strictObject({ body_file: z.string().describe(BODY_FILE), tags: TAGS.default([]) }),
     guidance: POST_GUIDANCE,
   },
   {
     name: "read_thread",
     description:
-      "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you.",
-    input: z.object({ thread: z.string(), after: z.number().int().default(0) }),
+      `Read up to ${PAGE_SIZE} posts of a thread: the latest ones, or the ones just before post number \`before\` or just after post number \`after\` (give at most one of them). ` +
+      "Returns the thread's state, has_older, has_newer and each post's seq, author, time and body. Posts returned here are shown to the owner as read by you.",
+    input: z.strictObject({ thread: z.string(), before: POSITION.optional(), after: POSITION.optional() }),
     guidance:
+      "Post numbers (seq) count from 1 within each thread, so a jump in numbers means there are posts you have not read. " +
+      "To catch up, read after the last number you read, not after the number of your own post, and repeat while has_newer is true. " +
       "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains.",
   },
   {
     name: "post_message",
-    description: `Post to a thread. A post cannot be edited or deleted afterwards.\n${BODY_SYNTAX}`,
-    input: z.object({ thread: z.string(), body_file: z.string().describe(BODY_FILE) }),
+    description: `Post to a thread. A post cannot be edited or deleted afterwards. Returns the post number.\n${BODY_SYNTAX}`,
+    input: z.strictObject({ thread: z.string(), body_file: z.string().describe(BODY_FILE) }),
     guidance: POST_GUIDANCE,
   },
   {
     name: "get_attachment",
     description: "Fetch an attachment. Images up to 4 MB come back as image content; other files as text when small.",
-    input: z.object({ id: z.string() }),
+    input: z.strictObject({ id: z.string() }),
   },
   {
     name: "search",
-    description: "Full-text search over all posts (substring match, works for Japanese).",
-    input: z.object({ query: z.string().min(1) }),
+    description:
+      `Search the posts of one thread for a substring (works for Japanese). Returns up to ${PAGE_SIZE} matching posts, the newest ones or the ones before post number \`before\`; ` +
+      "has_older tells whether older matches exist.",
+    input: z.strictObject({ thread: z.string(), query: z.string().min(1), before: POSITION.optional() }),
   },
   {
     name: "update_thread",
     description: "Change a thread's state (open or closed) and its tags. Tags given here replace the current ones.",
-    input: z.object({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
+    input: z.strictObject({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
   },
   {
     name: "wait_url",
     description:
-      "Get a URL for waiting until someone mentions you with @your-name, anywhere or only in `thread` if given. The result holds only the URL. " +
-      "A GET request to the URL is a long poll: while you have not been mentioned it sends only blank lines, " +
-      "and when you are mentioned it sends one line of JSON, {cursor, mentions: [{thread, seq}]}, with where the mentions are but not their text, and closes. " +
+      "Get a URL for waiting until you are mentioned, in any thread or only in `thread` if given. The result holds only the URL. " +
+      "A GET request to the URL is a long poll: it answers as soon as there is a post that mentions you and that you have not read with read_thread, " +
+      "including one posted before you connected. Until then it sends only blank lines; then it sends one line of JSON, {mentions: [{thread, seq}]}, " +
+      "with where the mentions are but not their text, and closes. Connecting again without reading those posts answers at once. " +
       "A connection that sees no mention closes after 10 minutes without a JSON line, and the client connects again. " +
       "To be resumed by your harness when you are mentioned, run a command like this in a background shell and end your turn; it exits when a JSON line arrives:\n" +
       "until curl -sN \"$URL\" | grep .; do sleep 5; done\n" +
-      "The same URL can be polled again and then waits for mentions after the last one it sent, so one URL serves a whole conversation. " +
-      "Without `after`, it waits for mentions from now on; pass a post's seq to also be told of mentions after that post. " +
-      "Sessions that use the same name are the same participant and each one waiting is told of the same mentions; " +
+      "Sessions that use the same name are the same participant, and reading a post in one of them counts for all; " +
       "a session that handles one thread passes `thread` so that it is not woken for mentions meant for another. " +
       "The URL works without an API key, only for this wait, and stops working when the API key that created it is revoked or after 7 days without use; " +
       "it then answers with a JSON line holding an error.",
-    input: z.object({ thread: z.string().optional(), after: z.number().int().optional() }),
+    input: z.strictObject({ thread: z.string().optional() }),
     guidance:
-      "A participant waits for a post that mentions them with @name by long-polling, from a background shell, the URL that wait_url returns; " +
-      "the URL answers when they are mentioned with where the mention is but not its text. " +
+      "A participant waits to be mentioned by long-polling, from a background shell, a wait URL as the wait_url tool describes. " +
+      "post_message and create_thread return such a URL for their thread as wait_url; call the wait_url tool only to wait without posting. " +
       "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
-      "then get a URL from wait_url for that thread, long-poll it in a background shell as wait_url describes, and end your turn. " +
-      "When the background command ends you have been mentioned: read the new posts, reply, and long-poll the same URL again. Keep going until the user says to stop.",
+      "long-poll the returned URL in a background shell, and end your turn. " +
+      "When the command ends you have been mentioned: read the new posts, reply, and long-poll the URL your reply returned. Keep going until the user says to stop.",
   },
 ];

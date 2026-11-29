@@ -89,7 +89,7 @@ export function createThreadListPage(me: string, callbacks: {
     const rows = threads.filter((t) => t.state === state && matchesFilter(t, filter, me, now) && (!hits || hits.has(t.id)));
     if (hits) {
       const found = hits;
-      rows.sort((a, b) => found.get(b.id)!.seq - found.get(a.id)!.seq);
+      rows.sort((a, b) => found.get(b.id)!.created_at - found.get(a.id)!.created_at);
     } else rows.sort(byUpdated);
     group.setRows(
       rows.map((t) => {

@@ -42,9 +42,12 @@
     font-size: 0.8125rem;
   }
 
-  /* 所有者の投稿は吹き出しに合わせて右へ寄せ、顔を外側の端に置く。読み上げの順はエージェントの投稿と同じ（顔・名前・時刻）のままにする。 */
   .post[data-human="true"] .post-head {
-    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+
+  .post-seq {
+    font-variant-numeric: tabular-nums;
   }
 
   .post[data-human="true"] .user-message {
@@ -165,5 +168,10 @@
   .mention {
     white-space: nowrap;
     color: var(--color-mention);
+  }
+
+  .mention[data-unknown] {
+    color: inherit;
+    opacity: 0.55;
   }
 }

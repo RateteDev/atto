@@ -17,6 +17,8 @@ export type Conversation = {
   clear: () => void;
   /** まだ出していない投稿を末尾へ足す。stickなら最下部へ送る。 */
   append: (posts: readonly Post[], stick: boolean) => void;
+  prepend: (posts: readonly Post[]) => void;
+  first: () => number;
   /** 書き込んだ参加者のID。最近書いた順。 */
   authors: () => string[];
   /** 出している最後の投稿の番号。 */
@@ -56,6 +58,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   list.className = "posts";
   const readersSheet = createReadersSheet();
   scroller.append(lead, list, readersSheet.element);
+  let first = 0;
   let last = 0;
   let authors: string[] = [];
   /** 投稿ごとの、読んだ相手（読んだ順）と、出している所有者の投稿。 */
@@ -87,7 +90,10 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     const name = document.createElement("span");
     name.className = "post-author";
     name.textContent = displayName(p.author);
-    head.append(createAvatar(p.author), name, createRelativeTime(p.created_at));
+    const number = document.createElement("span");
+    number.className = "post-seq";
+    number.textContent = `#${p.seq}`;
+    head.append(createAvatar(p.author), name, createRelativeTime(p.created_at), number);
     let body = human ? renderHumanBody(p, zoom) : renderAgentBody(p, zoom);
 
     const foot = document.createElement("div");
@@ -134,6 +140,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       reads = new Map();
       shown.clear();
       editingSeq = null;
+      first = 0;
       last = 0;
       authors = [];
       stick = true;
@@ -147,12 +154,24 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
         const post = renderPost(p);
         if (arriving) post.dataset.motion = "rise";
         list.append(post);
+        if (first === 0) first = p.seq;
         last = p.seq;
         authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       if (toBottom) scroller.scrollTop = scroller.scrollHeight;
     },
+    prepend(posts) {
+      const older = posts.filter((p) => p.seq < first);
+      if (older.length === 0) return;
+      const height = scroller.scrollHeight;
+      const top = scroller.scrollTop;
+      list.prepend(...older.map(renderPost));
+      first = older[0]!.seq;
+      for (const p of [...older].reverse()) if (!authors.includes(p.author)) authors.push(p.author);
+      scroller.scrollTop = top + scroller.scrollHeight - height;
+    },
     authors: () => authors,
+    first: () => first,
     last: () => last,
     nearBottom,
     setReads(list) {

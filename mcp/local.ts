@@ -4,10 +4,12 @@
 // 標準出力はMCPのやり取りに使うため、ログは標準エラーへ書く。
 import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { MAX_ICON_BYTES, NAME_HEADER } from "../shared/profile";
+import { zonedTime } from "../shared/time";
+import { firstLine } from "../shared/title";
 import { type BodyProblem, localReferences, rewriteBody } from "./body-paths";
 import { instructionsFor, tools } from "./definitions";
 
@@ -71,11 +73,13 @@ try {
 } catch (e) {
   fail(`cannot register as "${name}" at ${base.origin}: ${e instanceof Error ? e.message : String(e)}`);
 }
+type Owner = { name: string; time_zone: string };
+const readOwner = (): Promise<Owner> => api("/api/owner");
+const owner = await readOwner().catch((e: Error) => fail(`cannot read the owner's profile at ${base.origin}: ${e.message}`));
 
 // ---- 本文のファイルのパス ----
 
-/** ~/ は手元の利用者のホームを指す。相対のパスは、body_file と同じく受け口の作業ディレクトリから読む。 */
-const localPath = (path: string) => (path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : resolve(path));
+const localPath = (path: string, from: string) => (path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : resolve(from, path));
 
 const problemLines = (problems: readonly BodyProblem[]) => problems.map((p) => `- line ${p.line}: ${p.message}`).join("\n");
 
@@ -83,13 +87,13 @@ const problemLines = (problems: readonly BodyProblem[]) => problems.map((p) => `
  * 本文の ::image・::video・::file が指す手元のファイルを上げ、添付を指す書き方に替えた本文を返す。
  * 読めないファイルが1つでもあれば、何も上げず、その行番号つきで断る。
  */
-async function attachLocalFiles(body: string): Promise<string> {
+async function attachLocalFiles(body: string, folder: string): Promise<string> {
   const { references, problems } = localReferences(body);
   const files = new Map<string, { path: string; bytes: Buffer }>();
   const unreadable = new Set<string>();
   for (const ref of references) {
     if (files.has(ref.path) || unreadable.has(ref.path)) continue;
-    const path = localPath(ref.path);
+    const path = localPath(ref.path, folder);
     try {
       if (!(await stat(path)).isFile()) throw new Error("not a file");
       files.set(ref.path, { path, bytes: await readFile(path) });
@@ -110,19 +114,41 @@ async function attachLocalFiles(body: string): Promise<string> {
   return rewriteBody(body, (path) => uploaded.get(path)!);
 }
 
-const bodyOf = async (bodyFile: string) => attachLocalFiles(await readFile(resolve(bodyFile), "utf8"));
+const bodyOf = async (bodyFile: string) => attachLocalFiles(await readFile(resolve(bodyFile), "utf8"), dirname(resolve(bodyFile)));
 
-const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value, null, 1) }] });
+const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
+
+const disabledWait = disabled.has("wait_url");
+const waitOf = ({ wait_url }: { wait_url?: string }) => (disabledWait ? {} : { wait_url });
+
+const postsOf = async (posts: readonly { seq: number; author_name: string; created_at: number; body: string }[]) => {
+  const { time_zone } = await readOwner();
+  return posts.map((p) => ({ seq: p.seq, author: p.author_name, at: zonedTime(p.created_at, time_zone), body: p.body }));
+};
 
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 const TEXT_MAX_BYTES = 256 * 1024;
 const TEXT_MIME = /^(text\/|application\/(json|x-ndjson|yaml))/;
 
 const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
-  list_threads: async ({ state }) => text(await api(`/api/threads?state=${state}`)),
-  create_thread: async ({ body_file, tags }) => text(await send("/api/threads", "POST", { body: await bodyOf(body_file), tags })),
-  read_thread: async ({ thread, after }) => text(await send(`${threadPath(thread)}/reads`, "POST", { after })),
-  post_message: async ({ thread, body_file }) => text(await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) })),
+  async list_threads({ state }) {
+    const [threads, { time_zone }] = await Promise.all([api(`/api/threads?state=${state}`), readOwner()]);
+    return text(
+      (threads as Args[]).map((t) => ({ id: t.id, title: t.title ?? firstLine(t.first_body), state: t.state, tags: t.tags, updated_at: zonedTime(t.updated_at, time_zone), posts: t.post_count })),
+    );
+  },
+  async create_thread({ body_file, tags }) {
+    const r = await send("/api/threads", "POST", { body: await bodyOf(body_file), tags });
+    return text({ thread: r.thread.id, seq: r.post.seq, ...waitOf(r) });
+  },
+  async read_thread({ thread, before, after }) {
+    const r = await send(`${threadPath(thread)}/reads`, "POST", { before, after });
+    return text({ state: r.thread.state, has_older: r.has_older, has_newer: r.has_newer, posts: await postsOf(r.posts) });
+  },
+  async post_message({ thread, body_file }) {
+    const r = await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) });
+    return text({ seq: r.seq, ...waitOf(r) });
+  },
   // 画像と小さなテキストは中身を返し、それ以外は取りに行く先を返す。
   async get_attachment({ id }) {
     const path = `/api/attachments/${encodeURIComponent(id)}`;
@@ -134,18 +160,25 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     if (info.size !== null && TEXT_MIME.test(info.mime) && info.size <= TEXT_MAX_BYTES) {
       return { content: [{ type: "text", text: await (await fetchApi(path)).text() }] };
     }
-    return text({ ...info, note: "Binary or large file; download it over HTTP with your API key.", url: new URL(path, base).href });
+    return text({ name: info.name, mime: info.mime, size: info.size, note: "Binary or large file; download it over HTTP with your API key.", url: new URL(path, base).href });
   },
-  search: async ({ query }) => text(await api(`/api/search/posts?q=${encodeURIComponent(query)}`)),
-  update_thread: async ({ thread, state, tags }) => text(await send(threadPath(thread), "PATCH", { state, tags })),
-  wait_url: async ({ thread, after }) => text(await send("/api/waits", "POST", { thread, after })),
+  async search({ thread, query, before }) {
+    const params = new URLSearchParams({ thread, q: query, ...(before === undefined ? {} : { before: String(before) }) });
+    const r = await api(`/api/search/posts?${params}`);
+    return text({ has_older: r.has_older, posts: await postsOf(r.posts) });
+  },
+  async update_thread({ thread, state, tags }) {
+    const r = await send(threadPath(thread), "PATCH", { state, tags });
+    return text({ state: r.state, tags: r.tags });
+  },
+  wait_url: async ({ thread }) => text(await send("/api/waits", "POST", { thread })),
 };
 
 for (const { name } of tools) if (!handlers[name]) throw new Error(`No handler for the tool ${name}; update mcp/local.ts`);
 for (const name of Object.keys(handlers)) if (!tools.some((t) => t.name === name)) throw new Error(`No definition for the handler ${name}; update mcp/definitions.ts`);
 
 const active = tools.filter((t) => !disabled.has(t.name));
-const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: instructionsFor(active, name) });
+const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: instructionsFor(active, { name, owner }) });
 for (const def of active) {
   server.registerTool(def.name, { description: def.description, inputSchema: def.input }, (async (args: Args) => {
     try {

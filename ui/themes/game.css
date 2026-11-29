@@ -128,7 +128,7 @@
     background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-accent) 9%, transparent) 45%, color-mix(in srgb, var(--color-accent-secondary) 12%, transparent) 55%, transparent 80%);
   }
 
-  [data-theme="game"] :is(.sidebar-title, .page-header-title, .dashboard-heading h2, .settings-group-title, .dashboard-count-label) {
+  [data-theme="game"] :is(.sidebar-title, .page-header-title, .settings-group-title) {
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
@@ -137,37 +137,6 @@
   [data-theme="game"] .sidebar-title {
     font-size: 1.625rem;
     font-style: italic;
-  }
-
-  /* 見出しの下に、左から伸びる光の線を引く。 */
-  [data-theme="game"] .dashboard-heading {
-    position: relative;
-    padding-bottom: 0.375rem;
-  }
-
-  [data-theme="game"] .dashboard-heading::after {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 2px;
-    background: linear-gradient(90deg, var(--color-accent), var(--color-accent-secondary) 40%, transparent 85%);
-    content: "";
-    transform-origin: left;
-  }
-
-  /* 入口のタイルの上を、光が斜めに横切る。 */
-  [data-theme="game"] .dashboard-count {
-    overflow: hidden;
-  }
-
-  [data-theme="game"] .dashboard-count::before {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--color-text) 22%, transparent) 50%, transparent 62%);
-    content: "";
-    pointer-events: none;
-    translate: -100% 0;
   }
 
   /* 行を指すと、左端に光る棒が伸びて、行が少し右へ出る。 */
@@ -188,14 +157,6 @@
 
   [data-theme="game"] :is(.thread-row, button.settings-row):active::before {
     scale: 1 1;
-  }
-
-  /* 書き手の名前は、斜めに切った名札にする。 */
-  [data-theme="game"] .post-author {
-    padding: 0.0625rem 0.75rem 0.0625rem 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
   }
 
   [data-theme="game"] .post-head .avatar {
@@ -309,23 +270,6 @@
     }
   }
 
-  @keyframes game-line {
-    from {
-      scale: 0 1;
-    }
-  }
-
-  @keyframes game-shine {
-    from,
-    70% {
-      translate: -100% 0;
-    }
-
-    to {
-      translate: 100% 0;
-    }
-  }
-
   @keyframes game-pulse {
     50% {
       box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
@@ -369,16 +313,8 @@
     animation: game-glitch 5s steps(1, end) infinite;
   }
 
-  [data-theme="game"] .dashboard-heading::after {
-    animation: game-line 700ms var(--ease-out) backwards 150ms;
-  }
-
-  [data-theme="game"] .dashboard-heading-icon {
-    filter: drop-shadow(0 0 6px var(--color-accent));
-  }
-
   /* 面の縁は、左上と右下の角だけを差し色で光らせる。 */
-  [data-theme="game"] :is(.dashboard-card, .dashboard-count, .settings-group-card, .composer, .chat-closed, .segmented) {
+  [data-theme="game"] :is(.settings-group-card, .composer, .chat-closed, .segmented) {
     border-color: transparent;
     background:
       linear-gradient(var(--color-composer), var(--color-composer)) padding-box,
@@ -393,14 +329,6 @@
       conic-gradient(from var(--game-angle), var(--color-accent), var(--color-quote-bar), var(--color-accent-secondary), var(--color-mention), var(--color-accent)) border-box;
     box-shadow: 0 0 26px color-mix(in srgb, var(--color-quote-bar) 55%, transparent);
     animation: game-angle 2.6s linear infinite;
-  }
-
-  [data-theme="game"] .dashboard-count::before {
-    animation: game-shine 5s ease-in-out infinite;
-  }
-
-  [data-theme="game"] .dashboard-count:nth-child(2)::before {
-    animation-delay: 600ms;
   }
 
   [data-theme="game"] [data-motion="rise"],
@@ -461,11 +389,6 @@
     background: transparent;
   }
 
-  [data-theme="game"] .post-author {
-    background: var(--fill-accent);
-    color: var(--color-on-accent);
-  }
-
   [data-theme="game"] .user-message-bubble {
     background: linear-gradient(135deg, var(--color-quote-bar), var(--color-user-message) 60%);
     box-shadow: 0 0 22px var(--color-card-shadow);
@@ -512,7 +435,7 @@
 
   /* 動きを減らす設定の端末では、流れ続ける動きを止める。全体の規則は長さを縮めるだけで、繰り返す動きは止まらない。 */
   @media (prefers-reduced-motion: reduce) {
-    [data-theme="game"] :is(.chat-screen, .dashboard-count)::before,
+    [data-theme="game"] .chat-screen::before,
     [data-theme="game"] .chat-screen::after,
     [data-theme="game"] :is(.sidebar-title, .page-header-title, .composer, .composer-submit, .thread-list-new, .thread-row-mark, .header-button-dot, .scroll-to-bottom-dot, .sidebar-row-lamp) {
       animation: none;

@@ -1,11 +1,13 @@
 import type { Database } from "bun:sqlite";
-import { mentionedNames } from "../shared/mentions";
+import { type Callable, mentionedIds } from "../shared/mentions";
+import { type Cursor, PAGE_SIZE, type PageEnds } from "../shared/paging";
 
-export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
-export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
-export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null };
+export type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; created_by: string; created_at: number; updated_at: number };
+export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
+export type Page = PageEnds & { posts: Post[] };
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 
@@ -18,7 +20,7 @@ export const normalizeTags = (tags: readonly string[]) => [...new Set(tags.map((
 
 export function createThread(db: Database, by: string, tags: readonly string[] = []): Thread {
   const now = Date.now();
-  const t: Thread = { id: newId("th"), state: "open", tags: normalizeTags(tags), created_by: by, created_at: now, updated_at: now };
+  const t: Thread = { id: newId("th"), state: "open", tags: normalizeTags(tags), title: null, created_by: by, created_at: now, updated_at: now };
   db.query("INSERT INTO threads (id, state, tags, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(t.id, t.state, JSON.stringify(t.tags), t.created_by, t.created_at, t.updated_at);
   return t;
 }
@@ -38,7 +40,7 @@ export function listThreads(db: Database, state: "open" | "closed" | "all"): Thr
       `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
        (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count,
        (SELECT json_group_array(DISTINCT a.author) FROM posts a WHERE a.thread_id = t.id) AS authors
-     FROM threads t LEFT JOIN posts p ON p.seq = (SELECT max(l.seq) FROM posts l WHERE l.thread_id = t.id)
+     FROM threads t LEFT JOIN posts p ON p.thread_id = t.id AND p.seq = (SELECT max(l.seq) FROM posts l WHERE l.thread_id = t.id)
      ${where} ORDER BY t.updated_at DESC LIMIT 200`,
     )
     .all(...(state === "all" ? [] : [state]));
@@ -61,19 +63,30 @@ export function setThreadState(db: Database, id: string, state: "open" | "closed
   db.query("UPDATE threads SET state = ?1, updated_at = ?2 WHERE id = ?3 AND state != ?1").run(state, Date.now(), id);
 }
 
+export function setThreadTitle(db: Database, id: string, title: string | null): void {
+  db.query("UPDATE threads SET title = ? WHERE id = ?").run(title, id);
+}
+
 export function addPost(db: Database, threadId: string, author: string, body: string): Post {
   const now = Date.now();
   const seq = db.transaction(() => {
-    const row = db.query<{ seq: number }, [string, string, string, number]>("INSERT INTO posts (thread_id, author, body, created_at) VALUES (?, ?, ?, ?) RETURNING seq").get(threadId, author, body, now);
+    const row = db
+      .query<{ seq: number }, [string, string, string, number]>(
+        "INSERT INTO posts (thread_id, seq, author, body, created_at) VALUES (?1, (SELECT coalesce(max(seq), 0) + 1 FROM posts WHERE thread_id = ?1), ?2, ?3, ?4) RETURNING seq",
+      )
+      .get(threadId, author, body, now);
     db.query("UPDATE threads SET updated_at = ? WHERE id = ?").run(now, threadId);
     return row!.seq;
   })();
-  return { seq, thread_id: threadId, author, body, created_at: now };
+  return { thread_id: threadId, seq, author, body, created_at: now };
 }
 
-/** 1件の投稿。書き手の名前と種類を添える。 */
-export function getPost(db: Database, seq: number): Post | null {
-  return db.query<Post, [number]>(`SELECT p.*, ${AUTHOR_NAME} FROM posts p WHERE p.seq = ?`).get(seq);
+const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
+const POST_COLUMNS = "p.thread_id, p.seq, p.author, p.body, p.created_at";
+const POST_ID = "(SELECT id FROM posts WHERE thread_id = ? AND seq = ?)";
+
+export function getPost(db: Database, threadId: string, seq: number): Post | null {
+  return db.query<Post, [string, number]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ? AND p.seq = ?`).get(threadId, seq);
 }
 
 export type EditRefusal = "missing" | "forbidden" | "read" | "closed";
@@ -88,24 +101,34 @@ export function editPost(db: Database, threadId: string, seq: number, by: string
     .query(
       `UPDATE posts SET body = ?1 WHERE seq = ?2 AND thread_id = ?3 AND author = ?4
        AND (SELECT kind FROM participants WHERE id = ?4) = 'owner'
-       AND NOT EXISTS (SELECT 1 FROM post_reads WHERE seq = ?2)
+       AND NOT EXISTS (SELECT 1 FROM post_reads WHERE post_id = posts.id)
        AND (SELECT state FROM threads WHERE id = ?3) = 'open'`,
     )
     .run(body, seq, threadId, by);
-  const post = getPost(db, seq);
+  const post = getPost(db, threadId, seq);
   if (r.changes > 0 && post) return { post };
-  if (!post || post.thread_id !== threadId) return { refused: "missing" };
+  if (!post) return { refused: "missing" };
   if (post.author !== by || post.author_kind !== "owner") return { refused: "forbidden" };
-  return { refused: isRead(db, seq) ? "read" : "closed" };
+  return { refused: isRead(db, threadId, seq) ? "read" : "closed" };
 }
 
 /** 誰かが読んだ投稿か。 */
-export function isRead(db: Database, seq: number): boolean {
-  return db.query("SELECT 1 AS n FROM post_reads WHERE seq = ?").get(seq) !== null;
+export function isRead(db: Database, threadId: string, seq: number): boolean {
+  return db.query(`SELECT 1 AS n FROM post_reads WHERE post_id = ${POST_ID}`).get(threadId, seq) !== null;
 }
 
-export function readPosts(db: Database, threadId: string, after: number, limit = 200): Post[] {
-  return db.query<Post, [string, number, number]>(`SELECT p.*, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ? AND p.seq > ? ORDER BY p.seq LIMIT ?`).all(threadId, after, limit);
+export function readPage(db: Database, threadId: string, { before, after }: Cursor = {}): Page {
+  const forward = after !== undefined;
+  const bound = forward ? "AND p.seq > ?2" : before !== undefined ? "AND p.seq < ?2" : "";
+  const args = [threadId, ...(forward ? [after] : before !== undefined ? [before] : [])] as [string, number];
+  const posts = db
+    .query<Post, [string, number]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ?1 ${bound} ORDER BY p.seq ${forward ? "ASC" : "DESC"} LIMIT ${PAGE_SIZE}`)
+    .all(...args);
+  if (!forward) posts.reverse();
+  const exists = (condition: string, seq: number) => db.query(`SELECT 1 AS n FROM posts WHERE thread_id = ? AND seq ${condition} ? LIMIT 1`).get(threadId, seq) !== null;
+  const first = posts[0]?.seq ?? (forward ? after! + 1 : (before ?? 1));
+  const last = posts.at(-1)?.seq ?? (forward ? after! : (before ?? 1) - 1);
+  return { posts, has_older: exists("<", first), has_newer: exists(">", last) };
 }
 
 export type Read = { seq: number; participant: string; read_at: number };
@@ -114,61 +137,60 @@ export type Read = { seq: number; participant: string; read_at: number };
  * 渡した投稿を participant が読んだと記録する。自分の投稿は除き、前に読んだ投稿は最初に読んだ時刻を残す。
  * 新しく記録した投稿があれば true を返す。
  */
-export function markRead(db: Database, participant: string, posts: readonly Post[]): boolean {
+export function markRead(db: Database, participant: string, threadId: string, posts: readonly Post[]): boolean {
   const seqs = posts.filter((p) => p.author !== participant).map((p) => p.seq);
   if (seqs.length === 0) return false;
-  const r = db.query("INSERT OR IGNORE INTO post_reads (seq, participant, read_at) SELECT value, ?, ? FROM json_each(?)").run(participant, Date.now(), JSON.stringify(seqs));
+  const r = db
+    .query("INSERT OR IGNORE INTO post_reads (post_id, participant, read_at) SELECT id, ?, ? FROM posts WHERE thread_id = ? AND seq IN (SELECT value FROM json_each(?))")
+    .run(participant, Date.now(), threadId, JSON.stringify(seqs));
   return r.changes > 0;
 }
 
-/** スレッドの投稿を読んだ記録。読んだ順に並べる。 */
-export function readsOf(db: Database, threadId: string): Read[] {
-  return db.query<Read, [string]>("SELECT r.seq, r.participant, r.read_at FROM post_reads r JOIN posts p ON p.seq = r.seq WHERE p.thread_id = ? ORDER BY r.read_at, r.participant").all(threadId);
+export function readsOf(db: Database, threadId: string, from = 1): Read[] {
+  return db
+    .query<Read, [string, number]>("SELECT p.seq, r.participant, r.read_at FROM post_reads r JOIN posts p ON p.id = r.post_id WHERE p.thread_id = ? AND p.seq >= ? ORDER BY r.read_at, r.participant")
+    .all(threadId, from);
 }
 
 /** 描画準備を試す権利を取る。すでに試した投稿なら false を返し、同じ投稿を二度準備しない。 */
-export function claimPreparation(db: Database, seq: number): boolean {
-  return db.query("INSERT OR IGNORE INTO prepared_posts (seq, prepared, attempted_at) VALUES (?, NULL, ?)").run(seq, Date.now()).changes > 0;
+export function claimPreparation(db: Database, threadId: string, seq: number): boolean {
+  return db.query(`INSERT OR IGNORE INTO prepared_posts (post_id, prepared, attempted_at) VALUES (${POST_ID}, NULL, ?)`).run(threadId, seq, Date.now()).changes > 0;
 }
 
-export function savePrepared(db: Database, seq: number, prepared: string): void {
-  db.query("UPDATE prepared_posts SET prepared = ? WHERE seq = ?").run(prepared, seq);
+export function savePrepared(db: Database, threadId: string, seq: number, prepared: string): void {
+  db.query(`UPDATE prepared_posts SET prepared = ? WHERE post_id = ${POST_ID}`).run(prepared, threadId, seq);
 }
 
 /** 投稿ごとの描画準備。試していない投稿は含まず、試して失敗した投稿は null になる。 */
-export function readPrepared(db: Database, seqs: number[]): Map<number, string | null> {
+export function readPrepared(db: Database, threadId: string, seqs: number[]): Map<number, string | null> {
   if (seqs.length === 0) return new Map();
-  const rows = db.query<{ seq: number; prepared: string | null }, [string]>("SELECT seq, prepared FROM prepared_posts WHERE seq IN (SELECT value FROM json_each(?))").all(JSON.stringify(seqs));
+  const rows = db
+    .query<{ seq: number; prepared: string | null }, [string, string]>(
+      "SELECT p.seq, d.prepared FROM prepared_posts d JOIN posts p ON p.id = d.post_id WHERE p.thread_id = ? AND p.seq IN (SELECT value FROM json_each(?))",
+    )
+    .all(threadId, JSON.stringify(seqs));
   return new Map(rows.map((row) => [row.seq, row.prepared]));
 }
 
-export function latestSeq(db: Database): number {
-  return db.query<{ seq: number }, []>("SELECT coalesce(max(seq), 0) AS seq FROM posts").get()?.seq ?? 0;
+export function callables(db: Database): Callable[] {
+  return listParticipants(db).map(({ id, name, kind }) => ({ id, name, kind }));
 }
 
-// エージェントが投稿を読むとき、書き手のIDだけでは誰か分からないので、今の名前と種類を添える。
-const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
-
-/** 呼びかけられる名前。 */
-export function callableNames(db: Database): string[] {
-  return listParticipants(db).map((p) => p.name);
-}
-
-// 参加者を呼んだ新しい投稿の場所。本文は渡さず、呼ばれた側が read_thread で読みに行く。自分への呼びかけは数えない。
-// SQLでは名前を含む投稿までを絞り、呼びかけかどうかは画面と同じ判定（shared/mentions.ts）で決める。
-export type Mention = { seq: number; thread_id: string };
-export function mentionsFor(db: Database, me: string, after: number, threadId?: string): Mention[] {
-  const query = db.query<Mention & { body: string; name: string }, (string | number)[]>(
-    `SELECT p.seq, p.thread_id, p.body, m.name FROM posts p JOIN participants m ON m.id = ?2
-     WHERE p.seq > ?1 AND p.author != ?2 AND p.body LIKE '%@' || m.name || '%' ${threadId ? "AND p.thread_id = ?3" : ""}
-     ORDER BY p.seq LIMIT 200`,
+export type MentionPlace = { seq: number; thread_id: string };
+export function unreadMentions(db: Database, me: string, threadId?: string): MentionPlace[] {
+  const owner = "(SELECT kind FROM participants WHERE id = ?1) = 'owner' AND p.body LIKE '%@owner%'";
+  const query = db.query<MentionPlace & { body: string }, string[]>(
+    `SELECT p.seq, p.thread_id, p.body FROM posts p JOIN participants m ON m.id = ?1
+     WHERE p.author != ?1 AND (p.body LIKE '%@' || m.name || '%' OR (${owner}))
+     AND NOT EXISTS (SELECT 1 FROM post_reads r WHERE r.post_id = p.id AND r.participant = ?1)
+     ${threadId ? "AND p.thread_id = ?2" : ""} ORDER BY p.id`,
   );
-  const rows = threadId ? query.all(after, me, threadId) : query.all(after, me);
+  const rows = threadId ? query.all(me, threadId) : query.all(me);
   if (rows.length === 0) return [];
-  const names = callableNames(db);
+  const names = callables(db);
   return rows
-    .filter((r) => mentionedNames(r.body, names).includes(r.name))
-    .slice(0, 50)
+    .filter((r) => mentionedIds(r.body, names).includes(me))
+    .slice(0, PAGE_SIZE)
     .map(({ seq, thread_id }) => ({ seq, thread_id }));
 }
 
@@ -184,16 +206,16 @@ function searchTerm(term: string): { trigram: boolean; arg: string } {
   return { trigram, arg: trigram ? `"${term.replaceAll('"', '""')}"` : term };
 }
 
-/** 本文に語を含む投稿そのもの。エージェントの道具 search が読む。 */
-export function search(db: Database, q: string): (Post & { first_body: string | null })[] {
+export function searchPosts(db: Database, q: string, threadId: string, before?: number): { posts: Post[]; has_older: boolean } {
   const term = q.trim();
-  if (!term) return [];
+  if (!term) return { posts: [], has_older: false };
   const { trigram, arg } = searchTerm(term);
-  const sql = trigram
-    ? `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts_fts f JOIN posts p ON p.seq = f.rowid JOIN threads t ON t.id = p.thread_id
-       WHERE posts_fts MATCH ?1 ORDER BY p.seq DESC LIMIT 50`
-    : `SELECT p.*, ${FIRST_BODY} AS first_body FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.body LIKE '%' || ?1 || '%' ORDER BY p.seq DESC LIMIT 50`;
-  return db.query<Post & { first_body: string | null }, [string]>(sql).all(arg);
+  const matched = trigram ? "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?1)" : "p.body LIKE '%' || ?1 || '%'";
+  const bound = before === undefined ? "" : "AND p.seq < ?3";
+  const rows = db
+    .query<Post, (string | number)[]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ?2 AND ${matched} ${bound} ORDER BY p.seq DESC LIMIT ${PAGE_SIZE + 1}`)
+    .all(...[arg, threadId, ...(before === undefined ? [] : [before])]);
+  return { posts: rows.slice(0, PAGE_SIZE).reverse(), has_older: rows.length > PAGE_SIZE };
 }
 
 /**
@@ -204,9 +226,9 @@ export function searchThreads(db: Database, q: string): Post[] {
   if (!term) return [];
   const { trigram, arg } = searchTerm(term);
   const matched = trigram
-    ? "SELECT p.thread_id, max(p.seq) AS seq FROM posts_fts f JOIN posts p ON p.seq = f.rowid WHERE posts_fts MATCH ?1 GROUP BY p.thread_id"
-    : "SELECT thread_id, max(seq) AS seq FROM posts WHERE body LIKE '%' || ?1 || '%' GROUP BY thread_id";
-  return db.query<Post, [string]>(`SELECT p.* FROM (${matched}) m JOIN posts p ON p.seq = m.seq ORDER BY p.seq DESC LIMIT 200`).all(arg);
+    ? "SELECT p.thread_id, max(p.id) AS id FROM posts_fts f JOIN posts p ON p.id = f.rowid WHERE posts_fts MATCH ?1 GROUP BY p.thread_id"
+    : "SELECT thread_id, max(id) AS id FROM posts WHERE body LIKE '%' || ?1 || '%' GROUP BY thread_id";
+  return db.query<Post, [string]>(`SELECT ${POST_COLUMNS} FROM (${matched}) m JOIN posts p ON p.id = m.id ORDER BY p.id DESC LIMIT 200`).all(arg);
 }
 
 export function createAttachment(db: Database, uploader: string, name: string, mime: string): Attachment {
@@ -223,7 +245,7 @@ export function finishUpload(db: Database, id: string, size: number): void {
   db.query("UPDATE attachments SET size = ? WHERE id = ?").run(size, id);
 }
 
-const PARTICIPANT_COLUMNS = "id, kind, name, icon_sha256";
+const PARTICIPANT_COLUMNS = "id, kind, name, icon_sha256, time_zone";
 
 export function listParticipants(db: Database): Participant[] {
   return db.query<Participant, []>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants ORDER BY created_at`).all();
@@ -240,6 +262,15 @@ export function createAgent(db: Database, name: string): Participant {
 
 export function renameParticipant(db: Database, id: string, name: string): void {
   db.query("UPDATE participants SET name = ? WHERE id = ?").run(name, id);
+}
+
+export function setTimeZone(db: Database, id: string, timeZone: string): void {
+  db.query("UPDATE participants SET time_zone = ? WHERE id = ?").run(timeZone, id);
+}
+
+export function ownerProfile(db: Database): { name: string; time_zone: string } {
+  const owner = getParticipant(db, "owner")!;
+  return { name: owner.name, time_zone: owner.time_zone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
 
 /** アイコンの画像の種類。画像を返すときの Content-Type になる。 */
