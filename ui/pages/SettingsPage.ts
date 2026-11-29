@@ -65,7 +65,7 @@ export function createSettingsPage(callbacks: {
     logout: () =>
       callbacks.confirm({
         title: "ログアウト",
-        message: "この端末のログインを取り消します。もう一度使うときは、パスキーでログインします。",
+        message: "この端末のログインを取り消します。もう一度使うときは、アクセスキーでログインします。",
         action: "ログアウト",
         onConfirm: callbacks.onLogout,
       }),

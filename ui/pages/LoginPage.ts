@@ -1,10 +1,7 @@
-import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { errorText, postPublic, request } from "../client/api";
+import { errorText, postPublic } from "../client/api";
 import { haptic } from "../client/haptics";
 import { play } from "../client/motion";
 import "./LoginPage.css";
-
-const PENDING = "パスキーの画面で確かめてください…";
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -15,7 +12,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
 
 /**
  * ログインしていないときに、画面全体を覆って出すログイン。
- * 所有者は、アプリでもブラウザでもパスキーでログインし、まだ無ければ最初の1つを登録する。
+ * 所有者のアクセスキーを入れると、サーバーが確かめてCookieに置く。
  */
 export function createLoginPage(onSignedIn: () => void): HTMLElement {
   const page = element("section", "login-page");
@@ -24,46 +21,37 @@ export function createLoginPage(onSignedIn: () => void): HTMLElement {
   const title = element("h1", "login-page-title", "Itoguchiにログイン");
   const status = element("p", "login-page-status");
   status.setAttribute("role", "status");
-  const showError = (e: unknown) => {
-    status.classList.add("login-page-error");
-    status.textContent = errorText(e);
-    play(status, "shake");
-    haptic("reject");
-  };
-  const showStatus = (text: string) => {
-    status.classList.remove("login-page-error");
-    delete status.dataset.motion;
-    status.textContent = text;
-  };
-  body.append(title);
+
+  const form = element("form", "login-page-invite");
+  const label = element("label", "login-page-label", "アクセスキー");
+  label.htmlFor = "login-page-key";
+  const key = element("input", "login-page-input");
+  key.id = "login-page-key";
+  key.type = "password";
+  key.autocomplete = "current-password";
+  key.required = true;
+  const submit = element("button", "login-page-primary pressable", "ログイン");
+  submit.type = "submit";
+  form.append(label, key, submit);
+
+  body.append(title, form, status);
   page.append(body);
 
-  const signIn = element("button", "login-page-primary pressable", "パスキーでログイン");
-  signIn.type = "button";
-  signIn.disabled = true;
-  body.append(signIn, status);
-  void request<{ registered: boolean }>("/api/auth/state").then(({ registered }) => {
-    signIn.textContent = registered ? "パスキーでログイン" : "パスキーを登録";
-    signIn.disabled = false;
-    signIn.addEventListener("click", async () => {
-      signIn.disabled = true;
-      showStatus(PENDING);
-      try {
-        if (registered) {
-          const { challenge_id, options } = await request<{ challenge_id: string; options: any }>("/api/auth/passkey/login/options", { method: "POST" });
-          const response = await startAuthentication({ optionsJSON: options });
-          await postPublic("/api/auth/passkey/login", { challenge_id, response });
-        } else {
-          const { challenge_id, options } = await request<{ challenge_id: string; options: any }>("/api/auth/passkey/register/options", { method: "POST" });
-          const response = await startRegistration({ optionsJSON: options });
-          await postPublic("/api/auth/passkey/register", { challenge_id, response });
-        }
-        onSignedIn();
-      } catch (e) {
-        showError(e);
-        signIn.disabled = false;
-      }
-    });
-  }, showError);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    status.classList.remove("login-page-error");
+    status.textContent = "";
+    try {
+      await postPublic("/api/auth/login", { key: key.value });
+      onSignedIn();
+    } catch (err) {
+      status.classList.add("login-page-error");
+      status.textContent = errorText(err);
+      play(status, "shake");
+      haptic("reject");
+      submit.disabled = false;
+    }
+  });
   return page;
 }

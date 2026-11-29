@@ -1,5 +1,6 @@
 package dev.ratete.itoguchi
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
@@ -31,17 +32,16 @@ import androidx.core.content.FileProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.webkit.WebSettingsCompat
-import androidx.webkit.WebViewFeature
 import java.io.File
 import java.net.URLDecoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONObject
 
 /**
- * 場の画面をWebViewでそのまま開くだけの殻。画面・ログイン状態・パスキーはWeb側が持ち、ここは持たない。
- * WebViewのWebAuthnをアプリとして有効にし、Workerが配る assetlinks.json がこのアプリにそのドメインのパスキーを使わせる。
+ * 場の画面をWebViewでそのまま開くだけの殻。画面はWeb側が持つ。
+ * 所有者のアクセスキーはAPKに埋め込み、起動のたびにログイン状態のCookieとして置くので、アプリにはログインの操作がない。
  */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
@@ -56,6 +56,8 @@ class MainActivity : ComponentActivity() {
     private val pickMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         deliver(uris.toTypedArray().takeIf { it.isNotEmpty() })
     }
+    /** 通知の許可を求めた結果は使わない。断られたら通知が出ないだけで、OSの設定からいつでも変えられる。 */
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private var photoUri: Uri? = null
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         deliver(photoUri?.takeIf { saved }?.let { arrayOf(it) })
@@ -82,8 +84,6 @@ class MainActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             // Meplyのアプリと同じく、端末の文字の大きさで画面の寸法が崩れないようにする。
             settings.textZoom = 100
-            // 画面はこの印でアプリだと知り、パスキーのログインを出す。
-            settings.userAgentString = "${settings.userAgentString} ItoguchiAndroid"
             webViewClient = AppClient()
             webChromeClient = ChromeClient()
             // 画面の保存のボタンは、添付を attachment の指定で返すURLへ移る。WebViewは自分では保存しないので、端末の保存の仕組みに渡す。
@@ -91,8 +91,15 @@ class MainActivity : ComponentActivity() {
         }
         // 画面は送信・コピー・選択の切り替えのときに、この窓口で指への反応を求める（ui/client/haptics.ts）。
         web.addJavascriptInterface(Haptics(), "ItoguchiHaptics")
-        enableWebAuthentication(web)
-        CookieManager.getInstance().setAcceptCookie(true)
+        // 画面はログインを確かめるたびに、この窓口で発言の通知の登録を求める（ui/client/push.ts）。
+        web.addJavascriptInterface(PushBridge(), "ItoguchiPush")
+        Push.createChannel(this)
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            // サーバーのCookieと同じ名前と属性にする。Max-Age は400日で、ブラウザが受け付ける最長である。
+            setCookie(BuildConfig.APP_URL, "itoguchi_session=${BuildConfig.ACCESS_KEY}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000")
+            flush()
+        }
 
         // 画面はMeplyと同じく端から端まで描き、システムバーとキーボードの分はページのCSSの --inset-* で避ける。
         // キーボードの分をWebViewにも渡すと、WebViewが見える領域を縮めて二重に避けるため、WebViewには渡さない。
@@ -118,7 +125,23 @@ class MainActivity : ComponentActivity() {
             }
         })
 
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.APP_URL)
+        // 通知から開かれたときは、その発言から始める。
+        val start = Push.threadHash(intent?.data)
+        if (start != null) web.loadUrl("${BuildConfig.APP_URL}/$start")
+        else if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(BuildConfig.APP_URL)
+    }
+
+    /** 開いている間に通知を押されたら、読み込み直さずに画面の遷移でその発言へ移る。 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val hash = Push.threadHash(intent.data) ?: return
+        web.evaluateJavascript("location.hash = ${JSONObject.quote(hash)}", null)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Push.foreground = true
+        Push.cancelAll(this)
     }
 
     /** 余白はAndroidの画素で届くので、ページのCSSの px（dp）に直して渡す。 */
@@ -155,16 +178,6 @@ class MainActivity : ComponentActivity() {
         return URLDecoder.decode(encoded.trim(), "UTF-8").replace('/', '_').ifBlank { null }
     }
 
-    private fun enableWebAuthentication(view: WebView) {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
-            Log.w(TAG, "This WebView does not support WebAuthn; passkey login will fail")
-            return
-        }
-        WebSettingsCompat.setWebAuthenticationSupport(view.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP)
-        // WebViewは対応を外すことがあるため、実際に有効になったかを記録して確かめられるようにする。
-        Log.i(TAG, "WebAuthn support: ${WebSettingsCompat.getWebAuthenticationSupport(view.settings)}")
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
@@ -173,6 +186,7 @@ class MainActivity : ComponentActivity() {
     // ログイン状態のCookieを、アプリが止められる前に保存へ書き出す。
     override fun onPause() {
         super.onPause()
+        Push.foreground = false
         CookieManager.getInstance().flush()
     }
 
@@ -256,6 +270,18 @@ class MainActivity : ComponentActivity() {
             }
             // 画面からの呼び出しは別のスレッドで届くので、画面のスレッドへ渡す。
             web.post { web.performHapticFeedback(feedback) }
+        }
+    }
+
+    /**
+     * 画面から呼ぶ、発言の通知の登録の窓口。端末の登録トークンを場へ届け、通知の許可がまだなら求める。
+     * 窓口は添付のHTMLを開く枠の中からも見えるが、できるのは同じ登録をもう一度送らせることだけで、引数も受け取らない。
+     */
+    private inner class PushBridge {
+        @JavascriptInterface
+        fun register() {
+            Push.register(this@MainActivity)
+            if (!Push.allowed(this@MainActivity)) runOnUiThread { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
     }
 

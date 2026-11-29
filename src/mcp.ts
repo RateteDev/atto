@@ -1,13 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import * as db from "./db";
-import { type Hub, hubOf } from "./hub";
+import type { Files } from "./files";
 import { embedMarkdown } from "../ui/article/markdown";
 import { type Host, instructions, META, textFor, toolNamed, tools } from "../mcp/definitions";
 import { checkBody, type Problem, savePrepared } from "./prepare";
 import type { Session } from "./auth";
 import { type WaitEnv, waitUrl } from "./wait";
 
-export type McpEnv = WaitEnv & { FILES: R2Bucket; HUB: DurableObjectNamespace<Hub> };
+export type McpEnv = WaitEnv & { FILES: Files };
 
 const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, null, 1) }] });
 
@@ -39,35 +39,35 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string, ho
   const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: instructions[host] });
 
   const handlers: Record<string, Handler> = {
-    list_threads: async ({ state }) => json(await db.listThreads(env.DB, state)),
+    list_threads: async ({ state }) => json(db.listThreads(env.DB, state)),
     create_thread: async ({ body, tags }) => {
       const prepared = await checked(env, body);
-      const t = await db.createThread(env.DB, me, tags);
-      const p = await db.addPost(env.DB, t.id, me, body);
+      const t = db.createThread(env.DB, me, tags);
+      const p = db.addPost(env.DB, t.id, me, body);
       // 画面が知らせを受けて読みに来たときに描画準備がそろっているよう、残してから知らせる。
-      await savePrepared(env, p.seq, prepared);
-      await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
+      savePrepared(env, p.seq, prepared);
+      env.HUB.publish({ type: "post", seq: p.seq, thread_id: t.id, author: me });
       return json({ thread: t, post: p });
     },
     read_thread: async ({ thread, after }) => {
-      const t = await db.getThread(env.DB, thread);
+      const t = db.getThread(env.DB, thread);
       if (!t) throw new Error(`No thread ${thread}`);
-      let posts = await db.readPosts(env.DB, thread, after);
-      if (await db.markRead(env.DB, me, posts)) await hubOf(env.HUB).publish({ type: "read", thread_id: thread });
+      let posts = db.readPosts(env.DB, thread, after);
+      if (db.markRead(env.DB, me, posts)) env.HUB.publish({ type: "read", thread_id: thread });
       // 所有者は読まれる前の投稿を直せる。読んだ記録を付けた後は直せないので、記録の後の本文を返し、読んだ本文と記録がずれないようにする。
-      if (posts.length > 0) posts = await db.readPosts(env.DB, thread, after, posts.length);
+      if (posts.length > 0) posts = db.readPosts(env.DB, thread, after, posts.length);
       return json({ thread: t, posts });
     },
     post_message: async ({ thread, body }) => {
-      if (!(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
+      if (!(db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
       const prepared = await checked(env, body);
-      const p = await db.addPost(env.DB, thread, me, body);
-      await savePrepared(env, p.seq, prepared);
-      await hubOf(env.HUB).publish({ type: "post", seq: p.seq, thread_id: thread, author: me });
+      const p = db.addPost(env.DB, thread, me, body);
+      savePrepared(env, p.seq, prepared);
+      env.HUB.publish({ type: "post", seq: p.seq, thread_id: thread, author: me });
       return json(p);
     },
     create_upload: async ({ thread, name, mime }) => {
-      const a = await db.createAttachment(env.DB, thread, me, name, mime);
+      const a = db.createAttachment(env.DB, thread, me, name, mime);
       return json({
         attachment_id: a.id,
         upload_url: `${origin}/api/uploads/${a.id}?token=${a.upload_token}`,
@@ -75,10 +75,10 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string, ho
       });
     },
     get_attachment: async ({ id }) => {
-      const a = await db.getAttachment(env.DB, id);
-      const obj = a && (await env.FILES.get(id));
-      if (!a || !obj) throw new Error(`No attachment ${id}`);
-      const bytes = new Uint8Array(await obj.arrayBuffer());
+      const a = db.getAttachment(env.DB, id);
+      const file = a && (await env.FILES.get("attachments", id));
+      if (!a || !file) throw new Error(`No attachment ${id}`);
+      const bytes = new Uint8Array(await file.arrayBuffer());
       if (a.mime.startsWith("image/") && bytes.length <= 4 * 1024 * 1024) {
         let bin = "";
         for (const b of bytes) bin += String.fromCharCode(b);
@@ -89,18 +89,18 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string, ho
       }
       return json({ ...a, note: "Binary or large file; download it over HTTP with your API key.", url: `${origin}/api/attachments/${id}` });
     },
-    search: async ({ query }) => json(await db.search(env.DB, query)),
+    search: async ({ query }) => json(db.search(env.DB, query)),
     update_thread: async ({ thread, state, tags }) => {
-      if (!(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
-      if (state) await db.setThreadState(env.DB, thread, state);
-      if (tags) await db.setThreadTags(env.DB, thread, tags);
-      const t = (await db.getThread(env.DB, thread))!;
-      await hubOf(env.HUB).publish({ type: "thread", id: t.id, state: t.state });
+      if (!(db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
+      if (state) db.setThreadState(env.DB, thread, state);
+      if (tags) db.setThreadTags(env.DB, thread, tags);
+      const t = (db.getThread(env.DB, thread))!;
+      env.HUB.publish({ type: "thread", id: t.id, state: t.state });
       return json(t);
     },
     wait_url: async ({ thread, after }) => {
-      if (thread && !(await db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
-      return json({ url: await waitUrl(env, session, origin, after ?? (await db.latestSeq(env.DB)), thread ?? null) });
+      if (thread && !(db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
+      return json({ url: waitUrl(env, session, origin, after ?? db.latestSeq(env.DB), thread ?? null) });
     },
   };
 

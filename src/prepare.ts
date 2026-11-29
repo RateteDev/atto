@@ -1,25 +1,27 @@
 // エージェントの投稿を、画面が描く描画用文書へ準備する。判断はyomiloのWASMに委ね、準備の流れは画面のデモと同じ部品を使う。
-// 準備は投稿を受けたときに1回だけ行い、D1に残す。開くたびに準備し直さず、URLカードの取得もブラウザからはできないため。
+// 準備は投稿を受けたときに1回だけ行い、SQLiteに残す。開くたびに準備し直さず、URLカードの取得もブラウザからはできないため。
+import type { Database } from "bun:sqlite";
 import * as yomilo from "@yomilo/wasm";
 import { renderArticleBody } from "@yomilo/html/engine";
 import { markdownToHtml } from "../ui/article/markdown";
 import { type PreparedBody, type PrepareHost, prepareBody } from "../ui/article/prepare";
 import { normalizeStrictMarkdown } from "../ui/article/strict-compat";
 import * as db from "./db";
+import { log } from "./log";
 
 /** 所有者の投稿は吹き出しで、Markdownとして描かないので準備しない。所有者の参加者のidは固定である。 */
 const OWNER = "owner";
-type PrepareEnv = { DB: D1Database };
+type PrepareEnv = { DB: Database };
 const URL_CARD_TIMEOUT_MS = 5000;
 /** スレッドを開いたときに、まだ準備していない古い投稿をいくつまで準備するか。1回の応答の計算を抑えるため、残りは次に開いたときに回す。 */
 export const BACKFILL_PER_REQUEST = 3;
 
 function host(env: PrepareEnv): PrepareHost {
   return {
-    // 添付の画像と動画は、画面がログイン状態のまま読むURLで渡す。中身を埋め込むと、D1の行が添付の大きさだけ膨らむため。
+    // 添付の画像と動画は、画面がログイン状態のまま読むURLで渡す。中身を埋め込むと、SQLiteの行が添付の大きさだけ膨らむため。
     async media(name) {
       const id = /^attachments\/([\w]+)/.exec(name)?.[1];
-      const a = id ? await db.getAttachment(env.DB, id) : null;
+      const a = id ? db.getAttachment(env.DB, id) : null;
       return a && a.size !== null ? { kind: "reference", value: { reference: `/api/attachments/${a.id}` } } : undefined;
     },
     async urlCard(href) {
@@ -93,33 +95,33 @@ function parseJson(text: string): unknown {
 }
 
 /** 確かめ済みの準備を、保存した投稿に結び付けて残す。 */
-export async function savePrepared(env: PrepareEnv, seq: number, prepared: PreparedBody): Promise<void> {
-  await db.claimPreparation(env.DB, seq);
-  await db.savePrepared(env.DB, seq, JSON.stringify(prepared));
+export function savePrepared(env: PrepareEnv, seq: number, prepared: PreparedBody): void {
+  db.claimPreparation(env.DB, seq);
+  db.savePrepared(env.DB, seq, JSON.stringify(prepared));
 }
 
 /**
- * 投稿を準備してD1に残す。先に「試した」印を置いてから準備するので、計算の上限で止まっても、その投稿は通常のMarkdownで描かれ、
+ * 投稿を準備してSQLiteに残す。先に「試した」印を置いてから準備するので、計算の上限で止まっても、その投稿は通常のMarkdownで描かれ、
  * 開くたびに準備をやり直して止まり続けることはない。失敗は投稿を妨げず、記録だけ残す。
  */
 export async function preparePost(env: PrepareEnv, post: { seq: number; author: string; body: string }): Promise<void> {
   if (post.author === OWNER) return;
-  if (!(await db.claimPreparation(env.DB, post.seq))) return;
+  if (!db.claimPreparation(env.DB, post.seq)) return;
   try {
     const prepared = await prepareBody(yomilo, post.body, host(env));
-    await db.savePrepared(env.DB, post.seq, JSON.stringify(prepared));
+    db.savePrepared(env.DB, post.seq, JSON.stringify(prepared));
   } catch (error) {
-    console.error("prepare failed", post.seq, error);
+    log.error({ seq: post.seq, err: error }, "prepare failed");
   }
 }
 
 /** 画面へ返す投稿に、描画準備を添える。準備していない古い投稿は、少しずつここで準備する。 */
 export async function withPrepared<T extends { seq: number; author: string; body: string }>(env: PrepareEnv, posts: T[]): Promise<(T & { prepared: unknown })[]> {
-  let found = await db.readPrepared(env.DB, posts.map((p) => p.seq));
+  let found = db.readPrepared(env.DB, posts.map((p) => p.seq));
   const missing = posts.filter((p) => p.author !== OWNER && !found.has(p.seq)).slice(0, BACKFILL_PER_REQUEST);
   if (missing.length > 0) {
     for (const p of missing) await preparePost(env, p);
-    found = await db.readPrepared(env.DB, posts.map((p) => p.seq));
+    found = db.readPrepared(env.DB, posts.map((p) => p.seq));
   }
   return posts.map((p) => {
     const prepared = found.get(p.seq);

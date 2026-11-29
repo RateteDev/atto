@@ -1,5 +1,5 @@
 // 投稿の本文を、画面が描く描画用文書へ準備する。Meplyのハーネスの prepareAnswer と同じ流れで、判断はYomiloのWASMに委ねる。
-// この部品はサーバーで動かす（試作ではWorker、Artifactのデモではブラウザの中の代わりのサーバー）。
+// この部品はサーバーで動かす（試作ではBunのサーバー、Artifactのデモではブラウザの中の代わりのサーバー）。
 // 添付は本文から attachments/<ID>/<名前> の相対パスで参照し、素材の渡し方は呼び出し側が決める。
 import type { MediaDelivery, PreparationInputs, RenderSegment } from "@yomilo/wasm";
 import type { Yomilo } from "@yomilo/wasm/web";
