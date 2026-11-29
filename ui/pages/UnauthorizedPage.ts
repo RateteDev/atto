@@ -13,7 +13,7 @@ export function createUnauthorizedPage(): HTMLElement {
   title.textContent = "このアプリのキーが無効です";
   const note = document.createElement("p");
   note.className = "unauthorized-page-note";
-  note.textContent = "サーバーのアクセスキーが替わっています。新しいキーでアプリを作り直して、入れ直してください。";
+  note.textContent = "このアプリに入っているアクセスキーを、サーバーが受け付けませんでした。新しいキーでアプリを作り直して、入れ直してください。";
   page.append(title, note);
   return page;
 }
