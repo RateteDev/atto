@@ -1,4 +1,4 @@
-// 所有者1人のための認証。所有者はアクセスキーでログインし、エージェントは所有者が発行したAPIキーで繋ぐ。
+// 所有者1人のための認証。所有者はアクセスキー、エージェントは所有者が発行したAPIキーで繋ぐ。
 // どちらも「持っていれば通る」鍵で、サーバーに置くのはハッシュだけである。
 import type { Database } from "bun:sqlite";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -13,9 +13,7 @@ export type AuthEnv = { DB: Database; ACCESS_KEY_HASH: string };
 
 const DAY = 24 * 60 * 60 * 1000;
 export const STALE_AFTER_MS = 30 * DAY;
-export const COOKIE = "itoguchi_session";
-/** ブラウザが受け付けるCookieの最長の400日。 */
-const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
+const COOKIE = "itoguchi_session";
 const OWNER = "owner";
 
 export class AuthError extends Error {
@@ -30,9 +28,9 @@ export class AuthError extends Error {
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 export const randomToken = () => randomBytes(32).toString("base64url");
 
-// ---- ログイン状態 ----
+// ---- 鍵の確かめ ----
 
-/** 見出しの `Authorization: Bearer` か、Cookieに載った鍵。 */
+/** 見出しの `Authorization: Bearer` か、Cookieに載った鍵。Cookieは所有者のアプリが焼き込んだ鍵で、サーバーは発行しない。 */
 export function tokenOf(request: Request): string | undefined {
   const bearer = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (bearer) return bearer.trim();
@@ -62,18 +60,6 @@ export function sessionOf(env: AuthEnv, request: Request): Session | undefined {
   // 最終利用日時は1日に1回だけ書き直し、要求ごとの書き込みを避ける。
   if (now - key.last_used_at > DAY) env.DB.query("UPDATE api_keys SET last_used_at = ? WHERE id = ?").run(now, key.id);
   return { kind: "api_key", participant_id: key.participant_id, key_id: key.id };
-}
-
-// 鍵はHttpOnlyのCookieに置き、画面のスクリプトから読めないようにする。
-export const sessionCookie = (key: string) => `${COOKIE}=${key}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE_S}`;
-export const clearCookie = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
-
-/** 所有者のアクセスキーを確かめ、通ればCookieを返す。 */
-export function login(env: AuthEnv, body: { key?: unknown }): string {
-  if (typeof body.key !== "string" || !body.key.trim()) throw new AuthError(400, "key is required");
-  const key = body.key.trim();
-  if (!isOwnerKey(env, key)) throw new AuthError(401, "wrong access key");
-  return sessionCookie(key);
 }
 
 // ---- エージェントのAPIキー ----

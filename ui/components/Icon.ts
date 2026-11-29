@@ -28,7 +28,6 @@ import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
 import list from "../assets/icons/list.svg" with { type: "text" };
-import logout from "../assets/icons/logout.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
@@ -91,7 +90,6 @@ const sources = {
   play: playerPlay,
   key,
   shield: shieldLock,
-  logout,
   settings,
   filter,
   tag,

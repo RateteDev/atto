@@ -28,7 +28,6 @@ export type SettingsPage = {
  */
 export function createSettingsPage(callbacks: {
   onBack: () => void;
-  onLogout: () => void;
   confirm: (request: ConfirmRequest) => void;
 }): SettingsPage {
   const page = document.createElement("section");
@@ -62,13 +61,6 @@ export function createSettingsPage(callbacks: {
   const root = createRootScreen({
     openSelf: () => openParticipant("owner"),
     openAgents: () => navigation.push(agentsScreen),
-    logout: () =>
-      callbacks.confirm({
-        title: "ログアウト",
-        message: "この端末のログインを取り消します。もう一度使うときは、アクセスキーでログインします。",
-        action: "ログアウト",
-        onConfirm: callbacks.onLogout,
-      }),
   });
 
   function openParticipant(id: string): void {

@@ -46,7 +46,7 @@ export type ChatScreen = {
  * Meplyの会話の画面と同じ作りの、スレッドの画面。起動するとダッシュボードを開く。
  * ダッシュボード・一覧・新しいスレッド・スレッドは見出しとサイドバーを共有して切り替え、検索と設定はいまの画面の上に重ねて開く。
  */
-export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): ChatScreen {
+export function createChatScreen(me: Me): ChatScreen {
   const screen = document.createElement("main");
   screen.className = "chat-screen";
   screen.setAttribute("aria-label", "Itoguchi");
@@ -369,7 +369,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   function openSettings(): void {
     const settings = createSettingsPage({
       onBack: closePage,
-      onLogout: callbacks.onLogout,
       confirm: (request) => confirm.open(request),
     });
     openPage({ element: settings.element, settings, leave: closePage });

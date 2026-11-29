@@ -55,9 +55,3 @@ if (!memoryRouter) window.addEventListener("hashchange", () => listener());
 export function onRouteChange(handler: () => void): void {
   listener = handler;
 }
-
-/** ログインやログアウトの後は、ダッシュボードから始める。 */
-export function resetRoute(): void {
-  if (memoryRouter) memoryPath = "#/";
-  else history.replaceState(null, "", location.pathname + "#/");
-}

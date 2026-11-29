@@ -19,8 +19,6 @@ const participantView = (p: db.Participant) => ({ id: p.id, kind: p.kind, name: 
 
 const bad = (status: number, message: string) => Response.json({ error: message }, { status });
 
-const withCookie = (body: unknown, cookie: string) => Response.json(body, { headers: { "Set-Cookie": cookie } });
-
 /** 口に渡されたタグを検める。上限はエージェントの道具の定義と同じ値（shared/tags.ts）である。 */
 function tagsOf(value: unknown): string[] {
   if (value === undefined) return [];
@@ -54,14 +52,6 @@ function updateThread(env: Env, id: string, change: { state?: "open" | "closed";
   const thread = db.getThread(env.DB, id)!;
   env.HUB.publish({ type: "thread", id, state: thread.state });
   return thread;
-}
-
-// ログインの前に使う入口。ログインとログアウトだけを受ける。
-async function publicAuth(request: Request, env: Env, path: string): Promise<Response | undefined> {
-  const m = request.method;
-  if (path === "/api/auth/login" && m === "POST") return withCookie({ ok: true }, auth.login(env, (await request.json().catch(() => ({}))) as { key?: unknown }));
-  if (path === "/api/auth/logout" && m === "POST") return withCookie({ ok: true }, auth.clearCookie);
-  return undefined;
 }
 
 // 所有者だけが行える操作。APIキーの発行・一覧・取り消しと、名前とアイコンの設定。
@@ -289,8 +279,6 @@ async function handle(request: Request, env: Env, upgrade: () => boolean): Promi
   if (!url.pathname.startsWith("/api/")) return page(request, url);
 
   try {
-    const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
-    if (pub) return pub;
     const session = auth.sessionOf(env, request);
     if (!session) return bad(401, "unauthorized");
     // 画面へ出来事を流す。
