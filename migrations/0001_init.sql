@@ -22,12 +22,10 @@ CREATE TABLE threads (
 );
 
 -- 投稿。seq は全スレッドを通した通し番号で、待つ側の「どこまで読んだか」の位置になる。
--- notice が1の投稿は、エージェントの側の仕組みからの1行の知らせである。
 CREATE TABLE posts (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   thread_id TEXT NOT NULL REFERENCES threads(id),
   author TEXT NOT NULL REFERENCES participants(id),
-  notice INTEGER NOT NULL DEFAULT 0,
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );

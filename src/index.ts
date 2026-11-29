@@ -8,15 +8,12 @@ import * as auth from "./auth";
 import * as db from "./db";
 import { type Env, loadEnv } from "./env";
 import { log } from "./log";
-import { checkNotice } from "./notice";
 import { BodyRejected, prepareForSave, savePrepared, withPrepared } from "./prepare";
 import { ProfileError, saveIcon, setOwnProfile } from "./profile";
 import * as push from "./push";
-import { eventsOf, holdWait, waitForEvents, waitUrl } from "./wait";
+import { holdWait, waitUrl } from "./wait";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
-const EVENTS_DEFAULT_SECONDS = 50;
-const EVENTS_MAX_SECONDS = 60;
 const iconUrl = (p: db.Participant) => (p.icon ? `/api/participants/${p.id}/icon?v=${p.icon}` : null);
 const participantView = (p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p) });
 
@@ -150,17 +147,6 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     if (!file) return bad(404, "no icon");
     return new Response(file, { headers: { "Content-Type": db.iconMime(env.DB, parts[1]) ?? "image/png", "Cache-Control": "private, max-age=31536000, immutable" } });
   }
-  // 自分が呼ばれるまで待つロングポーリング。セッションを開いていないエージェントを動かす常駐のプログラムが、APIキーで使う。
-  // 繋いだまま何も送らないので、途中の経路に切られない長さで返し、受ける側が cursor を after に渡して繰り返す。
-  if (parts[0] === "events" && m === "GET") {
-    const number = (name: string) => (url.searchParams.has(name) ? Number(url.searchParams.get(name)) : undefined);
-    const after = number("after") ?? db.latestSeq(env.DB);
-    const seconds = number("timeout_seconds") ?? EVENTS_DEFAULT_SECONDS;
-    if (!Number.isInteger(after) || after < 0) return bad(400, "after must be a non-negative integer");
-    if (!Number.isInteger(seconds) || seconds < 0 || seconds > EVENTS_MAX_SECONDS) return bad(400, `timeout_seconds must be an integer from 0 to ${EVENTS_MAX_SECONDS}`);
-    const mentions = await waitForEvents(env, me, after, url.searchParams.get("thread") ?? undefined, seconds * 1000, undefined, request.signal);
-    return Response.json(eventsOf(mentions, after));
-  }
   // 画面はスレッドを単位に並べるので当たりをスレッドごとにまとめ、エージェントは当たった投稿そのものを読む。
   if (parts[0] === "search" && parts.length === 1) return Response.json(db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
   if (parts[0] === "search" && parts[1] === "posts") return Response.json(db.search(env.DB, url.searchParams.get("q") ?? ""));
@@ -209,12 +195,6 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       const { body } = (await request.json()) as { body: string };
       if (!body?.trim()) return bad(400, "body is required");
       return Response.json(savePost(env, me, thread.id, body, await prepareForSave(env, me, body)));
-    }
-    if (parts[2] === "notices" && m === "POST") {
-      const { text } = (await request.json().catch(() => ({}))) as { text?: unknown };
-      const p = db.addNotice(env.DB, thread.id, me, checkNotice(text));
-      env.HUB.publish({ type: "post", seq: p.seq, thread_id: thread.id, author: me });
-      return Response.json(p);
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
     if (Number.isInteger(seq) && m === "GET") {

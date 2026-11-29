@@ -442,7 +442,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const stick = conversation.nearBottom();
     conversation.append(fresh, stick);
     if (!stick) toBottom.notify();
-    if (fresh.some((p) => p.author !== me.id && !p.notice)) haptic("tick");
+    if (fresh.some((p) => p.author !== me.id)) haptic("tick");
   }
   const scheduleRefresh = () => {
     window.clearTimeout(refreshTimer);

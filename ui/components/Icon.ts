@@ -36,7 +36,6 @@ import palette from "../assets/icons/palette.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
 import pencil from "../assets/icons/pencil.svg" with { type: "text" };
-import plug from "../assets/icons/plug.svg" with { type: "text" };
 import plus from "../assets/icons/plus.svg" with { type: "text" };
 import refresh from "../assets/icons/refresh.svg" with { type: "text" };
 import robot from "../assets/icons/robot.svg" with { type: "text" };
@@ -80,7 +79,6 @@ const sources = {
   fileZip,
   folder,
   download,
-  plugin: plug,
   archive,
   user: userCircle,
   web: world,

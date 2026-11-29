@@ -5,19 +5,12 @@ import * as db from "./db";
 import type { Hub } from "./hub";
 import { log } from "./log";
 
-/** 待った結果。呼ばれた場所だけを返し、本文は含めない。中身は read_thread でスレッドの流れごと読ませる。cursor は次に待つときの after である。 */
-export function eventsOf(mentions: db.Mention[], after: number) {
-  const cursor = mentions.length > 0 ? mentions[mentions.length - 1].seq : after;
-  return { cursor, mentions: mentions.map((m) => ({ thread: m.thread_id, seq: m.seq })) };
-}
-
 export type WaitEnv = { DB: Database; HUB: Hub };
 
 /** 繋いだまま何も送らないと途中の経路に切られるので、待つ間はこの間隔で確かめ直し、呼ぶ側に知らせる。 */
 const TICK_MS = 20_000;
 
 // 自分を@で呼ぶ新しい投稿が来るまで待つ。先に配信を受け取り始めてから確かめるので、その間の投稿を取りこぼさない。
-// APIキーでのロングポーリング（GET /api/events）と、待つURLの口（GET /waits/<印>）の両方がこれを使う。
 export async function waitForEvents(
   env: WaitEnv,
   me: string,
@@ -109,10 +102,11 @@ export function holdWait(env: WaitEnv, token: string, requestSignal: AbortSignal
         line("");
         const mentions = await waitForEvents(env, wait.participant_id, wait.after_seq, wait.thread_id ?? undefined, WAIT_HOLD_MS, () => line(""), abort.signal);
         if (mentions.length > 0) {
-          const result = eventsOf(mentions, wait.after_seq);
-          line(JSON.stringify(result));
+          // 呼ばれた場所だけを返し、本文は含めない。中身は read_thread でスレッドの流れごと読ませる。cursor は次に待つときの after である。
+          const cursor = mentions[mentions.length - 1].seq;
+          line(JSON.stringify({ cursor, mentions: mentions.map((m) => ({ thread: m.thread_id, seq: m.seq })) }));
           // 送れてから位置を進める。相手が切れていて送れなければ、次に繋いだときに同じ呼びかけを知らせる。
-          env.DB.query("UPDATE waits SET after_seq = ? WHERE token_hash = ?").run(result.cursor, hash);
+          env.DB.query("UPDATE waits SET after_seq = ? WHERE token_hash = ?").run(cursor, hash);
         }
       } catch (e) {
         // 相手が先に切ると、書き込みが理由のない失敗になる。それは待ちの終わりとして扱う。

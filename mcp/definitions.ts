@@ -70,8 +70,7 @@ export const tools: readonly ToolDefinition[] = [
   {
     name: "read_thread",
     description:
-      "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you. " +
-      "A post whose notice is 1 is a one-line progress notice from the machinery that runs an agent, not a message from a participant; it never mentions anyone.",
+      "Read a thread's posts after a sequence number (0 = from the start). Posts returned here are shown to the owner as read by you.",
     input: z.object({ thread: z.string(), after: z.number().int().default(0) }),
   },
   {
