@@ -1,0 +1,34 @@
+@layer structure {
+  .unauthorized-page {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    padding: var(--inset-top) var(--inset-right) var(--inset-bottom)
+      var(--inset-left);
+    overflow-y: auto;
+    background: var(--fill-background);
+  }
+
+  .unauthorized-page > * {
+    width: min(360px, 100%);
+    margin-inline: auto;
+    padding-inline: 1.5rem;
+  }
+
+  .unauthorized-page-title {
+    margin-block: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+
+  .unauthorized-page-note {
+    margin-block: 0;
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+}

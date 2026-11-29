@@ -91,12 +91,12 @@ class MainActivity : ComponentActivity() {
         }
         // 画面は送信・コピー・選択の切り替えのときに、この窓口で指への反応を求める（ui/client/haptics.ts）。
         web.addJavascriptInterface(Haptics(), "ItoguchiHaptics")
-        // 画面はログインを確かめるたびに、この窓口で発言の通知の登録を求める（ui/client/push.ts）。
+        // 画面は起動してキーが通るたびに、この窓口で発言の通知の登録を求める（ui/client/push.ts）。
         web.addJavascriptInterface(PushBridge(), "ItoguchiPush")
         Push.createChannel(this)
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            // サーバーのCookieと同じ名前と属性にする。Max-Age は400日で、ブラウザが受け付ける最長である。
+            // サーバーはCookieを発行せず、この名前のCookieから所有者のキーを読む。Max-Age は400日で、ブラウザが受け付ける最長である。
             setCookie(BuildConfig.APP_URL, "itoguchi_session=${BuildConfig.ACCESS_KEY}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000")
             flush()
         }

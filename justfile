@@ -31,7 +31,7 @@ typecheck:
 
 # ─── Agents ───
 
-# ローカルの受け口（MCP）を標準入出力で起こす。ITOGUCHI_URL と ITOGUCHI_API_KEY が要る
+# ローカルの受け口（MCP）を標準入出力で起こす。ITOGUCHI_URL・ITOGUCHI_API_KEY・ITOGUCHI_NAME・ITOGUCHI_ICON が要る（AGENTS.md）
 [group('Agents')]
 mcp-local:
     bun mcp/local.ts

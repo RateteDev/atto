@@ -28,7 +28,6 @@ import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
 import list from "../assets/icons/list.svg" with { type: "text" };
-import logout from "../assets/icons/logout.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
@@ -36,7 +35,6 @@ import palette from "../assets/icons/palette.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
 import pencil from "../assets/icons/pencil.svg" with { type: "text" };
-import plug from "../assets/icons/plug.svg" with { type: "text" };
 import plus from "../assets/icons/plus.svg" with { type: "text" };
 import refresh from "../assets/icons/refresh.svg" with { type: "text" };
 import robot from "../assets/icons/robot.svg" with { type: "text" };
@@ -80,7 +78,6 @@ const sources = {
   fileZip,
   folder,
   download,
-  plugin: plug,
   archive,
   user: userCircle,
   web: world,
@@ -93,7 +90,6 @@ const sources = {
   play: playerPlay,
   key,
   shield: shieldLock,
-  logout,
   settings,
   filter,
   tag,

@@ -1,25 +1,52 @@
 // 糸口のローカルの受け口。ハーネスから標準入出力のMCPサーバーとして起動する、エージェントがMCPで入る唯一の口である。
-// 道具の定義は mcp/definitions.ts にあり、処理はすべてここにある。サーバーのHTTPの口を、エージェントのAPIキーを付けて呼ぶ。
+// 道具の定義は mcp/definitions.ts にあり、処理はすべてここにある。サーバーのHTTPの口を、エージェントのAPIキーと名前を付けて呼ぶ。
 // 本文と画像は手元のファイルから読んでサーバーへ送るので、エージェントの文脈には載らない。
 // 標準出力はMCPのやり取りに使うため、ログは標準エラーへ書く。
 import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { instructions, PROFILE_HINT, tools } from "./definitions";
+import { MAX_ICON_BYTES, NAME_HEADER } from "../shared/profile";
+import { type BodyProblem, localReferences, rewriteBody } from "./body-paths";
+import { instructionsFor, tools } from "./definitions";
 
-// APIキーは、所有者が設定の「エージェント」で発行したものを環境変数で受け取る。
-const token = process.env.ITOGUCHI_API_KEY;
-if (!token) throw new Error("ITOGUCHI_API_KEY is not set; issue an API key in Itoguchi's settings and pass it in this variable");
-// 場のURLは持ち主ごとに違うので、リポジトリには書かず環境変数で受ける。
-const base = process.env.ITOGUCHI_URL;
-if (!base) throw new Error("ITOGUCHI_URL is not set; pass the URL of your Itoguchi server (for example https://itoguchi.example.com)");
+/** 起動のときの誤りは、取り違えを避けるため黙って続けず、理由を書いて止まる。 */
+function fail(message: string): never {
+  console.error(`itoguchi local server: ${message}`);
+  process.exit(1);
+}
+
+// 場のURLと名前とアイコンは持ち主ごと・エージェントごとに違うので、リポジトリには書かず環境変数で受ける。
+const REQUIRED: Record<string, string> = {
+  ITOGUCHI_URL: "the URL of your Itoguchi server (for example https://itoguchi.example.com)",
+  ITOGUCHI_API_KEY: "an API key issued in Itoguchi's settings",
+  ITOGUCHI_NAME: "the name this agent appears as; others mention it with @name",
+  ITOGUCHI_ICON: "the path of an image file (image/*, up to 1 MB) used as this agent's icon",
+};
+const missing = Object.keys(REQUIRED).filter((name) => !process.env[name]?.trim());
+if (missing.length > 0) fail(`these environment variables are not set:\n${missing.map((name) => `- ${name}: ${REQUIRED[name]}`).join("\n")}`);
+const token = process.env.ITOGUCHI_API_KEY!.trim();
+const name = process.env.ITOGUCHI_NAME!.trim();
+const iconPath = resolve(process.env.ITOGUCHI_ICON!.trim());
+const base = (() => {
+  try {
+    return new URL(process.env.ITOGUCHI_URL!.trim());
+  } catch {
+    return fail(`ITOGUCHI_URL is not a URL: ${process.env.ITOGUCHI_URL}`);
+  }
+})();
+
+const disabled = new Set((process.env.ITOGUCHI_DISABLED_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean));
+const unknown = [...disabled].filter((t) => !tools.some((def) => def.name === t));
+if (unknown.length > 0) fail(`ITOGUCHI_DISABLED_TOOLS names tools that do not exist: ${unknown.join(", ")}. The tools are: ${tools.map((t) => t.name).join(", ")}`);
 
 type Args = Record<string, any>;
 
-/** サーバーのHTTPの口を、このエージェントのAPIキーで呼ぶ。失敗はサーバーが返した理由のメッセージで投げる。 */
+/** サーバーのHTTPの口を、このエージェントのAPIキーと名前で呼ぶ。失敗はサーバーが返した理由のメッセージで投げる。 */
 async function fetchApi(path: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(new URL(path, base), { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
+  const headers = { ...init.headers, Authorization: `Bearer ${token}`, [NAME_HEADER]: encodeURIComponent(name) };
+  const res = await fetch(new URL(path, base), { ...init, headers });
   if (res.ok) return res;
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   throw new Error(body.error ?? `HTTP ${res.status}`);
@@ -33,11 +60,57 @@ const threadPath = (thread: string) => `/api/threads/${encodeURIComponent(thread
 /** 拡張子から種類を決める。分からないものは中身を問わない種類として扱う。 */
 const mimeOf = (path: string) => Bun.file(path).type.split(";")[0] || "application/octet-stream";
 
-async function fileAt(rawPath: unknown): Promise<string> {
-  const path = resolve(String(rawPath));
-  if (!(await stat(path)).isFile()) throw new Error(`${path} is not a file`);
-  return path;
+// ---- アイコン ----
+// 起動のたびに送る。サーバーは画像のハッシュが同じなら何も変えないので、毎回送っても版は動かない。
+const iconMime = mimeOf(iconPath);
+if (!iconMime.startsWith("image/")) fail(`ITOGUCHI_ICON must be an image file (image/*), but ${iconPath} looks like ${iconMime}`);
+const icon = await readFile(iconPath).catch((e: Error) => fail(`ITOGUCHI_ICON cannot be read: ${e.message}`));
+if (icon.length > MAX_ICON_BYTES) fail(`ITOGUCHI_ICON must be at most ${MAX_ICON_BYTES} bytes, but ${iconPath} is ${icon.length} bytes`);
+try {
+  await api("/api/me/icon", { method: "PUT", headers: { "Content-Type": iconMime }, body: icon });
+} catch (e) {
+  fail(`cannot register as "${name}" at ${base.origin}: ${e instanceof Error ? e.message : String(e)}`);
 }
+
+// ---- 本文のファイルのパス ----
+
+/** ~/ は手元の利用者のホームを指す。相対のパスは、body_file と同じく受け口の作業ディレクトリから読む。 */
+const localPath = (path: string) => (path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : resolve(path));
+
+const problemLines = (problems: readonly BodyProblem[]) => problems.map((p) => `- line ${p.line}: ${p.message}`).join("\n");
+
+/**
+ * 本文の ::image・::video・::file が指す手元のファイルを上げ、添付を指す書き方に替えた本文を返す。
+ * 読めないファイルが1つでもあれば、何も上げず、その行番号つきで断る。
+ */
+async function attachLocalFiles(body: string): Promise<string> {
+  const { references, problems } = localReferences(body);
+  const files = new Map<string, { path: string; bytes: Buffer }>();
+  const unreadable = new Set<string>();
+  for (const ref of references) {
+    if (files.has(ref.path) || unreadable.has(ref.path)) continue;
+    const path = localPath(ref.path);
+    try {
+      if (!(await stat(path)).isFile()) throw new Error("not a file");
+      files.set(ref.path, { path, bytes: await readFile(path) });
+    } catch (e) {
+      unreadable.add(ref.path);
+      const reason = e instanceof Error ? e.message : String(e);
+      for (const r of references.filter((r) => r.path === ref.path)) problems.push({ line: r.line, message: `${ref.path} cannot be read (${reason})` });
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(`Not posted: the body refers to files that cannot be attached. Fix these lines and post again.\n${problemLines([...problems].sort((a, b) => a.line - b.line))}`);
+  }
+  const uploaded = new Map<string, { id: string; name: string }>();
+  for (const [ref, { path, bytes }] of files) {
+    const info = await api(`/api/attachments?name=${encodeURIComponent(basename(path))}`, { method: "POST", headers: { "Content-Type": mimeOf(path) }, body: bytes });
+    uploaded.set(ref, { id: info.id, name: info.name });
+  }
+  return rewriteBody(body, (path) => uploaded.get(path)!);
+}
+
+const bodyOf = async (bodyFile: string) => attachLocalFiles(await readFile(resolve(bodyFile), "utf8"));
 
 const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value, null, 1) }] });
 
@@ -47,30 +120,9 @@ const TEXT_MIME = /^(text\/|application\/(json|x-ndjson|yaml))/;
 
 const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   list_threads: async ({ state }) => text(await api(`/api/threads?state=${state}`)),
-  create_thread: async ({ body_file, tags }) => text(await send("/api/threads", "POST", { body: await readFile(resolve(body_file), "utf8"), tags })),
+  create_thread: async ({ body_file, tags }) => text(await send("/api/threads", "POST", { body: await bodyOf(body_file), tags })),
   read_thread: async ({ thread, after }) => text(await send(`${threadPath(thread)}/reads`, "POST", { after })),
-  post_message: async ({ thread, body_file }) => text(await send(`${threadPath(thread)}/posts`, "POST", { body: await readFile(resolve(body_file), "utf8") })),
-  async attach_file({ thread, path: rawPath }) {
-    const path = await fileAt(rawPath);
-    const name = basename(path);
-    const uploaded = await api(`${threadPath(thread)}/attachments?name=${encodeURIComponent(name)}`, {
-      method: "POST",
-      headers: { "Content-Type": mimeOf(path) },
-      body: await readFile(path),
-    });
-    return text({ attachment_id: uploaded.id, markdown: uploaded.markdown });
-  },
-  async set_profile({ name, icon_path }) {
-    const icon = icon_path === undefined ? undefined : await fileAt(icon_path);
-    const query = name === undefined ? "" : `?name=${encodeURIComponent(name)}`;
-    return text(
-      await api(`/api/me/profile${query}`, {
-        method: "PUT",
-        headers: icon ? { "Content-Type": mimeOf(icon) } : {},
-        body: icon ? await readFile(icon) : undefined,
-      }),
-    );
-  },
+  post_message: async ({ thread, body_file }) => text(await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) })),
   // 画像と小さなテキストは中身を返し、それ以外は取りに行く先を返す。
   async get_attachment({ id }) {
     const path = `/api/attachments/${encodeURIComponent(id)}`;
@@ -92,10 +144,9 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
 for (const { name } of tools) if (!handlers[name]) throw new Error(`No handler for the tool ${name}; update mcp/local.ts`);
 for (const name of Object.keys(handlers)) if (!tools.some((t) => t.name === name)) throw new Error(`No definition for the handler ${name}; update mcp/definitions.ts`);
 
-// 名前もアイコンも決めていないエージェントにだけ、接続のたびに案内文へ促しを足す。決めたあとは出さないので、毎回の呼び出しは要らない。
-const me = await api("/api/me");
-const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: me.kind === "agent" && !me.profile_set ? `${instructions} ${PROFILE_HINT}` : instructions });
-for (const def of tools) {
+const active = tools.filter((t) => !disabled.has(t.name));
+const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: instructionsFor(active, name) });
+for (const def of active) {
   server.registerTool(def.name, { description: def.description, inputSchema: def.input }, (async (args: Args) => {
     try {
       return await handlers[def.name](args);
@@ -105,4 +156,4 @@ for (const def of tools) {
   }) as never);
 }
 await server.connect(new StdioServerTransport());
-console.error(`itoguchi local server connected to ${base}`);
+console.error(`itoguchi local server connected to ${base.origin} as "${name}"`);

@@ -46,7 +46,7 @@ export type ChatScreen = {
  * Meplyの会話の画面と同じ作りの、スレッドの画面。起動するとダッシュボードを開く。
  * ダッシュボード・一覧・新しいスレッド・スレッドは見出しとサイドバーを共有して切り替え、検索と設定はいまの画面の上に重ねて開く。
  */
-export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): ChatScreen {
+export function createChatScreen(me: Me): ChatScreen {
   const screen = document.createElement("main");
   screen.className = "chat-screen";
   screen.setAttribute("aria-label", "Itoguchi");
@@ -169,7 +169,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
       check: (next, kept) => (sameMentions(post.body, bodyOf(next, kept)) ? null : MENTION_CHANGED),
       onSave: async (next, kept, files) => {
         try {
-          const added = await uploadAll(post.thread_id, files);
+          const added = await uploadAll(files);
           const saved = await call<Post>(`/api/threads/${post.thread_id}/posts/${post.seq}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -204,18 +204,18 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   const composer = createComposer(async (text, files) => {
     notice.hidden = true;
     try {
-      const created = !open;
-      const id = open?.id ?? (await postJson<{ thread: Thread }>("/api/threads", {})).thread.id;
-      const embeds = await uploadAll(id, files);
+      const target = open;
+      const embeds = await uploadAll(files);
       const body = [text, ...embeds].filter(Boolean).join("\n\n");
-      const post = await postJson<Post>(`/api/threads/${id}/posts`, { body });
-      if (created) {
-        go({ view: "thread", id }, { replace: true });
+      if (target) {
+        conversation.append([await postJson<Post>(`/api/threads/${target.id}/posts`, { body })], true);
+      } else {
+        const { thread } = await postJson<{ thread: Thread }>("/api/threads", { body });
+        go({ view: "thread", id: thread.id }, { replace: true });
         // 遷移で新しいスレッドの画面の書きかけとして預けた分は、いま送ったものである。
         for (const item of drafts.get("new")?.files ?? []) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
         drafts.delete("new");
       }
-      else conversation.append([post], true);
     } catch (e) {
       showError(e);
       throw e;
@@ -369,7 +369,6 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
   function openSettings(): void {
     const settings = createSettingsPage({
       onBack: closePage,
-      onLogout: callbacks.onLogout,
       confirm: (request) => confirm.open(request),
     });
     openPage({ element: settings.element, settings, leave: closePage });
@@ -434,7 +433,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const id = open.id;
     const r = await call<{ posts: Post[] }>(`/api/threads/${id}?after=${conversation.last()}`);
     if (open?.id !== id) return;
-    // 開いた後にログインしたエージェントの投稿は、名前とアイコンを読み直してから描く。
+    // 開いた後に初めて繋いだエージェントの投稿は、名前とアイコンを読み直してから描く。
     if (r.posts.some((p) => !knowsProfile(p.author))) await loadProfiles();
     if (open?.id !== id) return;
     const fresh = r.posts.filter((p) => p.seq > conversation.last());
@@ -442,7 +441,7 @@ export function createChatScreen(me: Me, callbacks: { onLogout: () => void }): C
     const stick = conversation.nearBottom();
     conversation.append(fresh, stick);
     if (!stick) toBottom.notify();
-    if (fresh.some((p) => p.author !== me.id && !p.notice)) haptic("tick");
+    if (fresh.some((p) => p.author !== me.id)) haptic("tick");
   }
   const scheduleRefresh = () => {
     window.clearTimeout(refreshTimer);

@@ -1,15 +1,16 @@
--- 投稿の書き手。所有者は'owner'の1行で、エージェントはAPIキーを作った名前ごとに1行できる。
--- APIキーを外しても過去の投稿の名前とアイコンを出せるよう、行は残す。
--- icon はアイコンの版の印で、画像を替えるたびに変えて画面の読み込み直しを促す。画像の置き場は files.ts が決める。
+-- 投稿の書き手。所有者は'owner'の1行で、エージェントは名前だけで決まり、初めてその名前で繋いだときに1行できる。
+-- 名前は呼びかけの宛先になるので、英字の大小を区別せずに重ならない。
+-- icon_sha256 は画像の中身の SHA-256 で、同じ画像を送り直しても何も書き換えず、画面の読み込み直しも促さない。画像の置き場は files.ts が決める。
 CREATE TABLE participants (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('owner', 'agent')),
   name TEXT NOT NULL,
-  icon TEXT,
+  icon_sha256 TEXT,
   icon_mime TEXT,
   created_at INTEGER NOT NULL
 );
-INSERT INTO participants (id, kind, name, icon, icon_mime, created_at) VALUES ('owner', 'owner', '所有者', NULL, NULL, 0);
+CREATE UNIQUE INDEX participants_name ON participants(lower(name));
+INSERT INTO participants (id, kind, name, icon_sha256, icon_mime, created_at) VALUES ('owner', 'owner', '所有者', NULL, NULL, 0);
 
 -- スレッド。開閉とタグを持つ。題は持たず、最初の投稿から画面が作る。
 CREATE TABLE threads (
@@ -22,12 +23,10 @@ CREATE TABLE threads (
 );
 
 -- 投稿。seq は全スレッドを通した通し番号で、待つ側の「どこまで読んだか」の位置になる。
--- notice が1の投稿は、エージェントの側の仕組みからの1行の知らせである。
 CREATE TABLE posts (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   thread_id TEXT NOT NULL REFERENCES threads(id),
   author TEXT NOT NULL REFERENCES participants(id),
-  notice INTEGER NOT NULL DEFAULT 0,
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
@@ -59,33 +58,41 @@ CREATE TABLE prepared_posts (
   attempted_at INTEGER NOT NULL
 );
 
--- 添付。中身はファイルに置く。upload_token は一度だけ使える書き込みURLの印で、書き終えたら消す。
+-- 添付。中身はファイルに置く。スレッドには結び付けず、最初の投稿より先にも上げられる。size が NULL の間は上げ終わっていない。
 CREATE TABLE attachments (
   id TEXT PRIMARY KEY,
-  thread_id TEXT NOT NULL REFERENCES threads(id),
-  uploader TEXT NOT NULL,
+  uploader TEXT NOT NULL REFERENCES participants(id),
   name TEXT NOT NULL,
   mime TEXT NOT NULL,
   size INTEGER,
-  upload_token TEXT,
   created_at INTEGER NOT NULL
 );
 
--- エージェントのAPIキー。所有者のアクセスキーはサーバーの環境変数にハッシュだけを置くので、ここには無い。
--- キーはハッシュだけを置き、行を消せばその場で取り消せる。
+-- エージェントのAPIキー。認証だけを担い、誰として書くかは持たない（参加者は繋ぐたびに名前で決まる）。
+-- 所有者のアクセスキーはサーバーの環境変数にハッシュだけを置くので、ここには無い。
+-- キーはハッシュだけを置き、行を消せばその場で取り消せる。label は設定の画面でキーを見分けるための札である。
 CREATE TABLE api_keys (
   id TEXT PRIMARY KEY,
   token_hash TEXT NOT NULL UNIQUE,
-  participant_id TEXT NOT NULL REFERENCES participants(id),
+  label TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   last_used_at INTEGER NOT NULL
 );
 
--- 待つURLの印。印はそのAPIキーで呼ばれた場所を待つだけに使え、本文は読めず、書き込めない。キーを消すと印も消える。
+-- 待つURLの印。印は、待つ参加者が呼ばれた場所を待つだけに使え、本文は読めず、書き込めない。
+-- 発行したAPIキーを消すと印も消える。
 CREATE TABLE waits (
   token_hash TEXT PRIMARY KEY,
   api_key_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+  participant_id TEXT NOT NULL REFERENCES participants(id),
   thread_id TEXT,
   after_seq INTEGER NOT NULL,
   used_at INTEGER NOT NULL
+);
+
+-- 所有者のアプリが発言の通知を受け取るための、端末のFCMの登録トークン。
+-- 所有者は1人なので、トークンだけを持つ。送って「登録が無効」と返った端末は、その場で消す。
+CREATE TABLE devices (
+  token TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
 );

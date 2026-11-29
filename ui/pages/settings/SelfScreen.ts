@@ -1,3 +1,4 @@
+import { MAX_NAME_LENGTH } from "../../../shared/profile";
 import { call } from "../../client/api";
 import { createAvatar } from "../../client/profiles";
 import type { Profile } from "../../client/types";
@@ -7,7 +8,7 @@ import { createSettingsGroup } from "../../components/SettingsGroup";
 import { createSettingsRow } from "../../components/SettingsRow";
 import { createScreenBody, type SettingsScreen } from "./types";
 
-export type ParticipantScreen = SettingsScreen & {
+export type SelfScreen = SettingsScreen & {
   /** 名前やアイコンが変わったら、示し直す。 */
   setProfile: (profile: Profile) => void;
 };
@@ -23,8 +24,8 @@ async function shrinkIcon(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("画像を変換できませんでした"))), "image/png"));
 }
 
-/** 参加者の名前とアイコン。投稿の書き手として出る名前で、エージェントは@この名前で呼ばれる。 */
-export function createParticipantScreen(initial: Profile, onError: (e: unknown) => void): ParticipantScreen {
+/** 所有者自身の名前とアイコン。投稿の書き手として出る名前で、エージェントの名前とアイコンはエージェントが自分で決めるので、ここでは替えない。 */
+export function createSelfScreen(initial: Profile, onError: (e: unknown) => void): SelfScreen {
   let profile = initial;
   const picker = document.createElement("input");
   picker.type = "file";
@@ -42,7 +43,7 @@ export function createParticipantScreen(initial: Profile, onError: (e: unknown) 
     picker.value = "";
     if (!file) return;
     try {
-      await call(`/api/participants/${profile.id}/icon`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await shrinkIcon(file) });
+      await call("/api/me/icon", { method: "PUT", headers: { "Content-Type": "image/png" }, body: await shrinkIcon(file) });
     } catch (e) {
       onError(e);
     }
@@ -51,18 +52,14 @@ export function createParticipantScreen(initial: Profile, onError: (e: unknown) 
 
   const name = createSettingsTextField({ label: "名前", placeholder: "名前" });
   name.input.value = profile.name;
-  name.input.maxLength = 40;
-  const nameGroup = createSettingsGroup({
-    title: "名前",
-    rows: [name.element],
-    note: profile.kind === "agent" ? "エージェントは、投稿の中で@この名前を書くと呼ばれます。" : "",
-  });
+  name.input.maxLength = MAX_NAME_LENGTH;
+  const nameGroup = createSettingsGroup({ title: "名前", rows: [name.element] });
   const save = createSettingsButton("保存", async () => {
     const value = name.input.value.trim();
     if (!value || value === profile.name) return;
     save.disabled = true;
     try {
-      await call(`/api/participants/${profile.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }) });
+      await call("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }) });
     } catch (e) {
       onError(e);
     } finally {

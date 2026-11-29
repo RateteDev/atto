@@ -1,28 +1,24 @@
 // サーバーの入口。1つのプロセスが、画面（public/）の配信、API、待つURLの口、配信のWebSocketをすべて受け持つ。
 import { join, normalize } from "node:path";
-import { embedMarkdown } from "../ui/article/markdown";
 import type { PreparedBody } from "../ui/article/prepare";
 import { sameMentions } from "../shared/mentions";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 import * as auth from "./auth";
 import * as db from "./db";
 import { type Env, loadEnv } from "./env";
+import { HttpError } from "./http-error";
+import { saveIcon } from "./icon";
 import { log } from "./log";
-import { checkNotice } from "./notice";
 import { BodyRejected, prepareForSave, savePrepared, withPrepared } from "./prepare";
-import { ProfileError, saveIcon, setOwnProfile } from "./profile";
 import * as push from "./push";
-import { eventsOf, holdWait, waitForEvents, waitUrl } from "./wait";
+import { holdWait, waitUrl } from "./wait";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
-const EVENTS_DEFAULT_SECONDS = 50;
-const EVENTS_MAX_SECONDS = 60;
-const iconUrl = (p: db.Participant) => (p.icon ? `/api/participants/${p.id}/icon?v=${p.icon}` : null);
+// 版は画像の中身のハッシュから導くので、同じ画像を送り直しても画面は読み込み直さず、替えたときだけ新しいURLになる。
+const iconUrl = (p: db.Participant) => (p.icon_sha256 ? `/api/participants/${p.id}/icon?v=${p.icon_sha256.slice(0, 8)}` : null);
 const participantView = (p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p) });
 
 const bad = (status: number, message: string) => Response.json({ error: message }, { status });
-
-const withCookie = (body: unknown, cookie: string) => Response.json(body, { headers: { "Set-Cookie": cookie } });
 
 /** 口に渡されたタグを検める。上限はエージェントの道具の定義と同じ値（shared/tags.ts）である。 */
 function tagsOf(value: unknown): string[] {
@@ -59,62 +55,26 @@ function updateThread(env: Env, id: string, change: { state?: "open" | "closed";
   return thread;
 }
 
-// ログインの前に使う入口。ログインとログアウトだけを受ける。
-async function publicAuth(request: Request, env: Env, path: string): Promise<Response | undefined> {
-  const m = request.method;
-  if (path === "/api/auth/login" && m === "POST") return withCookie({ ok: true }, auth.login(env, (await request.json().catch(() => ({}))) as { key?: unknown }));
-  if (path === "/api/auth/logout" && m === "POST") return withCookie({ ok: true }, auth.clearCookie);
-  return undefined;
-}
-
-// 所有者だけが行える操作。APIキーの発行・一覧・取り消しと、名前とアイコンの設定。
+// 所有者だけが行える操作。APIキーの発行・一覧・取り消し。
 async function ownerApi(request: Request, env: Env, parts: string[]): Promise<Response | undefined> {
   const m = request.method;
   if (parts[0] === "keys") {
     if (parts.length === 1 && m === "GET") return Response.json(auth.apiKeys(env));
     if (parts.length === 1 && m === "POST") {
-      const { name } = (await request.json()) as { name?: unknown };
-      const token = auth.issueApiKey(env, name);
-      env.HUB.publish({ type: "participants" });
-      return Response.json({ token });
+      const { label } = (await request.json().catch(() => ({}))) as { label?: unknown };
+      return Response.json({ token: auth.issueApiKey(env, label) });
     }
     if (parts[1] && m === "DELETE") {
       auth.removeApiKey(env, parts[1]);
       return Response.json({ ok: true });
     }
   }
-  if (parts[0] === "participants" && parts[1]) {
-    const p = db.getParticipant(env.DB, parts[1]);
-    if (!p) return bad(404, "no such participant");
-    if (parts.length === 2 && m === "PATCH") {
-      const { name } = (await request.json()) as { name?: unknown };
-      const next = auth.cleanName(name);
-      auth.requireFreeName(env, next, p.id);
-      db.renameParticipant(env.DB, p.id, next);
-      db.markProfileSet(env.DB, p.id);
-      env.HUB.publish({ type: "participants" });
-      return Response.json({ ok: true });
-    }
-    if (parts[2] === "icon" && m === "PUT") {
-      const mime = request.headers.get("Content-Type") ?? "";
-      try {
-        await saveIcon(env, p.id, mime, await request.arrayBuffer());
-      } catch (e) {
-        if (e instanceof ProfileError) return bad(e.status, e.message);
-        throw e;
-      }
-      db.markProfileSet(env.DB, p.id);
-      env.HUB.publish({ type: "participants" });
-      return Response.json({ ok: true });
-    }
-  }
   return undefined;
 }
 
-async function api(request: Request, env: Env, session: auth.Session, url: URL): Promise<Response> {
+async function api(request: Request, env: Env, session: auth.Session, me: db.Participant, url: URL): Promise<Response> {
   const parts = url.pathname.split("/").filter(Boolean).slice(1); // after "api"
   const m = request.method;
-  const me = session.participant_id;
 
   if (session.kind === "owner") {
     const r = await ownerApi(request, env, parts);
@@ -125,62 +85,54 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
     if (session.kind !== "owner") return bad(403, "only the owner's app can register a device");
     return push.registerDevice(env, ((await request.json().catch(() => ({}))) as { token?: unknown }).token) ? Response.json({ ok: true }) : bad(400, "token is not an FCM registration token");
   }
-  // エージェントが自分の名前とアイコンを1回だけ決める。名前は問い合わせの name、アイコンは本文の画像で、どちらかだけでもよい。
-  if (parts[0] === "me" && parts[1] === "profile" && parts.length === 2 && m === "PUT") {
-    const bytes = await request.arrayBuffer();
-    try {
-      const done = await setOwnProfile(env, db.getParticipant(env.DB, me), {
-        name: url.searchParams.get("name") ?? undefined,
-        icon: bytes.byteLength > 0 ? { mime: request.headers.get("Content-Type") ?? "", bytes } : undefined,
-      });
-      return Response.json(done);
-    } catch (e) {
-      if (e instanceof ProfileError) return bad(e.status, e.message);
-      throw e;
-    }
+  // 繋いでいる参加者自身。所有者は名前を画面から替えられ、エージェントの名前は繋ぐたびの見出しで決まるので替えられない。
+  if (parts[0] === "me" && parts.length === 1 && m === "GET") return Response.json(participantView(me));
+  if (parts[0] === "me" && parts.length === 1 && m === "PATCH") {
+    if (session.kind !== "owner") return bad(403, "only the owner renames themselves; an agent's name is the one it connects with");
+    const { name } = (await request.json().catch(() => ({}))) as { name?: unknown };
+    const next = auth.cleanName(name);
+    auth.requireFreeName(env, next, me.id);
+    db.renameParticipant(env.DB, me.id, next);
+    env.HUB.publish({ type: "participants" });
+    return Response.json({ ok: true });
   }
-  // profile_set は、ローカルの受け口が接続時の案内文に名前とアイコンの促しを足すかを決めるために見る。
-  if (parts[0] === "me") {
-    const self = db.getParticipant(env.DB, me)!;
-    return Response.json({ ...participantView(self), profile_set: self.profile_set === 1 });
+  // アイコンの画像。エージェントのローカルの受け口は起動のたびに送るので、同じ画像なら何も変えずに返す。
+  if (parts[0] === "me" && parts[1] === "icon" && parts.length === 2 && m === "PUT") {
+    const changed = await saveIcon(env, me, request.headers.get("Content-Type") ?? "", await request.arrayBuffer());
+    return Response.json({ changed });
   }
   if (parts[0] === "participants" && parts.length === 1) return Response.json(db.listParticipants(env.DB).map(participantView));
   if (parts[0] === "participants" && parts[2] === "icon" && m === "GET") {
     const file = await env.FILES.get("icons", parts[1]);
     if (!file) return bad(404, "no icon");
-    return new Response(file, { headers: { "Content-Type": db.iconMime(env.DB, parts[1]) ?? "image/png", "Cache-Control": "private, max-age=31536000, immutable" } });
-  }
-  // 自分が呼ばれるまで待つロングポーリング。セッションを開いていないエージェントを動かす常駐のプログラムが、APIキーで使う。
-  // 繋いだまま何も送らないので、途中の経路に切られない長さで返し、受ける側が cursor を after に渡して繰り返す。
-  if (parts[0] === "events" && m === "GET") {
-    const number = (name: string) => (url.searchParams.has(name) ? Number(url.searchParams.get(name)) : undefined);
-    const after = number("after") ?? db.latestSeq(env.DB);
-    const seconds = number("timeout_seconds") ?? EVENTS_DEFAULT_SECONDS;
-    if (!Number.isInteger(after) || after < 0) return bad(400, "after must be a non-negative integer");
-    if (!Number.isInteger(seconds) || seconds < 0 || seconds > EVENTS_MAX_SECONDS) return bad(400, `timeout_seconds must be an integer from 0 to ${EVENTS_MAX_SECONDS}`);
-    const mentions = await waitForEvents(env, me, after, url.searchParams.get("thread") ?? undefined, seconds * 1000, undefined, request.signal);
-    return Response.json(eventsOf(mentions, after));
+    // 画像はエージェントが上げた任意のファイルなので、SVGのスクリプトがURLを直接開いたときに動かないよう、添付と同じく隔離して返す。
+    return new Response(file, {
+      headers: {
+        "Content-Type": db.iconMime(env.DB, parts[1]) ?? "image/png",
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "Content-Security-Policy": "sandbox",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
   // 画面はスレッドを単位に並べるので当たりをスレッドごとにまとめ、エージェントは当たった投稿そのものを読む。
   if (parts[0] === "search" && parts.length === 1) return Response.json(db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
   if (parts[0] === "search" && parts[1] === "posts") return Response.json(db.search(env.DB, url.searchParams.get("q") ?? ""));
   // 待つURLを発行する。待つ印はAPIキーに結び付くので、所有者は使えない。
   if (parts[0] === "waits" && parts.length === 1 && m === "POST") {
-    if (!session.key_id) return bad(403, "only an agent waits for mentions; the owner does not");
+    if (session.kind !== "api_key") return bad(403, "only an agent waits for mentions; the owner does not");
     const { thread, after } = (await request.json().catch(() => ({}))) as { thread?: unknown; after?: unknown };
     if (thread !== undefined && (typeof thread !== "string" || !db.getThread(env.DB, thread))) return bad(404, "no such thread");
-    return Response.json({ url: waitUrl(env, session.key_id, seqOf(after, db.latestSeq(env.DB)), thread ?? null) });
+    return Response.json({ url: waitUrl(env, session.key_id, me.id, seqOf(after, db.latestSeq(env.DB)), thread ?? null) });
   }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return Response.json(db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
-    // 画面は最初の投稿の前に添付を上げるため、本文を渡さなければ投稿のないスレッドを先に作る。本文を渡すと、最初の投稿まで1回で行う。
     if (m === "POST") {
       const { body, tags } = (await request.json().catch(() => ({}))) as { body?: unknown; tags?: unknown };
-      if (body === undefined) return Response.json({ thread: db.createThread(env.DB, me, tagsOf(tags)) });
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
-      const prepared = await prepareForSave(env, me, body);
-      const thread = db.createThread(env.DB, me, tagsOf(tags));
-      return Response.json({ thread, post: savePost(env, me, thread.id, body, prepared) });
+      const prepared = await prepareForSave(env, me.id, body);
+      const thread = db.createThread(env.DB, me.id, tagsOf(tags));
+      return Response.json({ thread, post: savePost(env, me.id, thread.id, body, prepared) });
     }
   }
   if (parts[0] === "threads" && parts[1]) {
@@ -201,20 +153,14 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       const { after } = (await request.json().catch(() => ({}))) as { after?: unknown };
       const from = seqOf(after, 0);
       let posts = db.readPosts(env.DB, thread.id, from);
-      if (db.markRead(env.DB, me, posts)) env.HUB.publish({ type: "read", thread_id: thread.id });
+      if (db.markRead(env.DB, me.id, posts)) env.HUB.publish({ type: "read", thread_id: thread.id });
       if (posts.length > 0) posts = db.readPosts(env.DB, thread.id, from, posts.length);
       return Response.json({ thread, posts });
     }
     if (parts[2] === "posts" && m === "POST") {
       const { body } = (await request.json()) as { body: string };
       if (!body?.trim()) return bad(400, "body is required");
-      return Response.json(savePost(env, me, thread.id, body, await prepareForSave(env, me, body)));
-    }
-    if (parts[2] === "notices" && m === "POST") {
-      const { text } = (await request.json().catch(() => ({}))) as { text?: unknown };
-      const p = db.addNotice(env.DB, thread.id, me, checkNotice(text));
-      env.HUB.publish({ type: "post", seq: p.seq, thread_id: thread.id, author: me });
-      return Response.json(p);
+      return Response.json(savePost(env, me.id, thread.id, body, await prepareForSave(env, me.id, body)));
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
     if (Number.isInteger(seq) && m === "GET") {
@@ -228,12 +174,12 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
       const before = db.getPost(env.DB, seq);
       if (!before || before.thread_id !== thread.id) return bad(404, "no such post");
-      if (before.author !== me || before.author_kind !== "owner") return bad(403, "only the owner's own posts can be edited");
+      if (before.author !== me.id || before.author_kind !== "owner") return bad(403, "only the owner's own posts can be edited");
       if (!sameMentions(before.body, body, db.callableNames(env.DB))) {
         // 読まれた後は、呼びかけの違いより先に、読まれたことを理由にする。
         return db.isRead(env.DB, seq) ? bad(409, "the post has been read and can no longer be edited") : bad(422, "the people mentioned cannot be changed");
       }
-      const r = db.editPost(env.DB, thread.id, seq, me, body);
+      const r = db.editPost(env.DB, thread.id, seq, me.id, body);
       if ("refused" in r) {
         if (r.refused === "read") return bad(409, "the post has been read and can no longer be edited");
         if (r.refused === "closed") return bad(409, "the thread is closed");
@@ -248,13 +194,15 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
       updateThread(env, thread.id, { state });
       return Response.json({ ok: true });
     }
-    if (parts[2] === "attachments" && m === "POST") {
-      const name = url.searchParams.get("name") ?? "file";
-      const mime = request.headers.get("Content-Type") ?? "application/octet-stream";
-      const a = db.createAttachment(env.DB, thread.id, me, name, mime);
-      db.finishUpload(env.DB, a.id, await env.FILES.put("attachments", a.id, request.body));
-      return Response.json({ id: a.id, name, mime, markdown: embedMarkdown(a.id, name, mime) });
-    }
+  }
+  // 添付を上げる。スレッドに結び付けないので、スレッドを立てる最初の投稿より先にも上げられる。
+  if (parts[0] === "attachments" && parts.length === 1 && m === "POST") {
+    const name = url.searchParams.get("name")?.trim();
+    if (!name) return bad(400, "name is required");
+    const mime = request.headers.get("Content-Type") ?? "application/octet-stream";
+    const a = db.createAttachment(env.DB, me.id, name, mime);
+    db.finishUpload(env.DB, a.id, await env.FILES.put("attachments", a.id, request.body));
+    return Response.json({ id: a.id, name, mime });
   }
   // 画面がカードやプレビューを描くための情報と、エージェントが中身を取る前に種類と大きさを見るための情報。中身は取らずに、添付の記録だけを返す。
   if (parts[0] === "attachments" && parts[1] && parts[2] === "info" && m === "GET") {
@@ -309,15 +257,14 @@ async function handle(request: Request, env: Env, upgrade: () => boolean): Promi
   if (!url.pathname.startsWith("/api/")) return page(request, url);
 
   try {
-    const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
-    if (pub) return pub;
     const session = auth.sessionOf(env, request);
     if (!session) return bad(401, "unauthorized");
+    const me = auth.participantOf(env, session, request);
     // 画面へ出来事を流す。
     if (url.pathname === "/api/feed") return upgrade() ? undefined : new Response("expected websocket", { status: 426 });
-    return await api(request, env, session, url);
+    return await api(request, env, session, me, url);
   } catch (e) {
-    if (e instanceof auth.AuthError) return bad(e.status, e.message);
+    if (e instanceof HttpError) return bad(e.status, e.message);
     // 描けない本文は保存しない。誤りの行を、書き手がそのまま直しに行ける形で返す。
     if (e instanceof BodyRejected) return Response.json({ error: e.message, problems: e.problems }, { status: 422 });
     if (e instanceof RangeError) return bad(400, e.message);

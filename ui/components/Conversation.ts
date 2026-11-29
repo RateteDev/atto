@@ -75,28 +75,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     true,
   );
 
-  /**
-   * 外の連携からの知らせ。Meplyの区切り通知と同じく、アイコン・送り主・本文の1行で示し、参加者の発言と見分けられるよう中央に置く。
-   * 時刻は前後の投稿から分かるので出さない。本文は受け取るときに幅を確かめてあり、それでも入らない狭い画面では末尾を省く。
-   */
-  function renderNotice(p: Post): HTMLElement {
-    const post = document.createElement("article");
-    post.className = "post post-notice";
-    post.id = `p${p.seq}`;
-    const icon = createIcon("plugin");
-    icon.classList.add("post-notice-icon");
-    const from = document.createElement("span");
-    from.className = "post-notice-from";
-    from.textContent = `${displayName(p.author)}：`;
-    const text = document.createElement("span");
-    text.className = "post-notice-text";
-    text.textContent = p.body;
-    post.append(icon, from, text);
-    return post;
-  }
-
   function renderPost(initial: Post): HTMLElement {
-    if (initial.notice) return renderNotice(initial);
     let p = initial;
     const human = isHuman(p.author);
     const post = document.createElement("article");
@@ -169,7 +148,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
         if (arriving) post.dataset.motion = "rise";
         list.append(post);
         last = p.seq;
-        if (!p.notice) authors = [p.author, ...authors.filter((a) => a !== p.author)];
+        authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       if (toBottom) scroller.scrollTop = scroller.scrollHeight;
     },

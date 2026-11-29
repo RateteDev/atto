@@ -93,13 +93,12 @@ export function registerDevice(env: PushEnv, token: unknown): boolean {
 /**
  * 参加者の発言を保存したあとに呼ぶ。所有者のほかの参加者の発言なら、所有者の端末へ知らせる。
  * 載せるのは、押したときに開く発言の位置と、通知に見せる書き手・抜粋・スレッドの題である。
- * 知らせ（notice）は発言ではないので送らない。
  */
 export async function posted(env: PushEnv, threadId: string, seq: number): Promise<void> {
   const account = env.FCM;
   if (!account) return;
   const post = db.readPosts(env.DB, threadId, seq - 1, 1)[0];
-  if (!post || post.seq !== seq || post.notice === 1 || post.author_kind !== "agent") return;
+  if (!post || post.seq !== seq || post.author_kind !== "agent") return;
   const devices = env.DB.query<{ token: string }, []>("SELECT token FROM devices").all();
   if (devices.length === 0) return;
   const first = db.firstBody(env.DB, threadId);

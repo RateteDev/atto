@@ -5,14 +5,16 @@ import { onProfilesChange, profileOf } from "../client/profiles";
 import type { ApiKey } from "../client/types";
 import type { ConfirmRequest } from "../components/ConfirmDialog";
 import { createPageHeader } from "../components/PageHeader";
-import { createAgentsScreen } from "./settings/AgentsScreen";
 import { createApiKeyDetailScreen } from "./settings/ApiKeyDetailScreen";
 import { createApiKeyScreen } from "./settings/ApiKeyScreen";
+import { createApiKeysScreen } from "./settings/ApiKeysScreen";
 import { createNavigation } from "./settings/navigation";
-import { createParticipantScreen, type ParticipantScreen } from "./settings/ParticipantScreen";
 import { createRootScreen } from "./settings/RootScreen";
+import { createSelfScreen, type SelfScreen } from "./settings/SelfScreen";
 import type { SettingsScreen } from "./settings/types";
 import "./SettingsPage.css";
+
+const OWNER = "owner";
 
 export type SettingsPage = {
   element: HTMLElement;
@@ -24,11 +26,10 @@ export type SettingsPage = {
 
 /**
  * 設定。一覧と下位ページは同じ領域へ入れ替えて示し、戻る操作は下位ページから一覧へ、一覧から設定の外へ進む。
- * 参加者と発行済みのAPIキーは場の出来事で読み直し、開いたままでも最新にする。
+ * 自分の名前とアイコンは場の出来事で読み直し、開いたままでも最新にする。
  */
 export function createSettingsPage(callbacks: {
   onBack: () => void;
-  onLogout: () => void;
   confirm: (request: ConfirmRequest) => void;
 }): SettingsPage {
   const page = document.createElement("section");
@@ -52,28 +53,21 @@ export function createSettingsPage(callbacks: {
   };
 
   let keys: ApiKey[] = [];
-  let participantPage: { id: string; screen: ParticipantScreen } | null = null;
+  let selfPage: SelfScreen | null = null;
   let keyPage: { id: string; screen: SettingsScreen } | null = null;
 
-  const agentsScreen = createAgentsScreen({
-    openIssue: () => navigation.push(createApiKeyScreen(showError)),
+  const apiKeysScreen = createApiKeysScreen({
+    openIssue: () => navigation.push(createApiKeyScreen({ onError: showError, onIssued: () => void showKeys().catch(showError) })),
     open: openKey,
   });
   const root = createRootScreen({
-    openSelf: () => openParticipant("owner"),
-    openAgents: () => navigation.push(agentsScreen),
-    logout: () =>
-      callbacks.confirm({
-        title: "ログアウト",
-        message: "この端末のログインを取り消します。もう一度使うときは、アクセスキーでログインします。",
-        action: "ログアウト",
-        onConfirm: callbacks.onLogout,
-      }),
+    openSelf,
+    openApiKeys: () => navigation.push(apiKeysScreen),
   });
 
-  function openParticipant(id: string): void {
-    const screen = createParticipantScreen(profileOf(id), showError);
-    participantPage = { id, screen };
+  function openSelf(): void {
+    const screen = createSelfScreen(profileOf(OWNER), showError);
+    selfPage = screen;
     navigation.push(screen);
   }
 
@@ -81,7 +75,6 @@ export function createSettingsPage(callbacks: {
     const entry = keys.find((k) => k.id === id);
     if (!entry) return;
     const screen = createApiKeyDetailScreen(entry, {
-      openParticipant: () => openParticipant(entry.participant_id),
       confirm: callbacks.confirm,
       onRemove: async () => {
         try {
@@ -98,7 +91,7 @@ export function createSettingsPage(callbacks: {
 
   async function showKeys(): Promise<void> {
     keys = await call<ApiKey[]>("/api/keys");
-    agentsScreen.setList(keys);
+    apiKeysScreen.setList(keys);
     if (keyPage && !keys.some((k) => k.id === keyPage?.id)) {
       const { screen } = keyPage;
       keyPage = null;
@@ -107,8 +100,8 @@ export function createSettingsPage(callbacks: {
   }
 
   function showProfiles(): void {
-    root.setSelfName(profileOf("owner").name);
-    if (participantPage) participantPage.screen.setProfile(profileOf(participantPage.id));
+    root.setSelfName(profileOf(OWNER).name);
+    selfPage?.setProfile(profileOf(OWNER));
   }
 
   /** 一覧へ戻ったときに、スクロールの位置を元へ戻す。 */
@@ -127,11 +120,7 @@ export function createSettingsPage(callbacks: {
   const navigation = createNavigation<SettingsScreen>(root, show);
   scroll.append(root.element);
 
-  // APIキーの発行は参加者を変えるので、参加者が変わったらキーの一覧も読み直す。
-  const stop = onProfilesChange(() => {
-    showProfiles();
-    void showKeys().catch(showError);
-  });
+  const stop = onProfilesChange(showProfiles);
   showProfiles();
   void showKeys().catch(showError);
 

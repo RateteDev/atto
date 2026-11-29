@@ -2,11 +2,10 @@ import type { Database } from "bun:sqlite";
 import { mentionedNames } from "../shared/mentions";
 
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
-/** notice が1の投稿は、エージェントの側の仕組みからの1行の知らせで、参加者の発言ではない。 */
-export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; notice: 0 | 1; body: string; created_at: number };
-export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null; profile_set: 0 | 1 };
+export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
-export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
+export type Attachment = { id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 
@@ -24,11 +23,8 @@ export function createThread(db: Database, by: string, tags: readonly string[] =
   return t;
 }
 
-// 知らせは会話の中身ではないので、題・最後の発言・書き手・呼びかけには数えない。alias は posts の別名である。
-const spoken = (alias: string) => `${alias}.notice = 0`;
-
 // 題の代わりに一覧や検索で見せる、スレッドの最初の投稿の冒頭。
-const FIRST_BODY = `(SELECT substr(f.body, 1, 300) FROM posts f WHERE f.thread_id = t.id AND ${spoken("f")} ORDER BY f.seq LIMIT 1)`;
+const FIRST_BODY = `(SELECT substr(f.body, 1, 300) FROM posts f WHERE f.thread_id = t.id ORDER BY f.seq LIMIT 1)`;
 
 /** スレッドの最初の発言の冒頭。通知に題として載せる。 */
 export function firstBody(db: Database, threadId: string): string | null {
@@ -41,8 +37,8 @@ export function listThreads(db: Database, state: "open" | "closed" | "all"): Thr
     .query<Stored<ThreadSummary, "tags" | "authors">, string[]>(
       `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
        (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count,
-       (SELECT json_group_array(DISTINCT a.author) FROM posts a WHERE a.thread_id = t.id AND ${spoken("a")}) AS authors
-     FROM threads t LEFT JOIN posts p ON p.seq = (SELECT max(l.seq) FROM posts l WHERE l.thread_id = t.id AND ${spoken("l")})
+       (SELECT json_group_array(DISTINCT a.author) FROM posts a WHERE a.thread_id = t.id) AS authors
+     FROM threads t LEFT JOIN posts p ON p.seq = (SELECT max(l.seq) FROM posts l WHERE l.thread_id = t.id)
      ${where} ORDER BY t.updated_at DESC LIMIT 200`,
     )
     .all(...(state === "all" ? [] : [state]));
@@ -72,7 +68,7 @@ export function addPost(db: Database, threadId: string, author: string, body: st
     db.query("UPDATE threads SET updated_at = ? WHERE id = ?").run(now, threadId);
     return row!.seq;
   })();
-  return { seq, thread_id: threadId, author, notice: 0, body, created_at: now };
+  return { seq, thread_id: threadId, author, body, created_at: now };
 }
 
 /** 1件の投稿。書き手の名前と種類を添える。 */
@@ -106,13 +102,6 @@ export function editPost(db: Database, threadId: string, seq: number, by: string
 /** 誰かが読んだ投稿か。 */
 export function isRead(db: Database, seq: number): boolean {
   return db.query("SELECT 1 AS n FROM post_reads WHERE seq = ?").get(seq) !== null;
-}
-
-/** 1行の知らせを投稿する。話は進んでいないので、一覧の並びを決める updated_at は動かさない。 */
-export function addNotice(db: Database, threadId: string, author: string, text: string): Post {
-  const now = Date.now();
-  const r = db.query<{ seq: number }, [string, string, string, number]>("INSERT INTO posts (thread_id, author, notice, body, created_at) VALUES (?, ?, 1, ?, ?) RETURNING seq").get(threadId, author, text, now);
-  return { seq: r!.seq, thread_id: threadId, author, notice: 1, body: text, created_at: now };
 }
 
 export function readPosts(db: Database, threadId: string, after: number, limit = 200): Post[] {
@@ -171,7 +160,7 @@ export type Mention = { seq: number; thread_id: string };
 export function mentionsFor(db: Database, me: string, after: number, threadId?: string): Mention[] {
   const query = db.query<Mention & { body: string; name: string }, (string | number)[]>(
     `SELECT p.seq, p.thread_id, p.body, m.name FROM posts p JOIN participants m ON m.id = ?2
-     WHERE p.seq > ?1 AND p.author != ?2 AND ${spoken("p")} AND p.body LIKE '%@' || m.name || '%' ${threadId ? "AND p.thread_id = ?3" : ""}
+     WHERE p.seq > ?1 AND p.author != ?2 AND p.body LIKE '%@' || m.name || '%' ${threadId ? "AND p.thread_id = ?3" : ""}
      ORDER BY p.seq LIMIT 200`,
   );
   const rows = threadId ? query.all(after, me, threadId) : query.all(after, me);
@@ -220,9 +209,9 @@ export function searchThreads(db: Database, q: string): Post[] {
   return db.query<Post, [string]>(`SELECT p.* FROM (${matched}) m JOIN posts p ON p.seq = m.seq ORDER BY p.seq DESC LIMIT 200`).all(arg);
 }
 
-export function createAttachment(db: Database, threadId: string, uploader: string, name: string, mime: string): Attachment {
-  const a: Attachment = { id: newId("at"), thread_id: threadId, uploader, name, mime, size: null, created_at: Date.now() };
-  db.query("INSERT INTO attachments (id, thread_id, uploader, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)").run(a.id, a.thread_id, a.uploader, a.name, a.mime, a.created_at);
+export function createAttachment(db: Database, uploader: string, name: string, mime: string): Attachment {
+  const a: Attachment = { id: newId("at"), uploader, name, mime, size: null, created_at: Date.now() };
+  db.query("INSERT INTO attachments (id, uploader, name, mime, size, created_at) VALUES (?, ?, ?, ?, NULL, ?)").run(a.id, a.uploader, a.name, a.mime, a.created_at);
   return a;
 }
 
@@ -234,16 +223,19 @@ export function finishUpload(db: Database, id: string, size: number): void {
   db.query("UPDATE attachments SET size = ? WHERE id = ?").run(size, id);
 }
 
+const PARTICIPANT_COLUMNS = "id, kind, name, icon_sha256";
+
 export function listParticipants(db: Database): Participant[] {
-  return db.query<Participant, []>("SELECT id, kind, name, icon, profile_set FROM participants ORDER BY created_at").all();
+  return db.query<Participant, []>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants ORDER BY created_at`).all();
 }
 
 export function getParticipant(db: Database, id: string): Participant | null {
-  return db.query<Participant, [string]>("SELECT id, kind, name, icon, profile_set FROM participants WHERE id = ?").get(id);
+  return db.query<Participant, [string]>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants WHERE id = ?`).get(id);
 }
 
-export function markProfileSet(db: Database, id: string): void {
-  db.query("UPDATE participants SET profile_set = 1 WHERE id = ?").run(id);
+/** 初めてその名前で繋いだエージェントを参加者にする。 */
+export function createAgent(db: Database, name: string): Participant {
+  return db.query<Participant, [string, string, number]>(`INSERT INTO participants (id, kind, name, created_at) VALUES (?, 'agent', ?, ?) RETURNING ${PARTICIPANT_COLUMNS}`).get(newId("pt"), name, Date.now())!;
 }
 
 export function renameParticipant(db: Database, id: string, name: string): void {
@@ -255,7 +247,6 @@ export function iconMime(db: Database, id: string): string | null {
   return db.query<{ icon_mime: string | null }, [string]>("SELECT icon_mime FROM participants WHERE id = ?").get(id)?.icon_mime ?? null;
 }
 
-// icon は画像の置き場ではなく版の印で、画像を替えるたびに変えて、画面の読み込み直しを促す。
-export function setParticipantIcon(db: Database, id: string, version: string, mime: string): void {
-  db.query("UPDATE participants SET icon = ?, icon_mime = ? WHERE id = ?").run(version, mime, id);
+export function setParticipantIcon(db: Database, id: string, sha256: string, mime: string): void {
+  db.query("UPDATE participants SET icon_sha256 = ?, icon_mime = ? WHERE id = ?").run(sha256, mime, id);
 }

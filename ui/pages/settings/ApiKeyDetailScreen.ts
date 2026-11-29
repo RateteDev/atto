@@ -9,7 +9,6 @@ import { createScreenBody, STALE_NOTE, type SettingsScreen } from "./types";
 export function createApiKeyDetailScreen(
   entry: ApiKey,
   callbacks: {
-    openParticipant: () => void;
     confirm: (request: ConfirmRequest) => void;
     onRemove: () => void;
   },
@@ -21,14 +20,11 @@ export function createApiKeyDetailScreen(
     ],
     note: entry.stale ? `${STALE_NOTE}。使わないなら取り消してください。` : "",
   });
-  const participant = createSettingsGroup({
-    rows: [createSettingsRow({ kind: "navigate", label: "名前とアイコン" }, callbacks.openParticipant).element],
-  });
   const remove = createSettingsGroup({
     rows: [
       createSettingsRow({ kind: "danger", label: "キーを取り消す" }, () =>
         callbacks.confirm({
-          title: `「${entry.name}」のキーを取り消す`,
+          title: `「${entry.label}」のキーを取り消す`,
           message: "このキーでは繋げなくなります。もう一度使うときは、キーを発行し直してください。",
           action: "取り消す",
           onConfirm: callbacks.onRemove,
@@ -37,7 +33,7 @@ export function createApiKeyDetailScreen(
     ],
   });
   return {
-    title: entry.name,
-    element: createScreenBody(info.element, participant.element, remove.element),
+    title: entry.label,
+    element: createScreenBody(info.element, remove.element),
   };
 }
