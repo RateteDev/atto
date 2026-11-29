@@ -217,18 +217,18 @@ export function searchThreads(db: Database, q: string): Post[] {
   return db.query<Post, [string]>(`SELECT p.* FROM (${matched}) m JOIN posts p ON p.seq = m.seq ORDER BY p.seq DESC LIMIT 200`).all(arg);
 }
 
-export function createAttachment(db: Database, threadId: string, uploader: string, name: string, mime: string): Attachment & { upload_token: string } {
-  const a = { id: newId("at"), thread_id: threadId, uploader, name, mime, size: null, created_at: Date.now(), upload_token: crypto.randomUUID() };
-  db.query("INSERT INTO attachments (id, thread_id, uploader, name, mime, size, upload_token, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)").run(a.id, a.thread_id, a.uploader, a.name, a.mime, a.upload_token, a.created_at);
+export function createAttachment(db: Database, threadId: string, uploader: string, name: string, mime: string): Attachment {
+  const a: Attachment = { id: newId("at"), thread_id: threadId, uploader, name, mime, size: null, created_at: Date.now() };
+  db.query("INSERT INTO attachments (id, thread_id, uploader, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)").run(a.id, a.thread_id, a.uploader, a.name, a.mime, a.created_at);
   return a;
 }
 
-export function getAttachment(db: Database, id: string): (Attachment & { upload_token: string | null }) | null {
-  return db.query<Attachment & { upload_token: string | null }, [string]>("SELECT * FROM attachments WHERE id = ?").get(id);
+export function getAttachment(db: Database, id: string): Attachment | null {
+  return db.query<Attachment, [string]>("SELECT * FROM attachments WHERE id = ?").get(id);
 }
 
 export function finishUpload(db: Database, id: string, size: number): void {
-  db.query("UPDATE attachments SET size = ?, upload_token = NULL WHERE id = ?").run(size, id);
+  db.query("UPDATE attachments SET size = ? WHERE id = ?").run(size, id);
 }
 
 export function listParticipants(db: Database): Participant[] {

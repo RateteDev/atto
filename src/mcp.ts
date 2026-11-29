@@ -2,11 +2,9 @@ import { McpServer } from "@modelcontextprotocol/server";
 import * as db from "./db";
 import type { Files } from "./files";
 import type { Hub } from "./hub";
-import { embedMarkdown } from "../ui/article/markdown";
 import { instructions, META, PROFILE_HINT, toolNamed, tools } from "../mcp/definitions";
 import { checkBody, type Problem, savePrepared } from "./prepare";
-import { cleanName, type Session } from "./auth";
-import { checkIcon, ProfileError, saveIcon } from "./profile";
+import type { Session } from "./auth";
 import { type WaitEnv, waitUrl } from "./wait";
 
 export type McpEnv = WaitEnv & { FILES: Files; HUB: Hub };
@@ -69,14 +67,6 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string) {
       env.HUB.publish({ type: "post", seq: p.seq, thread_id: thread, author: me });
       return json(p);
     },
-    create_upload: async ({ thread, name, mime }) => {
-      const a = db.createAttachment(env.DB, thread, me, name, mime);
-      return json({
-        attachment_id: a.id,
-        upload_url: `${origin}/api/uploads/${a.id}?token=${a.upload_token}`,
-        markdown: embedMarkdown(a.id, name, mime),
-      });
-    },
     get_attachment: async ({ id }) => {
       const a = db.getAttachment(env.DB, id);
       const file = a && (await env.FILES.get("attachments", id));
@@ -101,25 +91,6 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string) {
       env.HUB.publish({ type: "thread", id: t.id, state: t.state });
       return json(t);
     },
-    update_profile: async ({ name, icon }) => {
-      if (session.kind !== "api_key") throw new Error("Only an agent sets its own profile; the owner uses the settings screen");
-      if (!self || self.profile_set) throw new Error("The name and icon were already set. The owner can change them in Itoguchi's settings.");
-      if (name === undefined && icon === undefined) throw new Error("Give a name, an icon, or both.");
-      const bytes = icon ? Uint8Array.from(atob(icon.data), (c) => c.charCodeAt(0)) : undefined;
-      try {
-        if (icon && bytes) checkIcon(icon.mime, bytes.byteLength);
-        const next = name === undefined ? undefined : cleanName(name);
-        // 検めが済んでから書く。名前だけが変わって、アイコンで断られる状態を作らない。
-        if (icon && bytes) await saveIcon(env, me, icon.mime, bytes.buffer as ArrayBuffer);
-        if (next !== undefined) db.renameParticipant(env.DB, me, next);
-      } catch (e) {
-        if (e instanceof ProfileError) throw new Error(e.message);
-        throw e;
-      }
-      db.markProfileSet(env.DB, me);
-      env.HUB.publish({ type: "participants" });
-      return json({ name: db.getParticipant(env.DB, me)?.name, icon: Boolean(icon) });
-    },
     wait_url: async ({ thread, after }) => {
       if (thread && !(db.getThread(env.DB, thread))) throw new Error(`No thread ${thread}`);
       return json({ url: waitUrl(env, session, origin, after ?? db.latestSeq(env.DB), thread ?? null) });
@@ -127,7 +98,7 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string) {
   };
 
   for (const def of tools) {
-    // 全部を載せる。ローカルの受け口が、見せる道具と手元で動かす道具を _meta で見分ける。
+    // 全部を載せる。ローカルの受け口が、手元で動かす道具を _meta で見分ける。
     const handler: Handler =
       def.runs === "server"
         ? handlers[def.name] ?? missing(def.name)
@@ -139,7 +110,7 @@ export function buildMcpServer(env: McpEnv, session: Session, origin: string) {
       {
         description: def.description,
         inputSchema: def.input,
-        _meta: { [META.runs]: def.runs, [META.listed]: def.listed, [META.files]: def.localFiles ?? {} },
+        _meta: { [META.runs]: def.runs, [META.files]: def.localFiles ?? {} },
       },
       handler as never,
     );

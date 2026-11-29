@@ -21,40 +21,49 @@ await remote.connect(
 );
 
 type Args = Record<string, unknown>;
-type CallRemote = (name: string, args: Args) => Promise<CallToolResult>;
-const textOf = (r: CallToolResult) => r.content.map((c) => (c.type === "text" ? c.text : "")).join("");
-const callRemote: CallRemote = async (name, args) => {
-  const r = await remote.callTool({ name, arguments: args });
-  if (r.isError) throw new Error(textOf(r));
-  return r;
-};
+
+/** サーバーのHTTPの口を、このエージェントのAPIキーで呼ぶ。 */
+async function api(path: string, init: RequestInit): Promise<unknown> {
+  const res = await fetch(new URL(path, base), { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } });
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return body;
+}
+
+/** 拡張子から種類を決める。分からないものは中身を問わない種類として扱う。 */
+const mimeOf = (path: string) => Bun.file(path).type.split(";")[0] || "application/octet-stream";
+
+async function fileAt(rawPath: unknown): Promise<string> {
+  const path = resolve(String(rawPath));
+  if (!(await stat(path)).isFile()) throw new Error(`${path} is not a file`);
+  return path;
+}
+
+const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value, null, 1) }] });
 
 /** 手元で動く道具の処理。定義はサーバーの一覧にあり、ここには処理だけを置く。 */
 const localHandlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   async attach_file(args) {
-    const path = resolve(String(args.path));
-    if (!(await stat(path)).isFile()) throw new Error(`${path} is not a file`);
+    const path = await fileAt(args.path);
     const name = basename(path);
-    // 拡張子から種類を決める。分からないものは中身を問わない種類として上げる。
-    const mime = Bun.file(path).type.split(";")[0] || "application/octet-stream";
-    const reserved = JSON.parse(textOf(await callRemote("create_upload", { thread: args.thread, name, mime }))) as {
-      attachment_id: string;
-      upload_url: string;
-      markdown: string;
-    };
-    const put = await fetch(reserved.upload_url, { method: "PUT", body: await readFile(path), headers: { "Content-Type": mime } });
-    if (!put.ok) throw new Error(`Upload failed: HTTP ${put.status} ${await put.text()}`);
-    return { content: [{ type: "text", text: JSON.stringify({ attachment_id: reserved.attachment_id, markdown: reserved.markdown }, null, 1) }] };
+    const uploaded = (await api(`/api/threads/${encodeURIComponent(String(args.thread))}/attachments?name=${encodeURIComponent(name)}`, {
+      method: "POST",
+      headers: { "Content-Type": mimeOf(path) },
+      body: await readFile(path),
+    })) as { id: string; markdown: string };
+    return text({ attachment_id: uploaded.id, markdown: uploaded.markdown });
   },
   // 画像の中身はこのプロセスがサーバーへ送るので、エージェントの文脈には載らない。
   async set_profile(args) {
-    let icon: { mime: string; data: string } | undefined;
-    if (args.icon_path !== undefined) {
-      const path = resolve(String(args.icon_path));
-      if (!(await stat(path)).isFile()) throw new Error(`${path} is not a file`);
-      icon = { mime: Bun.file(path).type.split(";")[0], data: (await readFile(path)).toString("base64") };
-    }
-    return callRemote("update_profile", { name: args.name, icon });
+    const icon = args.icon_path === undefined ? undefined : await fileAt(args.icon_path);
+    const query = args.name === undefined ? "" : `?name=${encodeURIComponent(String(args.name))}`;
+    return text(
+      await api(`/api/me/profile${query}`, {
+        method: "PUT",
+        headers: icon ? { "Content-Type": mimeOf(icon) } : {},
+        body: icon ? await readFile(icon) : undefined,
+      }),
+    );
   },
 };
 
@@ -66,7 +75,6 @@ for (const tool of (await remote.listTools()).tools) {
   if (runs === "local" && !localHandlers[tool.name]) {
     throw new Error(`Itoguchi defines the local tool ${tool.name}, which this local server does not have; update it`);
   }
-  if (meta[META.listed] !== true) continue;
   const files = (meta[META.files] ?? {}) as Record<string, string>;
   listed.set(tool.name, { tool: withLocalFiles(tool, files), runs, files });
 }
