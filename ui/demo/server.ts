@@ -8,10 +8,10 @@ import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } fr
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
 type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
-type Attachment = { id: string; thread_id: string; name: string; mime: string; blob: Blob };
+type Attachment = { id: string; name: string; mime: string; blob: Blob };
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "participants" };
 type Read = { seq: number; thread_id: string; participant: string; read_at: number };
-type ApiKey = { id: string; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
+type ApiKey = { id: string; label: string; created_at: number; last_used_at: number; stale: boolean };
 
 const ME = "owner";
 let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent" }[] = [];
@@ -156,16 +156,25 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   const parts = url.pathname.split("/").filter(Boolean).slice(1);
   const m = (init.method ?? "GET").toUpperCase();
   const body = async () => JSON.parse(String(init.body ?? "{}"));
-  if (parts[0] === "me") return json({ id: ME, name: profiles.find((p) => p.id === ME)?.name ?? ME });
+  if (parts[0] === "me" && parts.length === 1) {
+    const me = profiles.find((p) => p.id === ME);
+    if (m === "PATCH") {
+      const { name } = await body();
+      if (me) me.name = name;
+      publish({ type: "participants" });
+      return json({ ok: true });
+    }
+    return json({ id: ME, name: me?.name ?? ME });
+  }
+  if (parts[0] === "me" && parts[1] === "icon") return json({ changed: false });
   if (parts[0] === "participants") return json(profiles);
   if (parts[0] === "keys") {
     if (m === "GET") return json(keys);
     if (m === "DELETE") keys = keys.filter((k) => k.id !== parts[1]);
     else {
-      const { name } = await body();
-      keys.push({ id: newId("key"), name, participant_id: "claude-code", created_at: Date.now(), last_used_at: Date.now(), stale: false });
+      const { label } = await body();
+      keys.push({ id: newId("key"), label, created_at: Date.now(), last_used_at: Date.now(), stale: false });
     }
-    publish({ type: "participants" });
     return json({ ok: true, token: "itg_demo_0000000000000000" });
   }
   if (parts[0] === "search") {
@@ -177,7 +186,12 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   }
   if (parts[0] === "threads" && parts.length === 1) {
     if (m === "GET") return json(summaries(url.searchParams.get("state") ?? "open"));
-    return json({ thread: createThread(ME) });
+    const { body: b } = await body();
+    if (!b?.trim()) return json({ error: "body is required" }, 400);
+    const thread = createThread(ME);
+    const post = await addPost(thread.id, ME, b);
+    scheduleAgentReply(thread.id, b);
+    return json({ thread, post });
   }
   if (parts[0] === "threads" && parts[1]) {
     const t = threads.get(parts[1]);
@@ -220,13 +234,13 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
       publish({ type: "thread", id: t.id, state });
       return json({ ok: true });
     }
-    if (parts[2] === "attachments") {
-      const name = url.searchParams.get("name") ?? "file";
-      const mime = new Headers(init.headers).get("Content-Type") ?? "application/octet-stream";
-      const a = { id: newId("at"), thread_id: t.id, name, mime, blob: init.body as Blob };
-      attachments.set(a.id, a);
-      return json({ id: a.id, name, mime, markdown: embedMarkdown(a.id, name, mime) });
-    }
+  }
+  if (parts[0] === "attachments" && parts.length === 1 && m === "POST") {
+    const name = url.searchParams.get("name") ?? "file";
+    const mime = new Headers(init.headers).get("Content-Type") ?? "application/octet-stream";
+    const a = { id: newId("at"), name, mime, blob: init.body as Blob };
+    attachments.set(a.id, a);
+    return json({ id: a.id, name, mime });
   }
   if (parts[0] === "attachments" && parts[1]) {
     const a = attachments.get(parts[1]);
@@ -273,7 +287,7 @@ export async function seed(diagramPng: string) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 
   const t1 = createThread(ME, t0);
-  const diagram = { id: newId("at"), thread_id: t1.id, name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
+  const diagram = { id: newId("at"), name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
   attachments.set(diagram.id, diagram);
   await addPost(t1.id, ME, "ADR規約をなくしたいです。\nレビューが重く、真意はやり取りの原文にいちばん残ると考えています。\n@Claude Code 目的を分解してください。", t0);
   await addPost(t1.id, "claude-code", CC_GOALS(`attachments/${diagram.id}/notify.png`), t0 + 4 * min);
@@ -293,7 +307,7 @@ export async function seed(diagramPng: string) {
 
   // 投稿の見た目を確かめるスレッド。読まれた投稿・まだ読まれていない投稿・列の数が違う表を並べ、いちばん新しいスレッドにする。
   const t4 = createThread(ME, t0 + 72 * min);
-  const shot = { id: newId("at"), thread_id: t4.id, name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
+  const shot = { id: newId("at"), name: "notify.png", mime: "image/png", blob: new Blob([bytes], { type: "image/png" }) };
   attachments.set(shot.id, shot);
   const asked = await addPost(t4.id, ME, "とてもいい感じですね。\n常にテキストよりもほかの表現でより分かりやすく伝えられないかを考えながら返信してみて。\n\n@Claude Code 権限としてはどう？\n私のGitHubには自由に触れる？", t0 + 72 * min);
   addRead(asked, "claude-code", t0 + 73 * min);
@@ -305,8 +319,8 @@ export async function seed(diagramPng: string) {
   const day = 1440 * min;
   const now = Date.now();
   keys = [
-    { id: "key_cc", name: "Claude Code", participant_id: "claude-code", created_at: now - 40 * day, last_used_at: now - 5 * min, stale: false },
-    { id: "key_codex", name: "Codex", participant_id: "codex", created_at: now - 38 * day, last_used_at: now - day, stale: false },
-    { id: "key_ci", name: "Claude Code", participant_id: "claude-code", created_at: now - 50 * day, last_used_at: now - 41 * day, stale: true },
+    { id: "key_cc", label: "ノートPC", created_at: now - 40 * day, last_used_at: now - 5 * min, stale: false },
+    { id: "key_codex", label: "デスクトップ", created_at: now - 38 * day, last_used_at: now - day, stale: false },
+    { id: "key_ci", label: "古いノートPC", created_at: now - 50 * day, last_used_at: now - 41 * day, stale: true },
   ];
 }

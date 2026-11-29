@@ -11,11 +11,11 @@ import { attachmentId, attachmentInfo, attachmentUrl, downloadAttachment, openAt
 import { mentionPattern } from "./profiles";
 import type { Post } from "./types";
 
-/** 添付を上げ、本文に埋め込む行を返す。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
-export async function uploadAll(threadId: string, files: File[]): Promise<string[]> {
+/** 添付を上げ、本文に埋め込む行を返す。添付はスレッドに結び付かないので、スレッドを立てる最初の投稿より先にも上げられる。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
+export async function uploadAll(files: File[]): Promise<string[]> {
   const lines: string[] = [];
   for (const f of files) {
-    const r = await call<{ id: string; name: string; mime: string }>(`/api/threads/${threadId}/attachments?name=${encodeURIComponent(f.name)}`, {
+    const r = await call<{ id: string; name: string; mime: string }>(`/api/attachments?name=${encodeURIComponent(f.name)}`, {
       method: "POST",
       headers: { "Content-Type": f.type || "application/octet-stream" },
       body: f,
@@ -71,7 +71,7 @@ function linkify(text: string): (string | Node)[] {
 }
 
 // 人の投稿はMeplyの発言と同じく、改行をそのまま残した吹き出しにし、添付は吹き出しの上にタイルで並べる。
-const EMBED_LINE = /^(?:::(image|video)\{src="(attachments\/[^"]+)"[^}]*\}|!?\[([^\]]*)\]\(((?:attachments\/|attachment:)[^)\s]+)\))[ \t]*$/;
+const EMBED_LINE = /^(?:::(image|video)\{src="(attachments\/[^"]+)"[^}]*\}|!?\[([^\]]*)\]\((attachments\/[^)\s]+)\))[ \t]*$/;
 /** 添付を埋め込む行なら、その添付のIDと行の読み取りを返す。 */
 function embedOf(line: string): { m: RegExpExecArray; id: string } | null {
   const m = EMBED_LINE.exec(line.trim());
@@ -158,7 +158,7 @@ export function renderHumanBody(post: Post, zoom: (target: ZoomTarget) => void):
   return wrap;
 }
 
-// 添付を指す画像や動画の src は、そのままでは鍵なしで読みに行き、attachment: の形では読めずに失敗する。
+// 添付を指す画像や動画の src は、そのままでは鍵なしで読みに行って失敗する。
 // 消毒の段階で src を外して印に移し、描いたあとで鍵付きで読む。要素を作った時点で読み込みが始まるため、描いた後に外すのでは遅い。
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   const src = node.getAttribute?.("src");
@@ -173,7 +173,7 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
   const asMarkdown = () =>
     // style属性は外し、エージェントの本文が画面の見た目を書き換えられないようにする。
     renderMarkdownBody(
-      DOMPurify.sanitize(marked.parse(post.body) as string, { ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|attachments\/|attachment:|#)/i, FORBID_ATTR: ["style"] }),
+      DOMPurify.sanitize(marked.parse(post.body) as string, { ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|attachments\/|#)/i, FORBID_ATTR: ["style"] }),
     );
   let div: HTMLElement;
   try {

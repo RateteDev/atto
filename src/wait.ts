@@ -66,13 +66,13 @@ const WAIT_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 /** 1回の接続で待つ長さ。過ぎたら何も出さずに閉じ、繋いだ側が繋ぎ直す。 */
 const WAIT_HOLD_MS = 10 * 60 * 1000;
 
-/** 印を作り、待つURLを返す。待つ印は、エージェントのAPIキー（keyId）に結び付く。URLの頭は設定の公開のURLである。 */
-export function waitUrl(env: WaitEnv & { ORIGIN: string }, keyId: string, after: number, threadId: string | null): string {
+/** 印を作り、待つURLを返す。待つ相手は participantId の参加者で、印は発行したAPIキー（keyId）が取り消されると使えなくなる。URLの頭は設定の公開のURLである。 */
+export function waitUrl(env: WaitEnv & { ORIGIN: string }, keyId: string, participantId: string, after: number, threadId: string | null): string {
   const token = randomToken();
   const now = Date.now();
   env.DB.transaction(() => {
     env.DB.query("DELETE FROM waits WHERE used_at < ?").run(now - WAIT_IDLE_MS);
-    env.DB.query("INSERT INTO waits (token_hash, api_key_id, thread_id, after_seq, used_at) VALUES (?, ?, ?, ?, ?)").run(sha256(token), keyId, threadId, after, now);
+    env.DB.query("INSERT INTO waits (token_hash, api_key_id, participant_id, thread_id, after_seq, used_at) VALUES (?, ?, ?, ?, ?, ?)").run(sha256(token), keyId, participantId, threadId, after, now);
   })();
   return `${env.ORIGIN}/waits/${token}`;
 }
@@ -84,9 +84,7 @@ export function waitUrl(env: WaitEnv & { ORIGIN: string }, keyId: string, after:
 export function holdWait(env: WaitEnv, token: string, requestSignal: AbortSignal): Response {
   const hash = sha256(token);
   const wait = env.DB
-    .query<{ participant_id: string; thread_id: string | null; after_seq: number }, [string, number]>(
-      `SELECT k.participant_id, w.thread_id, w.after_seq FROM waits w JOIN api_keys k ON k.id = w.api_key_id WHERE w.token_hash = ? AND w.used_at >= ?`,
-    )
+    .query<{ participant_id: string; thread_id: string | null; after_seq: number }, [string, number]>("SELECT participant_id, thread_id, after_seq FROM waits WHERE token_hash = ? AND used_at >= ?")
     .get(hash, Date.now() - WAIT_IDLE_MS);
   // 待つ側は空でない行が出るまで繋ぎ直すので、使えない印には理由を1行で返し、繋ぎ直し続けさせない。
   if (!wait) return Response.json({ error: "This wait URL is no longer valid." }, { status: 404 });

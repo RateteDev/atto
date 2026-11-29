@@ -169,7 +169,7 @@ export function createChatScreen(me: Me): ChatScreen {
       check: (next, kept) => (sameMentions(post.body, bodyOf(next, kept)) ? null : MENTION_CHANGED),
       onSave: async (next, kept, files) => {
         try {
-          const added = await uploadAll(post.thread_id, files);
+          const added = await uploadAll(files);
           const saved = await call<Post>(`/api/threads/${post.thread_id}/posts/${post.seq}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -204,18 +204,18 @@ export function createChatScreen(me: Me): ChatScreen {
   const composer = createComposer(async (text, files) => {
     notice.hidden = true;
     try {
-      const created = !open;
-      const id = open?.id ?? (await postJson<{ thread: Thread }>("/api/threads", {})).thread.id;
-      const embeds = await uploadAll(id, files);
+      const target = open;
+      const embeds = await uploadAll(files);
       const body = [text, ...embeds].filter(Boolean).join("\n\n");
-      const post = await postJson<Post>(`/api/threads/${id}/posts`, { body });
-      if (created) {
-        go({ view: "thread", id }, { replace: true });
+      if (target) {
+        conversation.append([await postJson<Post>(`/api/threads/${target.id}/posts`, { body })], true);
+      } else {
+        const { thread } = await postJson<{ thread: Thread }>("/api/threads", { body });
+        go({ view: "thread", id: thread.id }, { replace: true });
         // 遷移で新しいスレッドの画面の書きかけとして預けた分は、いま送ったものである。
         for (const item of drafts.get("new")?.files ?? []) if (typeof item.attachment.previewUrl === "string") URL.revokeObjectURL(item.attachment.previewUrl);
         drafts.delete("new");
       }
-      else conversation.append([post], true);
     } catch (e) {
       showError(e);
       throw e;

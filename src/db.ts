@@ -3,9 +3,9 @@ import { mentionedNames } from "../shared/mentions";
 
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; created_by: string; created_at: number; updated_at: number };
 export type Post = { seq: number; thread_id: string; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
-export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon: string | null; profile_set: 0 | 1 };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
-export type Attachment = { id: string; thread_id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
+export type Attachment = { id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;
 
@@ -209,9 +209,9 @@ export function searchThreads(db: Database, q: string): Post[] {
   return db.query<Post, [string]>(`SELECT p.* FROM (${matched}) m JOIN posts p ON p.seq = m.seq ORDER BY p.seq DESC LIMIT 200`).all(arg);
 }
 
-export function createAttachment(db: Database, threadId: string, uploader: string, name: string, mime: string): Attachment {
-  const a: Attachment = { id: newId("at"), thread_id: threadId, uploader, name, mime, size: null, created_at: Date.now() };
-  db.query("INSERT INTO attachments (id, thread_id, uploader, name, mime, size, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)").run(a.id, a.thread_id, a.uploader, a.name, a.mime, a.created_at);
+export function createAttachment(db: Database, uploader: string, name: string, mime: string): Attachment {
+  const a: Attachment = { id: newId("at"), uploader, name, mime, size: null, created_at: Date.now() };
+  db.query("INSERT INTO attachments (id, uploader, name, mime, size, created_at) VALUES (?, ?, ?, ?, NULL, ?)").run(a.id, a.uploader, a.name, a.mime, a.created_at);
   return a;
 }
 
@@ -223,16 +223,19 @@ export function finishUpload(db: Database, id: string, size: number): void {
   db.query("UPDATE attachments SET size = ? WHERE id = ?").run(size, id);
 }
 
+const PARTICIPANT_COLUMNS = "id, kind, name, icon_sha256";
+
 export function listParticipants(db: Database): Participant[] {
-  return db.query<Participant, []>("SELECT id, kind, name, icon, profile_set FROM participants ORDER BY created_at").all();
+  return db.query<Participant, []>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants ORDER BY created_at`).all();
 }
 
 export function getParticipant(db: Database, id: string): Participant | null {
-  return db.query<Participant, [string]>("SELECT id, kind, name, icon, profile_set FROM participants WHERE id = ?").get(id);
+  return db.query<Participant, [string]>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants WHERE id = ?`).get(id);
 }
 
-export function markProfileSet(db: Database, id: string): void {
-  db.query("UPDATE participants SET profile_set = 1 WHERE id = ?").run(id);
+/** 初めてその名前で繋いだエージェントを参加者にする。 */
+export function createAgent(db: Database, name: string): Participant {
+  return db.query<Participant, [string, string, number]>(`INSERT INTO participants (id, kind, name, created_at) VALUES (?, 'agent', ?, ?) RETURNING ${PARTICIPANT_COLUMNS}`).get(newId("pt"), name, Date.now())!;
 }
 
 export function renameParticipant(db: Database, id: string, name: string): void {
@@ -244,7 +247,6 @@ export function iconMime(db: Database, id: string): string | null {
   return db.query<{ icon_mime: string | null }, [string]>("SELECT icon_mime FROM participants WHERE id = ?").get(id)?.icon_mime ?? null;
 }
 
-// icon は画像の置き場ではなく版の印で、画像を替えるたびに変えて、画面の読み込み直しを促す。
-export function setParticipantIcon(db: Database, id: string, version: string, mime: string): void {
-  db.query("UPDATE participants SET icon = ?, icon_mime = ? WHERE id = ?").run(version, mime, id);
+export function setParticipantIcon(db: Database, id: string, sha256: string, mime: string): void {
+  db.query("UPDATE participants SET icon_sha256 = ?, icon_mime = ? WHERE id = ?").run(sha256, mime, id);
 }

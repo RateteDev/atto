@@ -38,12 +38,8 @@ export const isArchive = (name: string) => ARCHIVE_EXTENSIONS.has(extensionOf(na
 export const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
 // 添付は本文から attachments/<ID>/<名前> の相対パスで参照する。鍵付きで読み、ページ内のURLに替える。
-// attachment:<ID> は、以前のサーバーが添付の書き方として返していた形で、その頃の投稿に残っている。投稿は直せないので読めるようにしておく。
-const ATTACHMENT = /^(?:attachments\/([\w]+)(?:\/[^?#]*)?|attachment:([\w]+))$/;
-export const attachmentId = (ref: string | null) => {
-  const m = ref ? ATTACHMENT.exec(ref) : null;
-  return m ? (m[1] ?? m[2]) : null;
-};
+const ATTACHMENT = /^attachments\/([\w]+)(?:\/[^?#]*)?$/;
+export const attachmentId = (ref: string | null) => (ref ? (ATTACHMENT.exec(ref)?.[1] ?? null) : null);
 
 const blobs = new Map<string, Promise<Blob>>();
 const blobUrls = new Map<string, Promise<string>>();

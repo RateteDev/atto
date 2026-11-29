@@ -7,6 +7,6 @@ export type ThreadSummary = Thread & { updated_at: number; first_body: string | 
 /** 投稿を読んだ参加者と、最初に読んだ時刻。 */
 export type Read = { seq: number; participant: string; read_at: number };
 export type Me = { id: string; name: string };
-/** 発行したAPIキー。name はそのキーで繋ぐエージェントの名前である。 */
-export type ApiKey = { id: string; name: string; participant_id: string; created_at: number; last_used_at: number; stale: boolean };
+/** 発行したAPIキー。label は一覧でキーを見分けるための札である。 */
+export type ApiKey = { id: string; label: string; created_at: number; last_used_at: number; stale: boolean };
 export type Profile = { id: string; kind: "owner" | "agent"; name: string; icon_url: string | null };
