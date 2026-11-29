@@ -224,16 +224,18 @@ async function mcp(request: Request, env: Env, session: auth.Session | undefined
   return createMcpHandler(() => buildMcpServer(env, session, env.ORIGIN), { onerror: (e) => log.error({ err: e }, "mcp") }).fetch(request);
 }
 
-/** 画面を配る。public/ にあるファイルはそのまま、無いパスは画面の入口（index.html）を返し、画面の側が道を解く。 */
+/**
+ * 画面を配る。public/ にあるファイルはそのまま、無いパスは画面の入口（index.html）を返し、画面の側が道を解く。
+ * 束のファイル名は版で変わらず、手前のCloudflareは返すヘッダーに関わらず4時間覚えさせるため、入口が指す束のURLに更新時刻を付けて、更新を新しいURLとして届ける。
+ */
 async function page(request: Request, url: URL): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") return bad(405, "method not allowed");
   const path = normalize(join(PUBLIC_DIR, url.pathname));
   const file = path.startsWith(`${PUBLIC_DIR}/`) ? Bun.file(path) : undefined;
-  // 束のファイル名は版で変わらず、手前のCloudflareは拡張子だけで4時間覚えるため、画面の更新が届かなくなる。入口と同じく、毎回確かめさせる。
-  const noCache = { "Cache-Control": "no-cache" };
-  if (file && (await file.exists())) return new Response(file, { headers: noCache });
-  // 入口は束ねた画面のファイル名を指すので、古い入口が残って新しい束と食い違わないよう、毎回確かめさせる。
-  return new Response(Bun.file(join(PUBLIC_DIR, "index.html")), { headers: noCache });
+  if (file && (await file.exists())) return new Response(file);
+  let html = await Bun.file(join(PUBLIC_DIR, "index.html")).text();
+  for (const name of ["main.js", "main.css"]) html = html.replaceAll(`/${name}"`, `/${name}?v=${Bun.file(join(PUBLIC_DIR, name)).lastModified}"`);
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
 }
 
 async function handle(request: Request, env: Env, upgrade: () => boolean): Promise<Response | undefined> {
