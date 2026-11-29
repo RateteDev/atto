@@ -1,5 +1,5 @@
 import { createSettingsGroup } from "../../components/SettingsGroup";
-import { createSettingsRow, type SettingsRow } from "../../components/SettingsRow";
+import { createSettingsInfoRow, createSettingsRow, type SettingsRow } from "../../components/SettingsRow";
 import { createScreenBody, type SettingsScreen } from "./types";
 
 export type RootScreen = SettingsScreen & {
@@ -16,6 +16,7 @@ export function createRootScreen(callbacks: { openSelf: () => void; openAgents: 
     createSettingsGroup({
       rows: [createSettingsRow({ kind: "danger", icon: "logout", label: "ログアウト" }, callbacks.logout).element],
     }),
+    createSettingsGroup({ rows: [createSettingsInfoRow({ label: "バージョン", value: __VERSION__ }).element] }),
   ];
   return {
     title: "設定",

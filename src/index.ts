@@ -10,11 +10,11 @@ import { log } from "./log";
 import { buildMcpServer } from "./mcp";
 import { checkNotice } from "./notice";
 import { withPrepared } from "./prepare";
+import { ProfileError, saveIcon } from "./profile";
 import * as push from "./push";
 import { eventsOf, holdWait, waitForEvents } from "./wait";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
-const MAX_ICON_BYTES = 1024 * 1024;
 const EVENTS_DEFAULT_SECONDS = 50;
 const EVENTS_MAX_SECONDS = 60;
 const iconUrl = (p: db.Participant) => (p.icon ? `/api/participants/${p.id}/icon?v=${p.icon}` : null);
@@ -56,16 +56,19 @@ async function ownerApi(request: Request, env: Env, parts: string[]): Promise<Re
       const next = auth.cleanName(name);
       auth.requireFreeName(env, next, p.id);
       db.renameParticipant(env.DB, p.id, next);
+      db.markProfileSet(env.DB, p.id);
       env.HUB.publish({ type: "participants" });
       return Response.json({ ok: true });
     }
     if (parts[2] === "icon" && m === "PUT") {
       const mime = request.headers.get("Content-Type") ?? "";
-      if (!mime.startsWith("image/")) return bad(400, "icon must be an image");
-      const bytes = await request.arrayBuffer();
-      if (bytes.byteLength > MAX_ICON_BYTES) return bad(413, "icon is too large");
-      await env.FILES.put("icons", p.id, bytes);
-      db.setParticipantIcon(env.DB, p.id, crypto.randomUUID().slice(0, 8), mime);
+      try {
+        await saveIcon(env, p.id, mime, await request.arrayBuffer());
+      } catch (e) {
+        if (e instanceof ProfileError) return bad(e.status, e.message);
+        throw e;
+      }
+      db.markProfileSet(env.DB, p.id);
       env.HUB.publish({ type: "participants" });
       return Response.json({ ok: true });
     }
@@ -202,12 +205,9 @@ async function api(request: Request, env: Env, session: auth.Session, url: URL):
   return bad(404, "not found");
 }
 
-async function mcp(request: Request, env: Env, session: auth.Session | undefined, url: URL): Promise<Response> {
+async function mcp(request: Request, env: Env, session: auth.Session | undefined): Promise<Response> {
   if (!session) return bad(401, "unauthorized");
-  // ローカルの受け口は ?host=local で繋ぎ、手元で扱う道具とファイルから読む引数を一覧で受け取る。
-  const host = url.searchParams.get("host") ?? "remote";
-  if (host !== "remote" && host !== "local") return bad(400, "host must be remote or local");
-  return createMcpHandler(() => buildMcpServer(env, session, env.ORIGIN, host), { onerror: (e) => log.error({ err: e }, "mcp") }).fetch(request);
+  return createMcpHandler(() => buildMcpServer(env, session, env.ORIGIN), { onerror: (e) => log.error({ err: e }, "mcp") }).fetch(request);
 }
 
 /** 画面を配る。public/ にあるファイルはそのまま、無いパスは画面の入口（index.html）を返し、画面の側が道を解く。 */
@@ -244,7 +244,7 @@ async function handle(request: Request, env: Env, upgrade: () => boolean): Promi
     const pub = url.pathname.startsWith("/api/auth/") ? await publicAuth(request, env, url.pathname) : undefined;
     if (pub) return pub;
     const session = auth.sessionOf(env, request);
-    if (url.pathname === "/mcp") return await mcp(request, env, session, url);
+    if (url.pathname === "/mcp") return await mcp(request, env, session);
     if (!session) return bad(401, "unauthorized");
     // 画面へ出来事を流す。
     if (url.pathname === "/api/feed") return upgrade() ? undefined : new Response("expected websocket", { status: 426 });
