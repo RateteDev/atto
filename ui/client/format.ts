@@ -8,6 +8,11 @@ export function dateText(ms: number): string {
   return `${p.year}/${p.month}/${p.day}`;
 }
 
+export const clockText = (ms: number) => {
+  const p = zonedParts(ms, timeZone);
+  return `${p.hour}${p.minute}`;
+};
+
 /** 時刻まで含めた日時。相対の書き方では隠れる正確な日時を、PCで時刻に重ねたときに見せる。 */
 export const dateTimeText = (ms: number) => {
   const p = zonedParts(ms, timeZone);

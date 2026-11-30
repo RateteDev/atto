@@ -31,6 +31,7 @@ import { createSidebar } from "../components/Sidebar";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
 import { createThemePage } from "./ThemePage";
 import { createThreadFilterPage } from "./ThreadFilterPage";
+import { createTextAttachmentPage } from "./TextAttachmentPage";
 import { createThreadListPage } from "./ThreadListPage";
 import "./ChatScreen.css";
 
@@ -341,7 +342,17 @@ export function createChatScreen(me: Me): ChatScreen {
       showError(e);
       throw e;
     }
-  }, () => conversation.authors());
+  }, () => conversation.authors(), (attach) =>
+    openPage({
+      element: createTextAttachmentPage({
+        onAttach: (file) => {
+          attach(file);
+          closePage();
+        },
+        onBack: closePage,
+      }),
+    }),
+  );
   const closed = document.createElement("p");
   closed.className = "chat-closed";
   closed.textContent = "閉じたスレッドです";
