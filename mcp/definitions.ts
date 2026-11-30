@@ -77,8 +77,6 @@ const TAGS = z
 
 const POSITION = z.number().int().min(0);
 
-const MAX_ATTACHMENTS = 20;
-
 export const tools: readonly ToolDefinition[] = [
   {
     name: "list_threads",
@@ -115,13 +113,13 @@ export const tools: readonly ToolDefinition[] = [
   {
     name: "get_attachment",
     description:
-      `Save up to ${MAX_ATTACHMENTS} attachments as files on this machine and return their paths; the contents are not returned, so read or use the files from those paths. ` +
+      `Save up to ${PAGE_SIZE} attachments as files on this machine and return their paths; the contents are not returned, so read or use the files from those paths. ` +
       "The result is a JSON array in the order of ids, each entry {id, path, name, mime, size}, or {id, error} for an id that could not be saved while the others still are.",
     input: z.strictObject({
       ids: z
         .array(z.string().min(1))
         .min(1)
-        .max(MAX_ATTACHMENTS)
+        .max(PAGE_SIZE)
         .refine((ids) => new Set(ids).size === ids.length, "ids must not repeat")
         .describe("Attachment ids, each given once."),
     }),

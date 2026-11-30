@@ -175,6 +175,21 @@ async function download(id: string, name: string, path: string): Promise<string>
   return file;
 }
 
+const DOWNLOAD_CONCURRENCY = 4;
+
+async function mapLimited<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 type SavedAttachment = { id: string; path: string; name: string; mime: string; size: number } | { id: string; error: string };
 
 async function saveAttachment(id: string): Promise<SavedAttachment> {
@@ -208,7 +223,7 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     return text({ seq: r.seq });
   },
   async get_attachment({ ids }) {
-    const entries = await Promise.all((ids as string[]).map(saveAttachment));
+    const entries = await mapLimited(ids as string[], DOWNLOAD_CONCURRENCY, saveAttachment);
     return { ...text(entries), isError: entries.every((e) => "error" in e) };
   },
   async search({ thread, query, before }) {
