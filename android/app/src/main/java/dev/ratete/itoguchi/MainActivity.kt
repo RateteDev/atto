@@ -5,13 +5,17 @@ import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.util.Log
 import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
@@ -33,6 +37,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 import java.net.URLDecoder
 import java.text.SimpleDateFormat
@@ -46,6 +51,9 @@ import org.json.JSONObject
  */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private class Fullscreen(val view: View, val callback: WebChromeClient.CustomViewCallback, val orientation: Int)
+    private var fullscreen: Fullscreen? = null
     private var pendingFiles: ValueCallback<Array<Uri>>? = null
     /** 最後に測った余白をページへ渡す式。ページを読み直すと消えるため、読み終えるたびに渡し直す。 */
     private var insetsScript: String? = null
@@ -135,11 +143,13 @@ class MainActivity : ComponentActivity() {
                 ViewCompat.requestApplyInsets(web)
             }
         })
-        setContentView(FrameLayout(this).apply { addView(web) })
+        root = FrameLayout(this).apply { addView(web) }
+        setContentView(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             // ページがサイドバーや設定などを重ねていれば、まずそれを閉じさせる。閉じるものが無ければ前の画面へ戻る。
             override fun handleOnBackPressed() {
+                if (fullscreen != null) return exitFullscreen()
                 web.evaluateJavascript("window.itoguchiBack?.() === true") { handled ->
                     if (handled == "true") return@evaluateJavascript
                     if (web.canGoBack()) web.goBack() else finish()
@@ -162,6 +172,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (fullscreen != null) hideSystemBars(true)
         ViewCompat.requestApplyInsets(web)
         Push.foreground = true
         Push.cancelAll(this)
@@ -214,6 +225,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        exitFullscreen()
         web.destroy()
         super.onDestroy()
     }
@@ -240,7 +252,42 @@ class MainActivity : ComponentActivity() {
      * 画面の添付のボタンは、accept と capture で開く先を伝える。撮影を求められたらカメラを、写真と動画だけなら写真の選択を、
      * それ以外は端末のファイルの選択を開く。WebViewの createIntent は capture を見ずにファイルの選択を開くので、ここで開き分ける。
      */
+    private fun hideSystemBars(hide: Boolean) {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (hide) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun enterFullscreen(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (fullscreen != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        fullscreen = Fullscreen(view, callback, requestedOrientation)
+        view.setBackgroundColor(Color.BLACK)
+        view.keepScreenOn = true
+        root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        hideSystemBars(true)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+    }
+
+    private fun exitFullscreen() {
+        val current = fullscreen ?: return
+        fullscreen = null
+        root.removeView(current.view)
+        hideSystemBars(false)
+        requestedOrientation = current.orientation
+        current.callback.onCustomViewHidden()
+        ViewCompat.requestApplyInsets(web)
+    }
+
     private inner class ChromeClient : WebChromeClient() {
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) = enterFullscreen(view, callback)
+
+        override fun onHideCustomView() = exitFullscreen()
+
         /**
          * 動画に表紙の画像が無いと、WebViewは最初の場面の代わりに既定の灰色の再生アイコンを重ねる。
          * 透明な画像を返し、読み込んだ最初の場面をそのまま見せる。

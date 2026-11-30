@@ -33,27 +33,51 @@ export function pathOf(route: Route): string {
   }
 }
 
+type Entry = { overList: true } | null;
+
+const LIST_PATH = pathOf({ view: "list", state: "open" });
+const isOverList = () => (history.state as Entry)?.overList === true;
+const sameThreadAs = (route: Route, current: Route) => route.view === "thread" && current.view === "thread" && current.id === route.id;
+
+function write(path: string, entry: Entry, push: boolean): void {
+  if (push) history.pushState(entry, "", location.pathname + path);
+  else history.replaceState(entry, "", location.pathname + path);
+}
+
 export function go(route: Route, { replace = false } = {}): void {
   const path = pathOf(route);
   const current = currentRoute();
-  const sameThread = route.view === "thread" && current.view === "thread" && current.id === route.id;
-  if (memoryRouter) {
-    memoryPath = path;
-    listener();
-  } else if (replace || sameThread) {
-    history.replaceState(null, "", location.pathname + path);
-    listener();
-  } else if (location.hash === path) listener();
-  else location.hash = path;
+  if (memoryRouter) memoryPath = path;
+  else if (replace || sameThreadAs(route, current)) write(path, history.state as Entry, false);
+  else if (location.hash !== path) write(path, route.view === "thread" && current.view === "list" ? { overList: true } : null, true);
+  listener();
+}
+
+export function openOverList(route: Route): void {
+  const current = currentRoute();
+  if (memoryRouter || sameThreadAs(route, current) || current.view === "list") return go(route);
+  if (current.view === "thread" && isOverList()) write(pathOf(route), { overList: true }, false);
+  else {
+    write(LIST_PATH, null, false);
+    write(pathOf(route), { overList: true }, true);
+  }
+  listener();
 }
 
 export function settle(route: Route): void {
   const path = pathOf(route);
   if (memoryRouter) memoryPath = path;
-  else history.replaceState(null, "", location.pathname + path);
+  else write(path, history.state as Entry, false);
 }
 
-if (!memoryRouter) window.addEventListener("hashchange", () => listener());
+if (!memoryRouter) {
+  if (currentRoute().view === "thread" && !isOverList()) {
+    const path = location.hash;
+    write(LIST_PATH, null, false);
+    write(path, { overList: true }, true);
+  }
+  window.addEventListener("hashchange", () => listener());
+}
 
 /** 遷移を受け取る画面は1つだけで、作り直した画面が前の画面の受け取りを置き換える。 */
 export function onRouteChange(handler: () => void): void {

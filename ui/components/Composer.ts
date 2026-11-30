@@ -22,6 +22,7 @@ export type Composer = {
   startEdit: (edit: PostEdit) => void;
   /** 直すのをやめて、預かった書きかけを戻す。直していなければ何もしない。 */
   cancelEdit: () => void;
+  editStatus: () => "none" | "unchanged" | "changed";
   /** 直せなくなった理由を示し、保存を止める。書いた文は消さず、新しい投稿へ写せるようにする。 */
   lockEdit: (reason: string) => void;
 };
@@ -137,11 +138,15 @@ export function createComposer(
     composer.dataset.top = String(files.length > 0 || (editing?.kept.length ?? 0) > 0 || mentions.isOpen() || editing !== null);
   }
 
+  function editChanged(): boolean {
+    return editing !== null && (input.value.trim() !== editing.edit.text || editing.kept.length !== editing.edit.attachments.length || files.length > 0);
+  }
+
   function hasContent(): boolean {
     if (editing) {
       const text = input.value.trim();
       const attached = editing.kept.length + files.length;
-      const changed = text !== editing.edit.text || editing.kept.length !== editing.edit.attachments.length || files.length > 0;
+      const changed = editChanged();
       // 添付だけの投稿は、文が無くても成り立つ。
       return !editing.locked && changed && (text.length > 0 || attached > 0);
     }
@@ -338,6 +343,7 @@ export function createComposer(
       input.setSelectionRange(input.value.length, input.value.length);
     },
     cancelEdit: endEdit,
+    editStatus: () => (editing === null ? "none" : editChanged() ? "changed" : "unchanged"),
     lockEdit(reason) {
       if (!editing) return;
       editing.locked = true;

@@ -13,7 +13,7 @@ import { characterProblem } from "../../shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
-import { currentRoute, go, onRouteChange, type Route, settle } from "../client/router";
+import { currentRoute, go, onRouteChange, openOverList, type Route, settle } from "../client/router";
 import { tagView } from "../client/tags";
 import type { Me, Post, Read, Thread, ThreadPage, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
@@ -58,6 +58,7 @@ export type ChatScreen = {
   element: HTMLElement;
   /** Androidの戻る操作。重ねて開いたものを1つ閉じ、閉じるものが無ければfalseを返して、前の画面へ戻るのをアプリに任せる。 */
   back: () => boolean;
+  open: (route: Route) => void;
   dispose: () => void;
 };
 
@@ -215,11 +216,29 @@ export function createChatScreen(me: Me): ChatScreen {
     });
   }
 
+  function leaveEdit(then: () => void): void {
+    const status = composer.editStatus();
+    if (status === "none") return then();
+    if (status === "unchanged") {
+      composer.cancelEdit();
+      return then();
+    }
+    confirm.open({
+      title: "編集をやめますか",
+      message: "直した内容は保存されません。",
+      action: "やめる",
+      onConfirm: () => {
+        composer.cancelEdit();
+        then();
+      },
+    });
+  }
+
   const sidebar = createSidebar({
-    onList: () => go({ view: "list", state: "open" }),
+    onList: () => leaveEdit(() => go({ view: "list", state: "open" })),
     onSettings: openSettings,
     onTheme: () => openPage({ element: createThemePage({ onBack: closePage }) }),
-    onThread: (id) => go({ view: "thread", id }),
+    onThread: (id) => leaveEdit(() => go({ view: "thread", id })),
     onVisibilityChange: () => {},
   });
   const header = createChatHeader({
@@ -637,7 +656,7 @@ export function createChatScreen(me: Me): ChatScreen {
       removePage(false);
       closeOpenSheets();
       if (sidebar.isOpen()) sidebar.close();
-      go({ view: "thread", id: thread.id, seq: post.seq });
+      leaveEdit(() => go({ view: "thread", id: thread.id, seq: post.seq }));
     });
   }
   const clearTabMark = () => {
@@ -687,6 +706,15 @@ export function createChatScreen(me: Me): ChatScreen {
 
   return {
     element: screen,
+    open(route) {
+      removePage(false);
+      closeOpenSheets();
+      if (confirm.isOpen()) confirm.close();
+      if (viewer.isOpen()) viewer.close();
+      if (documentViewer.isOpen()) documentViewer.close();
+      if (sidebar.isOpen()) sidebar.close();
+      leaveEdit(() => openOverList(route));
+    },
     back() {
       // メニューはその下のサイドバーなどより先に閉じる。
       if (closeOpenSheets()) return true;
@@ -696,6 +724,7 @@ export function createChatScreen(me: Me): ChatScreen {
       else if (page?.settings?.goBack()) return true;
       else if (page) (page.leave ?? closePage)();
       else if (sidebar.isOpen()) sidebar.close();
+      else if (composer.editStatus() !== "none") leaveEdit(() => {});
       else return false;
       return true;
     },

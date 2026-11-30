@@ -229,7 +229,7 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
     } else if (/^https?:/.test(a.getAttribute("href") ?? "")) {
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-    }
+    } else if (/^#(?!\/)/.test(href ?? "")) a.removeAttribute("href");
   }
   placePreviews(placements);
   return div;
