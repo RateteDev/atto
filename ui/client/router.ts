@@ -12,8 +12,9 @@ export type Route =
 let memoryPath = "#/";
 let listener: () => void = () => {};
 
-export function currentRoute(): Route {
-  const path = memoryRouter ? memoryPath : location.hash;
+export const currentRoute = (): Route => routeOf(memoryRouter ? memoryPath : location.hash);
+
+export function routeOf(path: string): Route {
   const thread = path.match(/^#\/t\/([\w]+)(?:\?seq=(\d+))?/);
   if (thread) return { view: "thread", id: thread[1]!, ...(thread[2] ? { seq: Number(thread[2]) } : {}) };
   if (path === "#/new") return { view: "new" };
@@ -34,14 +35,22 @@ export function pathOf(route: Route): string {
 
 export function go(route: Route, { replace = false } = {}): void {
   const path = pathOf(route);
+  const current = currentRoute();
+  const sameThread = route.view === "thread" && current.view === "thread" && current.id === route.id;
   if (memoryRouter) {
     memoryPath = path;
     listener();
-  } else if (replace) {
+  } else if (replace || sameThread) {
     history.replaceState(null, "", location.pathname + path);
     listener();
   } else if (location.hash === path) listener();
   else location.hash = path;
+}
+
+export function settle(route: Route): void {
+  const path = pathOf(route);
+  if (memoryRouter) memoryPath = path;
+  else history.replaceState(null, "", location.pathname + path);
 }
 
 if (!memoryRouter) window.addEventListener("hashchange", () => listener());

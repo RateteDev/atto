@@ -1,6 +1,8 @@
+import { firstCharacter } from "../../shared/thread-icon";
+import { createThreadIcon } from "../components/ThreadIcon";
 import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
 import { plainText, titleOf } from "./posts";
-import { createAvatar, displayName, isHuman } from "./profiles";
+import { displayName, isHuman } from "./profiles";
 import type { Post, ThreadState, ThreadSummary } from "./types";
 
 /** スレッドの状態の呼び名。GitHubのIssueと同じ英語の方が、状態として一目で読める。 */
@@ -15,16 +17,18 @@ function excerptOf(thread: ThreadSummary): string {
   return plainText(lines.slice(first + 1).join("\n"));
 }
 
+export const iconOf = (thread: ThreadSummary): string => thread.icon ?? firstCharacter(titleOf(thread));
+
 export function rowDataOf(thread: ThreadSummary): ThreadRowData {
   return {
     title: titleOf(thread),
+    icon: createThreadIcon(thread.id, iconOf(thread)),
     last:
       thread.last_author === null
         ? null
         : {
             // スレッドの画面と同じく、所有者の投稿には名前を添えない。
             name: isHuman(thread.last_author) ? null : displayName(thread.last_author),
-            avatar: createAvatar(thread.last_author),
             excerpt: excerptOf(thread),
           },
     updated: thread.updated_at,
@@ -51,7 +55,8 @@ function snippetOf(body: string, query: string): Node {
 export function postRowDataOf(thread: ThreadSummary, post: Post, excerpt: string | Node = plainText(post.body)): ThreadRowData {
   return {
     title: titleOf(thread),
-    last: { name: isHuman(post.author) ? null : displayName(post.author), avatar: createAvatar(post.author), excerpt },
+    icon: createThreadIcon(thread.id, iconOf(thread)),
+    last: { name: isHuman(post.author) ? null : displayName(post.author), excerpt },
     updated: post.created_at,
   };
 }
@@ -71,3 +76,11 @@ export const markOf = (thread: ThreadSummary, me: string): ThreadRowMark | null 
   thread.state === "closed" ? "closed" : awaitsReply(thread, me) ? "waiting" : null;
 
 export const byUpdated = (a: ThreadSummary, b: ThreadSummary) => b.updated_at - a.updated_at;
+
+export const RECENT_THREADS = 5;
+
+export const recentThreads = (threads: readonly ThreadSummary[]): ThreadSummary[] =>
+  threads
+    .filter((t) => t.state === "open" && t.last_at !== null)
+    .sort((a, b) => b.last_at! - a.last_at!)
+    .slice(0, RECENT_THREADS);

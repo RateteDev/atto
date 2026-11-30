@@ -54,6 +54,16 @@
     font-weight: 700;
   }
 
+  .sidebar-threads {
+    margin-top: 1.5rem;
+  }
+
+  .sidebar-section-heading {
+    margin: 0 0 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
   .sidebar-scroll {
     flex: 1;
     min-height: 0;
@@ -81,6 +91,10 @@
 }
 
 @layer design {
+  .sidebar-section-heading {
+    color: var(--color-text-tertiary);
+  }
+
   .sidebar-scrim {
     background: var(--color-backdrop);
     opacity: var(--sidebar-progress, 1);

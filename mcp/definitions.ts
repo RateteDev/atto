@@ -2,6 +2,7 @@
 // 処理はローカルの受け口（mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
 import { z } from "zod";
 import { PAGE_SIZE } from "../shared/paging";
+import { MAX_ICON_BYTES } from "../shared/profile";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 
 export type ToolDefinition = {
@@ -76,6 +77,8 @@ const TAGS = z
 
 const POSITION = z.number().int().min(0);
 
+const MAX_ATTACHMENTS = 20;
+
 export const tools: readonly ToolDefinition[] = [
   {
     name: "list_threads",
@@ -111,8 +114,19 @@ export const tools: readonly ToolDefinition[] = [
   },
   {
     name: "get_attachment",
-    description: "Fetch an attachment. Images up to 4 MB come back as image content; other files as text when small.",
-    input: z.strictObject({ id: z.string() }),
+    description:
+      `Fetch up to ${MAX_ATTACHMENTS} attachments at once. For each id, in the order given, the result has a JSON entry holding the id. ` +
+      "An image up to 4 MB has its name, MIME type and size there and comes right after it as image content. " +
+      "Any other file is saved on this machine and the entry holds only its path, name, MIME type and size; read the file from that path when you need its contents. " +
+      "An id that cannot be fetched gets an entry with an error, and the others are still returned.",
+    input: z.strictObject({
+      ids: z
+        .array(z.string().min(1))
+        .min(1)
+        .max(MAX_ATTACHMENTS)
+        .refine((ids) => new Set(ids).size === ids.length, "ids must not repeat")
+        .describe("Attachment ids, each given once."),
+    }),
   },
   {
     name: "search",
@@ -123,8 +137,19 @@ export const tools: readonly ToolDefinition[] = [
   },
   {
     name: "update_thread",
-    description: "Change a thread's state (open or closed) and its tags. Tags given here replace the current ones.",
-    input: z.strictObject({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
+    description: "Change a thread's state (open or closed), its tags and its icon. Tags given here replace the current ones.",
+    input: z.strictObject({
+      thread: z.string(),
+      state: z.enum(["open", "closed"]).optional(),
+      tags: TAGS.optional(),
+      icon: z
+        .string()
+        .nullable()
+        .optional()
+        .describe(
+          `The thread's icon: one character (an emoji counts as one), or the absolute path of an image file on this machine (up to ${MAX_ICON_BYTES / 1024 / 1024} MB), which is uploaded. null restores the default, the first character of the title.`,
+        ),
+    }),
   },
   {
     name: "get_wait_url",

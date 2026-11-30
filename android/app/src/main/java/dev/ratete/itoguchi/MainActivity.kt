@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val hash = Push.threadHash(intent.data) ?: return
-        web.evaluateJavascript("location.hash = ${JSONObject.quote(hash)}", null)
+        web.evaluateJavascript("window.itoguchiOpen(${JSONObject.quote(hash)})", null)
     }
 
     override fun onResume() {

@@ -67,7 +67,11 @@ const PICKERS: { icon: IconName; label: string; className: string; accept?: stri
  * @を打つと、呼びかける相手の候補を同じ上の段に並べる。recentAuthorsは、開いているスレッドで最近書いた参加者のID。
  * 送った投稿を直す間は、上の段に直している投稿の出だしとやめるボタンを出し、元の添付を並べて、送信を保存に替える。添付は送るときと同じ操作で外し、足せる。
  */
-export function createComposer(onSend: (text: string, files: File[]) => Promise<void>, recentAuthors: () => string[]): Composer {
+export function createComposer(
+  onSend: (text: string, files: File[]) => Promise<void>,
+  recentAuthors: () => string[],
+  openTextAttachment: (attach: (file: File) => void) => void,
+): Composer {
   const composer = document.createElement("section");
   composer.className = "composer";
   composer.setAttribute("aria-label", "投稿の入力");
@@ -292,6 +296,9 @@ export function createComposer(onSend: (text: string, files: File[]) => Promise<
     tools.append(button);
     return picker;
   });
+  const textButton = createIconButton("file", "テキストをファイルにして添付", "composer-button composer-text");
+  textButton.addEventListener("click", () => openTextAttachment((file) => addFiles([file])));
+  tools.append(textButton);
   // 押下で文字の欄のフォーカスが外れるとキーボードが閉じ、画面の高さが変わってclickが届かないことがあるので、フォーカスを動かさない。
   for (const button of [...tools.querySelectorAll("button"), submit, editCancel]) {
     button.addEventListener("pointerdown", (event) => event.preventDefault());

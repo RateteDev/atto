@@ -2,11 +2,13 @@
 // 道具の定義は mcp/definitions.ts にあり、処理はすべてここにある。サーバーのHTTPの口を、エージェントのAPIキーと名前を付けて呼ぶ。
 // 本文と画像は手元のファイルから読んでサーバーへ送るので、エージェントの文脈には載らない。
 // 標準出力はMCPのやり取りに使うため、ログは標準エラーへ書く。
-import { readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, dirname, resolve } from "node:path";
+import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { chmod, mkdir, readFile, rename, stat } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { attachmentPath } from "../shared/attachments";
 import { MAX_ICON_BYTES, NAME_HEADER } from "../shared/profile";
 import { zonedTime } from "../shared/time";
 import { firstLine } from "../shared/title";
@@ -115,6 +117,21 @@ async function attachLocalFiles(body: string, folder: string): Promise<string> {
   return rewriteBody(body, (path) => uploaded.get(path)!);
 }
 
+const LOCAL_IMAGE = /^(?:\.\.?\/|\/|~\/)/;
+
+async function uploadIcon(path: string): Promise<string> {
+  if (path.startsWith(".")) throw new Error(`Not changed: give the image as an absolute path, not ${path}`);
+  const file = localPath(path, "/");
+  const mime = mimeOf(file);
+  if (!mime.startsWith("image/")) throw new Error(`Not changed: ${path} is not an image file (it looks like ${mime})`);
+  const bytes = await readFile(file).catch((e: Error) => {
+    throw new Error(`Not changed: ${path} cannot be read (${e.message})`);
+  });
+  if (bytes.length > MAX_ICON_BYTES) throw new Error(`Not changed: ${path} is ${bytes.length} bytes, and an icon image must be at most ${MAX_ICON_BYTES} bytes`);
+  const info = await api(`/api/attachments?name=${encodeURIComponent(basename(file))}`, { method: "POST", headers: { "Content-Type": mime }, body: bytes });
+  return attachmentPath(info.id, info.name);
+}
+
 const bodyOf = async (bodyFile: string) => attachLocalFiles(await readFile(resolve(bodyFile), "utf8"), dirname(resolve(bodyFile)));
 
 const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
@@ -125,8 +142,58 @@ const postsOf = async (posts: readonly { seq: number; author_name: string; creat
 };
 
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-const TEXT_MAX_BYTES = 256 * 1024;
-const TEXT_MIME = /^(text\/|application\/(json|x-ndjson|yaml))/;
+
+const DOWNLOADS_PREFIX = "itoguchi-attachments-";
+
+function removeAbandonedDownloads(): void {
+  for (const entry of readdirSync(tmpdir())) {
+    const pid = Number(new RegExp(`^${DOWNLOADS_PREFIX}(\\d+)-`).exec(entry)?.[1]);
+    if (!pid) continue;
+    const dir = join(tmpdir(), entry);
+    try {
+      if (statSync(dir).uid !== process.getuid?.()) continue;
+      process.kill(pid, 0);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ESRCH") rmSync(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+removeAbandonedDownloads();
+const downloads = mkdtempSync(join(tmpdir(), `${DOWNLOADS_PREFIX}${process.pid}-`));
+await chmod(downloads, 0o700);
+process.on("exit", () => rmSync(downloads, { recursive: true, force: true }));
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(0));
+
+async function download(id: string, name: string, path: string): Promise<string> {
+  const dir = join(downloads, id);
+  const file = join(dir, basename(name).replace(/^\.+$/, "") || "file");
+  if (await stat(file).catch(() => null)) return file;
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const partial = join(dir, `.${crypto.randomUUID()}.part`);
+  await Bun.write(partial, await fetchApi(path));
+  await chmod(partial, 0o600);
+  await rename(partial, file);
+  return file;
+}
+
+type Content = CallToolResult["content"][number];
+
+async function fetchAttachment(id: string): Promise<{ ok: boolean; content: Content[] }> {
+  const entry = (value: object): Content => ({ type: "text", text: JSON.stringify({ id, ...value }) });
+  try {
+    const path = `/api/attachments/${encodeURIComponent(id)}`;
+    const info = await api(`${path}/info`);
+    if (info.size !== null && info.mime.startsWith("image/") && info.size <= IMAGE_MAX_BYTES) {
+      const bytes = Buffer.from(await (await fetchApi(path)).arrayBuffer());
+      return { ok: true, content: [entry({ name: info.name, mime: info.mime, size: bytes.length }), { type: "image", data: bytes.toString("base64"), mimeType: info.mime }] };
+    }
+    const saved = await download(info.id, info.name, path);
+    return { ok: true, content: [entry({ path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size })] };
+  } catch (e) {
+    return { ok: false, content: [entry({ error: e instanceof Error ? e.message : String(e) })] };
+  }
+}
 
 const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   async list_threads({ state }) {
@@ -147,27 +214,18 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     const r = await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) });
     return text({ seq: r.seq });
   },
-  // 画像と小さなテキストは中身を返し、それ以外は取りに行く先を返す。
-  async get_attachment({ id }) {
-    const path = `/api/attachments/${encodeURIComponent(id)}`;
-    const info = await api(`${path}/info`);
-    if (info.size !== null && info.mime.startsWith("image/") && info.size <= IMAGE_MAX_BYTES) {
-      const bytes = Buffer.from(await (await fetchApi(path)).arrayBuffer());
-      return { content: [{ type: "image", data: bytes.toString("base64"), mimeType: info.mime }] };
-    }
-    if (info.size !== null && TEXT_MIME.test(info.mime) && info.size <= TEXT_MAX_BYTES) {
-      return { content: [{ type: "text", text: await (await fetchApi(path)).text() }] };
-    }
-    return text({ name: info.name, mime: info.mime, size: info.size, note: "Binary or large file; download it over HTTP with your API key.", url: new URL(path, base).href });
+  async get_attachment({ ids }) {
+    const entries = await Promise.all((ids as string[]).map(fetchAttachment));
+    return { content: entries.flatMap((e) => e.content), isError: entries.every((e) => !e.ok) };
   },
   async search({ thread, query, before }) {
     const params = new URLSearchParams({ thread, q: query, ...(before === undefined ? {} : { before: String(before) }) });
     const r = await api(`/api/search/posts?${params}`);
     return text({ has_older: r.has_older, posts: await postsOf(r.posts) });
   },
-  async update_thread({ thread, state, tags }) {
-    const r = await send(threadPath(thread), "PATCH", { state, tags });
-    return text({ state: r.state, tags: r.tags });
+  async update_thread({ thread, state, tags, icon }) {
+    const r = await send(threadPath(thread), "PATCH", { state, tags, icon: typeof icon === "string" && LOCAL_IMAGE.test(icon) ? await uploadIcon(icon) : icon });
+    return text({ state: r.state, tags: r.tags, icon: r.icon });
   },
   get_wait_url: async ({ thread }) => text(await send("/api/waits", "POST", { thread })),
 };

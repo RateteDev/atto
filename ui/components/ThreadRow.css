@@ -12,8 +12,7 @@
   }
 
   .thread-row > .thread-row-face {
-    width: 40px;
-    height: 40px;
+    --thread-icon-size: 40px;
   }
 
   .thread-row-text {

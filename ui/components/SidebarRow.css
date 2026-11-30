@@ -29,6 +29,11 @@
     flex-shrink: 0;
   }
 
+  .sidebar-row-main > .thread-icon {
+    --thread-icon-size: 28px;
+    margin-inline: -2px;
+  }
+
   .sidebar-row-label {
     min-width: 0;
     overflow: hidden;

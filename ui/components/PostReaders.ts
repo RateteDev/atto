@@ -43,6 +43,19 @@ export function createPostReaders(onOpen: () => void): PostReaders {
   };
 }
 
+export function placeReaders(runs: readonly (readonly number[])[], reads: ReadonlyMap<number, readonly Reader[]>): Map<number, Reader[]> {
+  const placed = new Map<number, Reader[]>();
+  for (const run of runs) {
+    const later = new Set<string>();
+    for (const seq of [...run].reverse()) {
+      const shown = (reads.get(seq) ?? []).filter((r) => !later.has(r.participant));
+      for (const r of shown) later.add(r.participant);
+      placed.set(seq, shown);
+    }
+  }
+  return placed;
+}
+
 /** 読んだ相手の一覧を下から出す。呼びかけたのにまだ読んでいない相手も「まだ」として並べ、誰を待っているかが分かるようにする。 */
 export function createReadersSheet(): { element: HTMLDialogElement; open: (readers: readonly Reader[], mentioned: readonly string[]) => void } {
   const sheet = createBottomSheet("この投稿を読んだ相手");
