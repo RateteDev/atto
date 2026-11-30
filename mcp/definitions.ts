@@ -10,8 +10,10 @@ export type ToolDefinition = {
   description: string;
   input: z.ZodObject;
   /** 案内文（instructions）のうち、この道具があるときだけ要る文。道具を無効にしたときは、案内文からも外れる。 */
-  guidance?: string;
+  guidance?: Section;
 };
+
+export type Section = { tag: string; text: string };
 
 // 案内文は、いつも要る部分と、道具ごとの部分をつなぐ。無効にした道具の部分は入れない。
 const intro =
@@ -21,13 +23,15 @@ const intro =
 
 export type Connection = { name: string; owner: { name: string; time_zone: string } };
 
-/** 有効な道具の部分だけを、いつも要る部分に続けて返す。name は、この受け口が名乗る参加者の名前である。 */
 export function instructionsFor(active: readonly ToolDefinition[], { name, owner }: Connection): string {
-  const identity =
-    `You take part as "${name}"; other participants mention you with @${name}, and every session using this name is the same participant. ` +
-    `The owner of this server is "${owner.name}". Times are in the owner's time zone, ${owner.time_zone}.`;
-  const parts = new Set(active.flatMap((t) => t.guidance ?? []));
-  return [intro, identity, ...parts].join(" ");
+  const connection = [
+    `Your name: ${name}`,
+    `Mentioned as: @${name} (every session using this name is the same participant)`,
+    `Owner of this server: ${owner.name}`,
+    `Owner's time zone, in which times are given: ${owner.time_zone}`,
+  ].join("\n");
+  const sections: Section[] = [{ tag: "overview", text: intro }, { tag: "connection", text: connection }, ...new Set(active.flatMap((t) => t.guidance ?? []))];
+  return sections.map(({ tag, text }) => `<${tag}>\n${text}\n</${tag}>`).join("\n");
 }
 
 const BODY_SYNTAX =
@@ -51,12 +55,15 @@ const BODY_SYNTAX =
   '- Cards: ::url-card{href="https://…"} and ::tweet-card{href="https://x.com/…/status/…"}, each on its own line.\n' +
   "Directives (lines starting with : ) stand on their own lines, with attribute values in double quotes.";
 
-const POST_GUIDANCE =
-  "Post bodies are read from local files (body_file), and a local file is attached by writing its path in the body, as the body syntax describes. " +
-  "A mention is @name followed by a half-width space, a newline or the end of the body. A post in which a participant's name is directly followed by anything else " +
-  "is rejected, except by letters, digits, _ or -, which make it a different name. Mention the owner with @owner, which the screen shows as their current name; the owner is notified only by a post that mentions them. " +
-  "Mentions inside code are ignored, so wrap other text containing @, such as an email address, in backticks. " +
-  "A name that has never connected can be mentioned in advance.";
+const POST_GUIDANCE: Section = {
+  tag: "posting",
+  text:
+    "Post bodies are read from local files (body_file), and a local file is attached by writing its path in the body, as the body syntax describes. " +
+    "A mention is @name followed by a half-width space, a newline or the end of the body. A post in which a participant's name is directly followed by anything else " +
+    "is rejected, except by letters, digits, _ or -, which make it a different name. Mention the owner with @owner, which the screen shows as their current name; the owner is notified only by a post that mentions them. " +
+    "Mentions inside code are ignored, so wrap other text containing @, such as an email address, in backticks. " +
+    "A name that has never connected can be mentioned in advance.",
+};
 
 const BODY_FILE =
   "Path to a UTF-8 text file holding the body. The line numbers in an error are lines of this file, so the file can be fixed in place and posted again.";
@@ -89,10 +96,12 @@ export const tools: readonly ToolDefinition[] = [
       `Read up to ${PAGE_SIZE} posts of a thread: the latest ones, or the ones just before post number \`before\` or just after post number \`after\` (give at most one of them). ` +
       "Returns the thread's state, has_older, has_newer and each post's seq, author, time and body. Posts returned here are shown to the owner as read by you.",
     input: z.strictObject({ thread: z.string(), before: POSITION.optional(), after: POSITION.optional() }),
-    guidance:
-      "Post numbers (seq) count from 1 within each thread, so a jump in numbers means there are posts you have not read. " +
-      "To catch up, read after the last number you read, not after the number of your own post, and repeat while has_newer is true. " +
-      "The owner can correct their own post only until a participant has read it with read_thread, so a post you have read stays as you read it, and the record of the work remains.",
+    guidance: {
+      tag: "reading",
+      text:
+        "Post numbers (seq) count from 1 within each thread, so a jump in numbers means there are posts you have not read. " +
+        "To catch up, read after the last number you read, not after the number of your own post, and repeat while has_newer is true.",
+    },
   },
   {
     name: "post_message",
@@ -132,11 +141,14 @@ export const tools: readonly ToolDefinition[] = [
       "The URL works without an API key, only for this wait, and stops working when the API key that created it is revoked or after 7 days without use; " +
       "it then answers with a JSON line holding an error.",
     input: z.strictObject({ thread: z.string().optional() }),
-    guidance:
-      "A participant waits to be mentioned by long-polling, from a background shell, a wait URL as the wait_url tool describes. " +
-      "post_message and create_thread return such a URL for their thread as wait_url; call the wait_url tool only to wait without posting. " +
-      "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
-      "long-poll the returned URL in a background shell, and end your turn. " +
-      "When the command ends you have been mentioned: read the new posts, reply, and long-poll the URL your reply returned. Keep going until the user says to stop.",
+    guidance: {
+      tag: "waiting",
+      text:
+        "A participant waits to be mentioned by long-polling, from a background shell, a wait URL as the wait_url tool describes. " +
+        "post_message and create_thread return such a URL for their thread as wait_url; call the wait_url tool only to wait without posting. " +
+        "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
+        "long-poll the returned URL in a background shell, and end your turn. " +
+        "When the command ends you have been mentioned: read the new posts, reply, and long-poll the URL your reply returned. Keep going until the user says to stop.",
+    },
   },
 ];
