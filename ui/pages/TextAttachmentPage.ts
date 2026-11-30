@@ -5,21 +5,13 @@ import { createSettingsTextArea, createSettingsTextField } from "../components/S
 import { createSettingsGroup } from "../components/SettingsGroup";
 import "./TextAttachmentPage.css";
 
-function isJsonDocument(text: string): boolean {
-  try {
-    const value: unknown = JSON.parse(text.trim());
-    return typeof value === "object" && value !== null;
-  } catch {
-    return false;
-  }
-}
-
 export function createTextAttachmentPage(callbacks: { onAttach: (file: File) => void; onBack: () => void }): HTMLElement {
   const page = document.createElement("section");
   page.className = "text-attachment-page";
   page.setAttribute("aria-label", "テキストを添付");
-  const stem = `paste-${clockText(Date.now())}`;
-  const name = createSettingsTextField({ label: "ファイル名", placeholder: `${stem}.txt` });
+  const defaultName = `paste-${clockText(Date.now())}.txt`;
+  const name = createSettingsTextField({ label: "ファイル名", placeholder: defaultName });
+  name.input.value = defaultName;
   const text = createSettingsTextArea({ label: "内容", placeholder: "貼り付けるか入力する" });
   text.input.rows = 10;
   text.input.autocapitalize = "none";
@@ -27,18 +19,12 @@ export function createTextAttachmentPage(callbacks: { onAttach: (file: File) => 
   const attach = createSettingsButton("添付する", () => {
     const fileName = name.input.value.trim();
     if (!text.input.value.trim() || !fileName) return;
-    const type = fileName.toLowerCase().endsWith(".json") ? "application/json" : "text/plain";
-    callbacks.onAttach(new File([text.input.value], fileName, { type }));
+    callbacks.onAttach(new File([text.input.value], fileName));
   });
-  let named = false;
   function update(): void {
-    if (!named) name.input.value = `${stem}${isJsonDocument(text.input.value) ? ".json" : ".txt"}`;
     attach.disabled = !text.input.value.trim() || !name.input.value.trim();
   }
-  name.input.addEventListener("input", () => {
-    named = true;
-    update();
-  });
+  name.input.addEventListener("input", update);
   text.input.addEventListener("input", update);
   update();
 
