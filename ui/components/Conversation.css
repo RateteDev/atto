@@ -51,12 +51,7 @@
   }
 
   .post[data-continued="true"] {
-    margin-top: -1rem;
-  }
-
-  .post-foot-seq {
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
+    margin-top: -1.375rem;
   }
 
   .post[data-human="true"] .user-message {
@@ -152,10 +147,6 @@
 
   .post-author {
     color: var(--color-accent-secondary);
-  }
-
-  .post-foot-seq {
-    color: var(--color-text-tertiary);
   }
 
   .avatar {

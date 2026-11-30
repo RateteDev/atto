@@ -45,14 +45,7 @@ export function createPostReaders(onOpen: () => void): PostReaders {
 
 export function placeReaders(runs: readonly (readonly number[])[], reads: ReadonlyMap<number, readonly Reader[]>): Map<number, Reader[]> {
   const placed = new Map<number, Reader[]>();
-  for (const run of runs) {
-    const later = new Set<string>();
-    for (const seq of [...run].reverse()) {
-      const shown = (reads.get(seq) ?? []).filter((r) => !later.has(r.participant));
-      for (const r of shown) later.add(r.participant);
-      placed.set(seq, shown);
-    }
-  }
+  for (const run of runs) for (const seq of run) placed.set(seq, seq === run.at(-1) ? [...(reads.get(seq) ?? [])] : []);
   return placed;
 }
 

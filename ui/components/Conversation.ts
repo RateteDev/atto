@@ -130,31 +130,22 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       return post;
     }
 
-    const footSeq = document.createElement("span");
-    footSeq.className = "post-foot-seq";
-    footSeq.textContent = `#${p.seq}`;
-    const showRun = () => {
-      const inRun = continued.has(p.seq);
-      head.hidden = inRun;
-      footSeq.hidden = !inRun;
-      post.dataset.continued = String(inRun);
-      return inRun;
-    };
-
     // 読んだ相手の顔は所有者の投稿にだけ出す。所有者が知りたいのは、自分の投稿が相手に届いたかどうかである。
     const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
     const edit = createIconButton("edit", "編集", "post-action");
     edit.addEventListener("click", () => editing?.start(p));
-    foot.append(footSeq, edit, readers.element);
+    foot.append(edit, readers.element);
     /** 読んだ相手に合わせて、顔と編集のボタンを出し直す。誰かが読んだ投稿は直せない。 */
     function sync(): void {
-      const inRun = showRun();
+      const inRun = continued.has(p.seq);
+      head.hidden = inRun;
+      post.dataset.continued = String(inRun);
       const faces = visibleReads.get(p.seq) ?? [];
       readers.set(faces);
       edit.hidden = !editing?.canEdit(p) || (reads.get(p.seq)?.length ?? 0) > 0;
       edit.setAttribute("aria-pressed", String(editingSeq === p.seq));
       post.dataset.editing = String(editingSeq === p.seq);
-      foot.hidden = edit.hidden && faces.length === 0 && !inRun;
+      foot.hidden = edit.hidden && faces.length === 0;
     }
     sync();
     shown.set(p.seq, {
