@@ -84,9 +84,8 @@
       radial-gradient(100% 45% at 0% 100%, rgb(54 214 231 / 22%), transparent 60%),
       var(--color-background);
     --fill-accent: linear-gradient(135deg, #5fe9f5, #8f7bff 55%, #ff7ad9);
-    /* 地の上を流れるドットのかけら。大きさの違う2枚を重ねて流し、奥行きを出す。 */
-    --game-pixels-near: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' shape-rendering='crispEdges'%3E%3Cg fill='%235fe9f5' fill-opacity='.34'%3E%3Crect x='20' y='30' width='10' height='10'/%3E%3Crect x='30' y='40' width='6' height='6'/%3E%3Crect x='170' y='150' width='8' height='8'/%3E%3C/g%3E%3Cg fill='%23ff7ad9' fill-opacity='.32'%3E%3Crect x='120' y='60' width='12' height='12'/%3E%3Crect x='132' y='52' width='6' height='6'/%3E%3Crect x='60' y='190' width='8' height='8'/%3E%3C/g%3E%3Cpath d='M200 40h6v6h6v6h-6v6h-6v-6h-6v-6h6z' fill='%23ffe066' fill-opacity='.4'/%3E%3Cpath d='M84 120h4v4h4v4h-4v4h-4v-4h-4v-4h4z' fill='%235fe9f5' fill-opacity='.3'/%3E%3C/svg%3E");
-    --game-pixels-far: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' shape-rendering='crispEdges'%3E%3Cg fill='%238f7bff' fill-opacity='.16'%3E%3Crect x='40' y='60' width='28' height='28'/%3E%3Crect x='68' y='88' width='14' height='14'/%3E%3Crect x='250' y='210' width='36' height='36'/%3E%3Crect x='236' y='196' width='14' height='14'/%3E%3Crect x='150' y='300' width='20' height='20'/%3E%3C/g%3E%3Cg fill='none' stroke='%235fe9f5' stroke-opacity='.2' stroke-width='2'%3E%3Crect x='290' y='50' width='24' height='24'/%3E%3Crect x='90' y='230' width='18' height='18'/%3E%3C/g%3E%3C/svg%3E");
+    --game-backdrop: none;
+    --game-backdrop-live: none;
     /* 境目の光る線に走らせる角度。 */
     --game-angle: 0deg;
   }
@@ -99,8 +98,16 @@
   initial-value: 0deg;
 }
 
+@layer tokens {
+  [data-theme="game"][data-game-bg="city"] {
+    --fill-background:
+      linear-gradient(to top, rgb(255 122 217 / 20%), rgb(132 84 255 / 16%) 13%, transparent 40%),
+      radial-gradient(110% 50% at 85% 0%, rgb(86 62 214 / 40%), transparent 68%),
+      var(--color-background);
+  }
+}
+
 @layer structure {
-  /* 地の上に流すかけらと光の帯を、画面の中身の下に重ねる。 */
   [data-theme="game"] .chat-screen {
     isolation: isolate;
     overflow: hidden;
@@ -109,23 +116,10 @@
   [data-theme="game"] .chat-screen::before,
   [data-theme="game"] .chat-screen::after {
     position: absolute;
+    inset: 0;
     z-index: -1;
     content: "";
     pointer-events: none;
-  }
-
-  /* 2枚のかけらが同時に元の位置へ戻る720pxを1周にし、その分だけ外へ広げておく。 */
-  [data-theme="game"] .chat-screen::before {
-    inset: -720px;
-    background: var(--game-pixels-near) 0 0 / 240px 240px, var(--game-pixels-far) 0 0 / 360px 360px;
-  }
-
-  [data-theme="game"] .chat-screen::after {
-    top: -20%;
-    bottom: -20%;
-    left: 0;
-    width: 45%;
-    background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--color-accent) 9%, transparent) 45%, color-mix(in srgb, var(--color-accent-secondary) 12%, transparent) 55%, transparent 80%);
   }
 
   [data-theme="game"] :is(.sidebar-title, .page-header-title, .settings-group-title) {
@@ -212,20 +206,27 @@
 }
 
 @layer design {
-  @keyframes game-drift {
+  @keyframes game-backdrop-glow {
+    from,
+    30% {
+      opacity: 0.25;
+    }
+
+    60%,
     to {
-      translate: 720px -720px;
+      opacity: 1;
     }
   }
 
-  @keyframes game-beam {
-    from {
-      translate: -120% 0;
+  @keyframes game-backdrop-beacon {
+    from,
+    42% {
+      opacity: 1;
     }
 
-    30%,
-    to {
-      translate: 340% 0;
+    50%,
+    92% {
+      opacity: 0.12;
     }
   }
 
@@ -300,13 +301,26 @@
     }
   }
 
+  [data-theme="game"] .chat-screen::before,
+  [data-theme="game"] .chat-screen::after {
+    image-rendering: pixelated;
+  }
+
   [data-theme="game"] .chat-screen::before {
-    animation: game-drift 48s linear infinite;
+    background: var(--game-backdrop);
   }
 
   [data-theme="game"] .chat-screen::after {
-    animation: game-beam 11s ease-in-out infinite;
-    transform: skewX(-18deg);
+    background: var(--game-backdrop-live);
+    animation: game-backdrop-glow calc(var(--motion-slow) * 24) var(--ease-settle) infinite alternate;
+  }
+
+  [data-theme="game"][data-game-bg="city"] .chat-screen::after {
+    animation: game-backdrop-beacon calc(var(--motion-slow) * 20) var(--ease-settle) infinite;
+  }
+
+  [data-theme="game"][data-game-resting] .chat-screen::after {
+    animation-play-state: paused;
   }
 
   [data-theme="game"] :is(.sidebar-title, .page-header-title) {
@@ -435,7 +449,6 @@
 
   /* 動きを減らす設定の端末では、流れ続ける動きを止める。全体の規則は長さを縮めるだけで、繰り返す動きは止まらない。 */
   @media (prefers-reduced-motion: reduce) {
-    [data-theme="game"] .chat-screen::before,
     [data-theme="game"] .chat-screen::after,
     [data-theme="game"] :is(.sidebar-title, .page-header-title, .composer, .composer-submit, .thread-list-new, .thread-row-mark, .header-button-dot, .scroll-to-bottom-dot, .sidebar-row-lamp) {
       animation: none;
