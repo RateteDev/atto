@@ -77,6 +77,8 @@ const TAGS = z
 
 const POSITION = z.number().int().min(0);
 
+const MAX_ATTACHMENTS = 20;
+
 export const tools: readonly ToolDefinition[] = [
   {
     name: "list_threads",
@@ -113,9 +115,18 @@ export const tools: readonly ToolDefinition[] = [
   {
     name: "get_attachment",
     description:
-      "Fetch an attachment. An image up to 4 MB comes back as image content. Any other file is saved on this machine, " +
-      "and the result holds only its path, name, MIME type and size, so read the file from that path when you need its contents.",
-    input: z.strictObject({ id: z.string() }),
+      `Fetch up to ${MAX_ATTACHMENTS} attachments at once. For each id, in the order given, the result has a JSON entry holding the id. ` +
+      "An image up to 4 MB has its name, MIME type and size there and comes right after it as image content. " +
+      "Any other file is saved on this machine and the entry holds only its path, name, MIME type and size; read the file from that path when you need its contents. " +
+      "An id that cannot be fetched gets an entry with an error, and the others are still returned.",
+    input: z.strictObject({
+      ids: z
+        .array(z.string().min(1))
+        .min(1)
+        .max(MAX_ATTACHMENTS)
+        .refine((ids) => new Set(ids).size === ids.length, "ids must not repeat")
+        .describe("Attachment ids, each given once."),
+    }),
   },
   {
     name: "search",

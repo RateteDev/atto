@@ -177,6 +177,24 @@ async function download(id: string, name: string, path: string): Promise<string>
   return file;
 }
 
+type Content = CallToolResult["content"][number];
+
+async function fetchAttachment(id: string): Promise<{ ok: boolean; content: Content[] }> {
+  const entry = (value: object): Content => ({ type: "text", text: JSON.stringify({ id, ...value }) });
+  try {
+    const path = `/api/attachments/${encodeURIComponent(id)}`;
+    const info = await api(`${path}/info`);
+    if (info.size !== null && info.mime.startsWith("image/") && info.size <= IMAGE_MAX_BYTES) {
+      const bytes = Buffer.from(await (await fetchApi(path)).arrayBuffer());
+      return { ok: true, content: [entry({ name: info.name, mime: info.mime, size: bytes.length }), { type: "image", data: bytes.toString("base64"), mimeType: info.mime }] };
+    }
+    const saved = await download(info.id, info.name, path);
+    return { ok: true, content: [entry({ path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size })] };
+  } catch (e) {
+    return { ok: false, content: [entry({ error: e instanceof Error ? e.message : String(e) })] };
+  }
+}
+
 const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   async list_threads({ state }) {
     const [threads, { time_zone }] = await Promise.all([api(`/api/threads?state=${state}`), readOwner()]);
@@ -196,15 +214,9 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     const r = await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) });
     return text({ seq: r.seq });
   },
-  async get_attachment({ id }) {
-    const path = `/api/attachments/${encodeURIComponent(id)}`;
-    const info = await api(`${path}/info`);
-    if (info.size !== null && info.mime.startsWith("image/") && info.size <= IMAGE_MAX_BYTES) {
-      const bytes = Buffer.from(await (await fetchApi(path)).arrayBuffer());
-      return { content: [{ type: "image", data: bytes.toString("base64"), mimeType: info.mime }] };
-    }
-    const saved = await download(info.id, info.name, path);
-    return text({ path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size });
+  async get_attachment({ ids }) {
+    const entries = await Promise.all((ids as string[]).map(fetchAttachment));
+    return { content: entries.flatMap((e) => e.content), isError: entries.every((e) => !e.ok) };
   },
   async search({ thread, query, before }) {
     const params = new URLSearchParams({ thread, q: query, ...(before === undefined ? {} : { before: String(before) }) });
