@@ -113,8 +113,9 @@ export const tools: readonly ToolDefinition[] = [
   {
     name: "get_attachment",
     description:
-      `Save up to ${PAGE_SIZE} attachments as files on this machine and return their paths; the contents are not returned, so read or use the files from those paths. ` +
-      "The result is a JSON array in the order of ids, each entry {id, path, name, mime, size}, or {id, error} for an id that could not be saved while the others still are.",
+      `Save up to ${PAGE_SIZE} attachments as files on this machine; the contents are not returned, so read or use the saved files. ` +
+      "The result is {dir, files}, with files in the order of ids, each {id, name, size}, or {id, error} for an id that could not be saved while the others still are. " +
+      "Each file is at dir/id/name.",
     input: z.strictObject({
       ids: z
         .array(z.string().min(1))

@@ -165,7 +165,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal
 
 async function download(id: string, name: string, path: string): Promise<string> {
   const dir = join(downloads, id);
-  const file = join(dir, basename(name).replace(/^\.+$/, "") || "file");
+  const file = join(dir, name);
   if (await stat(file).catch(() => null)) return file;
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const partial = join(dir, `.${crypto.randomUUID()}.part`);
@@ -190,14 +190,15 @@ async function mapLimited<T, R>(items: readonly T[], limit: number, run: (item: 
   return results;
 }
 
-type SavedAttachment = { id: string; path: string; name: string; mime: string; size: number } | { id: string; error: string };
+type SavedAttachment = { id: string; name: string; size: number } | { id: string; error: string };
 
 async function saveAttachment(id: string): Promise<SavedAttachment> {
   try {
     const path = `/api/attachments/${encodeURIComponent(id)}`;
     const info = await api(`${path}/info`);
-    const saved = await download(info.id, info.name, path);
-    return { id, path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size };
+    const name = basename(info.name).replace(/^\.+$/, "") || "file";
+    const saved = await download(id, name, path);
+    return { id, name, size: (await stat(saved)).size };
   } catch (e) {
     return { id, error: e instanceof Error ? e.message : String(e) };
   }
@@ -224,7 +225,7 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   },
   async get_attachment({ ids }) {
     const entries = await mapLimited(ids as string[], DOWNLOAD_CONCURRENCY, saveAttachment);
-    return { ...text(entries), isError: entries.every((e) => "error" in e) };
+    return { ...text({ dir: downloads, files: entries }), isError: entries.every((e) => "error" in e) };
   },
   async search({ thread, query, before }) {
     const params = new URLSearchParams({ thread, q: query, ...(before === undefined ? {} : { before: String(before) }) });
