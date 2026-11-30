@@ -1,8 +1,3 @@
-/*
- * ゲームのテーマ。電脳の世界を、流れるドットのかけら・光る縁・色のずれる文字・斜めに滑り込む面で描く。
- * 値は tokens.css と同じ名前を上書きし、値だけでは作れない見た目と動きは、この下の層に data-theme を頭に付けて書く。
- * 属性は <html> のほか、テーマを選ぶページの札にも付くので、値はすべてを自分で持つ。
- */
 @layer tokens {
   /*
    * 深い藍紫の地に、水色・紫・桃色のネオンの差し色を置き、角を斜めに落とす。
@@ -96,15 +91,6 @@
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
-}
-
-@layer tokens {
-  [data-theme="game"][data-game-bg="city"] {
-    --fill-background:
-      linear-gradient(to top, rgb(255 122 217 / 20%), rgb(132 84 255 / 16%) 13%, transparent 40%),
-      radial-gradient(110% 50% at 85% 0%, rgb(86 62 214 / 40%), transparent 68%),
-      var(--color-background);
-  }
 }
 
 @layer structure {
@@ -218,18 +204,6 @@
     }
   }
 
-  @keyframes game-backdrop-beacon {
-    from,
-    42% {
-      opacity: 1;
-    }
-
-    50%,
-    92% {
-      opacity: 0.12;
-    }
-  }
-
   /* たまに色がずれて揺れる。ほとんどの間は、差し色の光をまとって止まっている。 */
   @keyframes game-glitch {
     from,
@@ -313,10 +287,6 @@
   [data-theme="game"] .chat-screen::after {
     background: var(--game-backdrop-live);
     animation: game-backdrop-glow calc(var(--motion-slow) * 24) var(--ease-settle) infinite alternate;
-  }
-
-  [data-theme="game"][data-game-bg="city"] .chat-screen::after {
-    animation: game-backdrop-beacon calc(var(--motion-slow) * 20) var(--ease-settle) infinite;
   }
 
   [data-theme="game"][data-game-resting] .chat-screen::after {
