@@ -12,6 +12,7 @@ import camera from "../assets/icons/camera.svg" with { type: "text" };
 import check from "../assets/icons/check.svg" with { type: "text" };
 import chevronDown from "../assets/icons/chevron-down.svg" with { type: "text" };
 import chevronRight from "../assets/icons/chevron-right.svg" with { type: "text" };
+import clipboardText from "../assets/icons/clipboard-text.svg" with { type: "text" };
 import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "text" };
 import clock from "../assets/icons/clock.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
@@ -72,6 +73,7 @@ const sources = {
   photo,
   camera,
   file: fileText,
+  clipboard: clipboardText,
   fileGeneric,
   fileZip,
   folder,

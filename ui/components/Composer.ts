@@ -296,7 +296,7 @@ export function createComposer(
     tools.append(button);
     return picker;
   });
-  const textButton = createIconButton("file", "テキストをファイルにして添付", "composer-button composer-text");
+  const textButton = createIconButton("clipboard", "テキスト添付", "composer-button composer-text");
   textButton.addEventListener("click", () => openTextAttachment((file) => addFiles([file])));
   tools.append(textButton);
   // 押下で文字の欄のフォーカスが外れるとキーボードが閉じ、画面の高さが変わってclickが届かないことがあるので、フォーカスを動かさない。
