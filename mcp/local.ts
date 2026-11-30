@@ -2,9 +2,10 @@
 // 道具の定義は mcp/definitions.ts にあり、処理はすべてここにある。サーバーのHTTPの口を、エージェントのAPIキーと名前を付けて呼ぶ。
 // 本文と画像は手元のファイルから読んでサーバーへ送るので、エージェントの文脈には載らない。
 // 標準出力はMCPのやり取りに使うため、ログは標準エラーへ書く。
-import { readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { basename, dirname, resolve } from "node:path";
+import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { chmod, mkdir, readFile, rename, stat } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { attachmentPath } from "../shared/attachments";
@@ -141,8 +142,40 @@ const postsOf = async (posts: readonly { seq: number; author_name: string; creat
 };
 
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-const TEXT_MAX_BYTES = 256 * 1024;
-const TEXT_MIME = /^(text\/|application\/(json|x-ndjson|yaml))/;
+
+const DOWNLOADS_PREFIX = "itoguchi-attachments-";
+
+function removeAbandonedDownloads(): void {
+  for (const entry of readdirSync(tmpdir())) {
+    const pid = Number(new RegExp(`^${DOWNLOADS_PREFIX}(\\d+)-`).exec(entry)?.[1]);
+    if (!pid) continue;
+    const dir = join(tmpdir(), entry);
+    try {
+      if (statSync(dir).uid !== process.getuid?.()) continue;
+      process.kill(pid, 0);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ESRCH") rmSync(dir, { recursive: true, force: true });
+    }
+  }
+}
+
+removeAbandonedDownloads();
+const downloads = mkdtempSync(join(tmpdir(), `${DOWNLOADS_PREFIX}${process.pid}-`));
+await chmod(downloads, 0o700);
+process.on("exit", () => rmSync(downloads, { recursive: true, force: true }));
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => process.exit(0));
+
+async function download(id: string, name: string, path: string): Promise<string> {
+  const dir = join(downloads, id);
+  const file = join(dir, basename(name).replace(/^\.+$/, "") || "file");
+  if (await stat(file).catch(() => null)) return file;
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const partial = join(dir, `.${crypto.randomUUID()}.part`);
+  await Bun.write(partial, await fetchApi(path));
+  await chmod(partial, 0o600);
+  await rename(partial, file);
+  return file;
+}
 
 const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   async list_threads({ state }) {
@@ -163,7 +196,6 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     const r = await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) });
     return text({ seq: r.seq });
   },
-  // 画像と小さなテキストは中身を返し、それ以外は取りに行く先を返す。
   async get_attachment({ id }) {
     const path = `/api/attachments/${encodeURIComponent(id)}`;
     const info = await api(`${path}/info`);
@@ -171,10 +203,8 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
       const bytes = Buffer.from(await (await fetchApi(path)).arrayBuffer());
       return { content: [{ type: "image", data: bytes.toString("base64"), mimeType: info.mime }] };
     }
-    if (info.size !== null && TEXT_MIME.test(info.mime) && info.size <= TEXT_MAX_BYTES) {
-      return { content: [{ type: "text", text: await (await fetchApi(path)).text() }] };
-    }
-    return text({ name: info.name, mime: info.mime, size: info.size, note: "Binary or large file; download it over HTTP with your API key.", url: new URL(path, base).href });
+    const saved = await download(info.id, info.name, path);
+    return text({ path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size });
   },
   async search({ thread, query, before }) {
     const params = new URLSearchParams({ thread, q: query, ...(before === undefined ? {} : { before: String(before) }) });

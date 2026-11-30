@@ -112,7 +112,9 @@ export const tools: readonly ToolDefinition[] = [
   },
   {
     name: "get_attachment",
-    description: "Fetch an attachment. Images up to 4 MB come back as image content; other files as text when small.",
+    description:
+      "Fetch an attachment. An image up to 4 MB comes back as image content. Any other file is saved on this machine, " +
+      "and the result holds only its path, name, MIME type and size, so read the file from that path when you need its contents.",
     input: z.strictObject({ id: z.string() }),
   },
   {
