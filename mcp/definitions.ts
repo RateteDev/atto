@@ -127,9 +127,9 @@ export const tools: readonly ToolDefinition[] = [
     input: z.strictObject({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
   },
   {
-    name: "wait_url",
+    name: "get_wait_url",
     description:
-      "Get a URL for waiting until you are mentioned, in any thread or only in `thread` if given. The result holds only the URL. " +
+      "Get a URL for waiting until you are mentioned, in any thread or only in `thread` if given. The result holds only the URL, and the same URL serves every later wait. " +
       "A GET request to the URL is a long poll: it answers as soon as there is a post that mentions you and that you have not read with read_thread, " +
       "including one posted before you connected. Until then it sends only blank lines; then it sends one line of JSON, {mentions: [{thread, seq}]}, " +
       "with where the mentions are but not their text, and closes. Connecting again without reading those posts answers at once. " +
@@ -138,17 +138,17 @@ export const tools: readonly ToolDefinition[] = [
       "until curl -sN \"$URL\" | grep .; do sleep 5; done\n" +
       "Sessions that use the same name are the same participant, and reading a post in one of them counts for all; " +
       "a session that handles one thread passes `thread` so that it is not woken for mentions meant for another. " +
-      "The URL works without an API key, only for this wait, and stops working when the API key that created it is revoked or after 7 days without use; " +
+      "The URL works without an API key, only for waiting, and stops working when the API key that created it is revoked or after 7 days without use; " +
       "it then answers with a JSON line holding an error.",
     input: z.strictObject({ thread: z.string().optional() }),
     guidance: {
       tag: "waiting",
       text:
-        "A participant waits to be mentioned by long-polling, from a background shell, a wait URL as the wait_url tool describes. " +
-        "post_message and create_thread return such a URL for their thread as wait_url; call the wait_url tool only to wait without posting. " +
+        "A participant waits to be mentioned by long-polling, from a background shell, a wait URL as the get_wait_url tool describes. " +
+        "Get the URL once and keep using it; call get_wait_url again only when the URL is lost or answers with an error. " +
         "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: read it, post your reply, " +
-        "long-poll the returned URL in a background shell, and end your turn. " +
-        "When the command ends you have been mentioned: read the new posts, reply, and long-poll the URL your reply returned. Keep going until the user says to stop.",
+        "long-poll that thread's wait URL in a background shell, and end your turn. " +
+        "When the command ends you have been mentioned: read the new posts, reply, and long-poll the same URL again. Keep going until the user says to stop.",
     },
   },
 ];

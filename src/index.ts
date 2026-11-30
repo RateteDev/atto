@@ -74,10 +74,6 @@ function savePost(env: Env, author: string, threadId: string, body: string, prep
   return post;
 }
 
-function waitUrlFor(env: Env, session: auth.Session, me: db.Participant, threadId: string): { wait_url?: string } {
-  return session.kind === "api_key" ? { wait_url: waitUrl(env, session.key_id, me.id, threadId) } : {};
-}
-
 function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[]; title?: string | null }): db.Thread {
   if (change.state) db.setThreadState(env.DB, id, change.state);
   if (change.tags) db.setThreadTags(env.DB, id, change.tags);
@@ -178,7 +174,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       const prepared = await prepareForSave(env, me.id, body);
       const thread = db.createThread(env.DB, me.id, tagsOf(tags));
       const post = savePost(env, me.id, thread.id, body, prepared);
-      return Response.json({ thread, post, ...waitUrlFor(env, session, me, thread.id) });
+      return Response.json({ thread, post });
     }
   }
   if (parts[0] === "threads" && parts[1]) {
@@ -209,7 +205,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       const { body } = (await request.json()) as { body: string };
       if (!body?.trim()) return bad(400, "body is required");
       const post = savePost(env, me.id, thread.id, body, await prepareForSave(env, me.id, body));
-      return Response.json({ ...post, ...waitUrlFor(env, session, me, thread.id) });
+      return Response.json(post);
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
     if (Number.isInteger(seq) && m === "GET") {

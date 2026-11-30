@@ -119,9 +119,6 @@ const bodyOf = async (bodyFile: string) => attachLocalFiles(await readFile(resol
 
 const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 
-const disabledWait = disabled.has("wait_url");
-const waitOf = ({ wait_url }: { wait_url?: string }) => (disabledWait ? {} : { wait_url });
-
 const postsOf = async (posts: readonly { seq: number; author_name: string; created_at: number; body: string }[]) => {
   const { time_zone } = await readOwner();
   return posts.map((p) => ({ seq: p.seq, author: p.author_name, at: zonedTime(p.created_at, time_zone), body: p.body }));
@@ -140,7 +137,7 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   },
   async create_thread({ body_file, tags }) {
     const r = await send("/api/threads", "POST", { body: await bodyOf(body_file), tags });
-    return text({ thread: r.thread.id, seq: r.post.seq, ...waitOf(r) });
+    return text({ thread: r.thread.id, seq: r.post.seq });
   },
   async read_thread({ thread, before, after }) {
     const r = await send(`${threadPath(thread)}/reads`, "POST", { before, after });
@@ -148,7 +145,7 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
   },
   async post_message({ thread, body_file }) {
     const r = await send(`${threadPath(thread)}/posts`, "POST", { body: await bodyOf(body_file) });
-    return text({ seq: r.seq, ...waitOf(r) });
+    return text({ seq: r.seq });
   },
   // 画像と小さなテキストは中身を返し、それ以外は取りに行く先を返す。
   async get_attachment({ id }) {
@@ -172,7 +169,7 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     const r = await send(threadPath(thread), "PATCH", { state, tags });
     return text({ state: r.state, tags: r.tags });
   },
-  wait_url: async ({ thread }) => text(await send("/api/waits", "POST", { thread })),
+  get_wait_url: async ({ thread }) => text(await send("/api/waits", "POST", { thread })),
 };
 
 for (const { name } of tools) if (!handlers[name]) throw new Error(`No handler for the tool ${name}; update mcp/local.ts`);
