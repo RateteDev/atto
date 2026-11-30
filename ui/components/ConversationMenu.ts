@@ -16,6 +16,7 @@ export function createConversationMenu(
     onCopyLink: (item: HTMLElement) => Promise<void>;
     onSetState: (state: ThreadState) => void;
     onRename: () => void;
+    onChangeIcon: () => void;
   },
 ): ConversationMenu {
   const sheet = createBottomSheet("スレッドの操作");
@@ -43,7 +44,15 @@ export function createConversationMenu(
         callbacks.onRename();
       },
     });
-    sheet.open([rename, copy, stateAction]);
+    const icon = createMenuItem({
+      icon: "user",
+      label: "アイコンを変える",
+      onSelect: () => {
+        sheet.close();
+        callbacks.onChangeIcon();
+      },
+    });
+    sheet.open([rename, icon, copy, stateAction]);
   });
   return {
     element: sheet.element,

@@ -4,9 +4,10 @@ import type { PreparedBody } from "../ui/article/prepare";
 import { sameMentions } from "../shared/mentions";
 import type { Cursor } from "../shared/paging";
 import { isTimeZone } from "../shared/time";
-import { MAX_PREFERENCES_LENGTH } from "../shared/profile";
+import { MAX_ICON_BYTES, MAX_PREFERENCES_LENGTH } from "../shared/profile";
 import { MAX_TITLE_LENGTH } from "../shared/title";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
+import { characterProblem, iconAttachmentId } from "../shared/thread-icon";
 import * as auth from "./auth";
 import * as db from "./db";
 import { type Env, loadEnv } from "./env";
@@ -55,6 +56,23 @@ function titleOf(value: unknown): string | null {
   return title || null;
 }
 
+function threadIconOf(env: Env, value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") throw new RangeError("icon must be a string or null");
+  const attachment = iconAttachmentId(value);
+  if (attachment) {
+    const a = db.getAttachment(env.DB, attachment);
+    if (!a) throw new RangeError("icon refers to an attachment that does not exist");
+    if (!a.mime.startsWith("image/")) throw new RangeError("icon must be an image");
+    if (a.size === null || a.size > MAX_ICON_BYTES) throw new RangeError(`icon image must be at most ${MAX_ICON_BYTES} bytes`);
+    return value;
+  }
+  const problem = characterProblem(value);
+  if (problem === "length") throw new RangeError("icon must be a single character (one emoji counts as one) or an image");
+  if (problem === "blank") throw new RangeError("icon must be a visible character, not whitespace");
+  return value;
+}
+
 function preferencesOf(value: unknown): string {
   if (typeof value !== "string") throw new RangeError("preferences must be a string");
   const preferences = value.replace(/\r\n?/g, "\n").trim();
@@ -74,10 +92,11 @@ function savePost(env: Env, author: string, threadId: string, body: string, prep
   return post;
 }
 
-function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[]; title?: string | null }): db.Thread {
+function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[]; title?: string | null; icon?: string | null }): db.Thread {
   if (change.state) db.setThreadState(env.DB, id, change.state);
   if (change.tags) db.setThreadTags(env.DB, id, change.tags);
   if (change.title !== undefined) db.setThreadTitle(env.DB, id, change.title);
+  if (change.icon !== undefined) db.setThreadIcon(env.DB, id, change.icon);
   const thread = db.getThread(env.DB, id)!;
   env.HUB.publish({ type: "thread", id, state: thread.state });
   return thread;
@@ -185,10 +204,10 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       return Response.json({ thread, ...page, posts: await withPrepared(env, page.posts) });
     }
     if (parts.length === 2 && m === "PATCH") {
-      const { state, tags, title } = (await request.json().catch(() => ({}))) as { state?: unknown; tags?: unknown; title?: unknown };
+      const { state, tags, title, icon } = (await request.json().catch(() => ({}))) as { state?: unknown; tags?: unknown; title?: unknown; icon?: unknown };
       if (state !== undefined && state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
       if (title !== undefined && session.kind !== "owner") return bad(403, "only the owner renames a thread");
-      const change = { state: state as "open" | "closed" | undefined, tags: tags === undefined ? undefined : tagsOf(tags), title: title === undefined ? undefined : titleOf(title) };
+      const change = { state: state as "open" | "closed" | undefined, tags: tags === undefined ? undefined : tagsOf(tags), title: title === undefined ? undefined : titleOf(title), icon: icon === undefined ? undefined : threadIconOf(env, icon) };
       return Response.json(updateThread(env, thread.id, change));
     }
     if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id, positionOf("from", url.searchParams.get("from"))));

@@ -16,15 +16,18 @@ import type { Post, ThreadSummary } from "./types";
 export async function uploadAll(files: File[]): Promise<string[]> {
   const lines: string[] = [];
   for (const f of files) {
-    const r = await call<{ id: string; name: string; mime: string }>(`/api/attachments?name=${encodeURIComponent(f.name)}`, {
-      method: "POST",
-      headers: { "Content-Type": f.type || "application/octet-stream" },
-      body: f,
-    });
+    const r = await uploadAttachment(f);
     lines.push(embedMarkdown(r.id, r.name, r.mime));
   }
   return lines;
 }
+
+export const uploadAttachment = (file: File) =>
+  call<{ id: string; name: string; mime: string }>(`/api/attachments?name=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+    body: file,
+  });
 
 /** 本文の@呼びかけを目立たせる。コードとリンクの中は呼びかけとして扱わない。 */
 export function highlightMentions(root: HTMLElement): void {

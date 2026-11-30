@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { type Callable, mentionedIds } from "../shared/mentions";
 import { type Cursor, PAGE_SIZE, type PageEnds } from "../shared/paging";
 
-export type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; created_by: string; created_at: number; updated_at: number };
+export type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
 export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null; preferences: string };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_at: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
@@ -20,7 +20,7 @@ export const normalizeTags = (tags: readonly string[]) => [...new Set(tags.map((
 
 export function createThread(db: Database, by: string, tags: readonly string[] = []): Thread {
   const now = Date.now();
-  const t: Thread = { id: newId("th"), state: "open", tags: normalizeTags(tags), title: null, created_by: by, created_at: now, updated_at: now };
+  const t: Thread = { id: newId("th"), state: "open", tags: normalizeTags(tags), title: null, icon: null, created_by: by, created_at: now, updated_at: now };
   db.query("INSERT INTO threads (id, state, tags, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").run(t.id, t.state, JSON.stringify(t.tags), t.created_by, t.created_at, t.updated_at);
   return t;
 }
@@ -65,6 +65,10 @@ export function setThreadState(db: Database, id: string, state: "open" | "closed
 
 export function setThreadTitle(db: Database, id: string, title: string | null): void {
   db.query("UPDATE threads SET title = ? WHERE id = ?").run(title, id);
+}
+
+export function setThreadIcon(db: Database, id: string, icon: string | null): void {
+  db.query("UPDATE threads SET icon = ? WHERE id = ?").run(icon, id);
 }
 
 export function addPost(db: Database, threadId: string, author: string, body: string): Post {

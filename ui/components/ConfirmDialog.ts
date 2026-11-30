@@ -9,7 +9,7 @@ export type ConfirmRequest = {
   danger?: boolean;
   /** チェックボックスの文言。無ければ出さない。チェックを付けて実行すると、onConfirmにtrueで渡る。 */
   remember?: string;
-  field?: { label: string; value: string; placeholder: string; maxLength: number };
+  field?: { label: string; value: string; placeholder: string; maxLength: number; validate?: (value: string) => string | null };
   onConfirm: (remembered: boolean, value: string) => void;
 };
 
@@ -49,6 +49,10 @@ export function createConfirmDialog(
   field.type = "text";
   field.className = "confirm-dialog-field";
   field.enterKeyHint = "done";
+  const fieldError = document.createElement("p");
+  fieldError.className = "confirm-dialog-error";
+  fieldError.setAttribute("role", "alert");
+  fieldError.hidden = true;
   const actions = document.createElement("div");
   actions.className = "confirm-dialog-actions";
   const cancel = document.createElement("button");
@@ -59,7 +63,7 @@ export function createConfirmDialog(
   confirm.type = "button";
   confirm.className = "confirm-dialog-confirm pressable";
   actions.append(cancel, confirm);
-  body.append(title, message, field, remember, actions);
+  body.append(title, message, field, fieldError, remember, actions);
   dialog.append(body);
   dialog.setAttribute("aria-labelledby", title.id);
 
@@ -70,9 +74,17 @@ export function createConfirmDialog(
     const request = pending;
     const remembered = rememberCheckbox.checked;
     const value = field.value;
+    const problem = request?.field?.validate?.(value) ?? null;
+    if (problem) {
+      fieldError.textContent = problem;
+      fieldError.hidden = false;
+      field.focus();
+      return;
+    }
     dialog.close();
     request?.onConfirm(remembered, value);
   });
+  field.addEventListener("input", () => (fieldError.hidden = true));
   field.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) confirm.click();
   });
@@ -97,6 +109,7 @@ export function createConfirmDialog(
       rememberCheckbox.checked = false;
       rememberLabel.textContent = request.remember ?? "";
       field.hidden = request.field === undefined;
+      fieldError.hidden = true;
       field.value = request.field?.value ?? "";
       field.placeholder = request.field?.placeholder ?? "";
       field.setAttribute("aria-label", request.field?.label ?? "");

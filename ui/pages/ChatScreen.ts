@@ -6,9 +6,12 @@ import { onFrame, onSync } from "../client/feed";
 import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
-import { recentThreads } from "../client/overview";
+import { iconOf, recentThreads } from "../client/overview";
+import { attachmentPath } from "../../shared/attachments";
+import { MAX_ICON_BYTES } from "../../shared/profile";
+import { characterProblem } from "../../shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
-import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll } from "../client/posts";
+import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
@@ -21,7 +24,8 @@ import { createConfirmDialog } from "../components/ConfirmDialog";
 import { createConversation } from "../components/Conversation";
 import { createDocumentViewer } from "../components/DocumentViewer";
 import { createFigureViewer } from "../components/FigureViewer";
-import { closeOpenSheets, hasOpenSheet } from "../components/BottomSheet";
+import { closeOpenSheets, createBottomSheet, hasOpenSheet } from "../components/BottomSheet";
+import { createMenuItem } from "../components/MenuItem";
 import { createScrollToBottom } from "../components/ScrollToBottom";
 import { createSidebar } from "../components/Sidebar";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
@@ -124,6 +128,92 @@ export function createChatScreen(me: Me): ChatScreen {
     });
   }
 
+  async function setIcon(id: string, icon: string | null): Promise<void> {
+    try {
+      await call<Thread>(`/api/threads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ icon }) });
+    } catch (e) {
+      showError(e);
+    }
+  }
+  const iconSheet = createBottomSheet("スレッドのアイコン");
+  const iconFile = document.createElement("input");
+  iconFile.type = "file";
+  iconFile.accept = "image/*";
+  iconFile.hidden = true;
+  let iconTarget: string | null = null;
+  iconFile.addEventListener("change", async () => {
+    const file = iconFile.files?.[0];
+    const id = iconTarget;
+    iconFile.value = "";
+    if (!file || !id) return;
+    if (file.size > MAX_ICON_BYTES) return showError(new Error(`アイコンの画像は${MAX_ICON_BYTES / 1024 / 1024}MBまでです。`));
+    try {
+      const uploaded = await uploadAttachment(file);
+      await setIcon(id, attachmentPath(uploaded.id, uploaded.name));
+    } catch (e) {
+      showError(e);
+    }
+  });
+  function askIcon(): void {
+    const target = open;
+    const summary = target && summaries.find((t) => t.id === target.id);
+    if (!target || !summary) return;
+    const items = [
+      createMenuItem({
+        icon: "edit",
+        label: "文字にする",
+        onSelect: () => {
+          iconSheet.close();
+          askIconCharacter(summary);
+        },
+      }),
+      createMenuItem({
+        icon: "photo",
+        label: "画像を選ぶ",
+        onSelect: () => {
+          iconSheet.close();
+          iconTarget = summary.id;
+          iconFile.click();
+        },
+      }),
+      ...(summary.icon === null
+        ? []
+        : [
+            createMenuItem({
+              icon: "refresh",
+              label: "名前の最初の文字に戻す",
+              onSelect: () => {
+                iconSheet.close();
+                void setIcon(summary.id, null);
+              },
+            }),
+          ]),
+    ];
+    iconSheet.open(items);
+  }
+  function askIconCharacter(summary: ThreadSummary): void {
+    const current = summary.icon !== null && characterProblem(summary.icon) === null ? summary.icon : "";
+    confirm.open({
+      title: "アイコンの文字",
+      message: "絵文字も1文字として使えます。",
+      action: "保存",
+      danger: false,
+      field: {
+        label: "アイコンの文字",
+        value: current,
+        placeholder: iconOf({ ...summary, icon: null }),
+        maxLength: 64,
+        validate: (value) => {
+          const problem = characterProblem(value);
+          return problem === "length" ? "1文字で入力してください。" : problem === "blank" ? "空白はアイコンにできません。" : null;
+        },
+      },
+      onConfirm: (_, value) => {
+        if (value !== current) void setIcon(summary.id, value);
+      },
+    });
+  }
+
   const sidebar = createSidebar({
     onList: () => go({ view: "list", state: "open" }),
     onSettings: openSettings,
@@ -138,6 +228,7 @@ export function createChatScreen(me: Me): ChatScreen {
       if (open) void setState(open.id, state);
     },
     onRename: askName,
+    onChangeIcon: askIcon,
   });
   const list = createThreadListPage(me.id, {
     onOpenThread: (id, seq) => go({ view: "thread", id, ...(seq ? { seq } : {}) }),
@@ -269,7 +360,7 @@ export function createChatScreen(me: Me): ChatScreen {
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
   const banner = createArrivalBanner(me.id);
-  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element, banner.element);
+  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element, iconSheet.element, iconFile, banner.element);
 
   function showState(state: ThreadState): void {
     if (open) open.state = state;
@@ -492,7 +583,7 @@ export function createChatScreen(me: Me): ChatScreen {
       if (current.state !== open!.state) showState(current.state);
     }
     renderBoard();
-    sidebar.setThreads(recentThreads(summaries).map((t) => ({ id: t.id, title: titleOf(t) })));
+    sidebar.setThreads(recentThreads(summaries).map((t) => ({ id: t.id, title: titleOf(t), icon: iconOf(t) })));
     const arrived = await arrivalIn(summaries);
     if (arrived) announce(arrived.thread, arrived.post);
   }

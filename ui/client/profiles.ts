@@ -52,7 +52,7 @@ export function mentionedAgents(body: string): string[] {
 
 /** 顔の画像を持たない参加者は、所有者なら人、エージェントならロボットのアイコンで示す。地の色はCSSの --color-avatar-0〜5 の番号で、IDから決めて同じ人はいつも同じ色にする。 */
 const AVATAR_TONES = 6;
-function toneOf(id: string): number {
+export function toneOf(id: string): number {
   let hash = 0;
   for (const c of id) hash = (hash * 31 + c.codePointAt(0)!) >>> 0;
   return hash % AVATAR_TONES;

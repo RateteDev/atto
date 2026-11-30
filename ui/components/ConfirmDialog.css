@@ -51,6 +51,12 @@
     user-select: text;
   }
 
+  .confirm-dialog-error {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
   .confirm-dialog-remember {
     display: flex;
     align-items: center;
@@ -156,6 +162,10 @@
   .confirm-dialog-field {
     border-color: var(--color-border);
     border-radius: var(--radius-field);
+  }
+
+  .confirm-dialog-error {
+    color: var(--color-danger);
   }
 
   .confirm-dialog-actions button {

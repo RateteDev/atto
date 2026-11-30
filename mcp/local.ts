@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { attachmentPath } from "../shared/attachments";
 import { MAX_ICON_BYTES, NAME_HEADER } from "../shared/profile";
 import { zonedTime } from "../shared/time";
 import { firstLine } from "../shared/title";
@@ -115,6 +116,21 @@ async function attachLocalFiles(body: string, folder: string): Promise<string> {
   return rewriteBody(body, (path) => uploaded.get(path)!);
 }
 
+const LOCAL_IMAGE = /^(?:\.\.?\/|\/|~\/)/;
+
+async function uploadIcon(path: string): Promise<string> {
+  if (path.startsWith(".")) throw new Error(`Not changed: give the image as an absolute path, not ${path}`);
+  const file = localPath(path, "/");
+  const mime = mimeOf(file);
+  if (!mime.startsWith("image/")) throw new Error(`Not changed: ${path} is not an image file (it looks like ${mime})`);
+  const bytes = await readFile(file).catch((e: Error) => {
+    throw new Error(`Not changed: ${path} cannot be read (${e.message})`);
+  });
+  if (bytes.length > MAX_ICON_BYTES) throw new Error(`Not changed: ${path} is ${bytes.length} bytes, and an icon image must be at most ${MAX_ICON_BYTES} bytes`);
+  const info = await api(`/api/attachments?name=${encodeURIComponent(basename(file))}`, { method: "POST", headers: { "Content-Type": mime }, body: bytes });
+  return attachmentPath(info.id, info.name);
+}
+
 const bodyOf = async (bodyFile: string) => attachLocalFiles(await readFile(resolve(bodyFile), "utf8"), dirname(resolve(bodyFile)));
 
 const text = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
@@ -165,9 +181,9 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     const r = await api(`/api/search/posts?${params}`);
     return text({ has_older: r.has_older, posts: await postsOf(r.posts) });
   },
-  async update_thread({ thread, state, tags }) {
-    const r = await send(threadPath(thread), "PATCH", { state, tags });
-    return text({ state: r.state, tags: r.tags });
+  async update_thread({ thread, state, tags, icon }) {
+    const r = await send(threadPath(thread), "PATCH", { state, tags, icon: typeof icon === "string" && LOCAL_IMAGE.test(icon) ? await uploadIcon(icon) : icon });
+    return text({ state: r.state, tags: r.tags, icon: r.icon });
   },
   get_wait_url: async ({ thread }) => text(await send("/api/waits", "POST", { thread })),
 };

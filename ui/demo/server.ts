@@ -8,7 +8,7 @@ import { PAGE_SIZE } from "../../shared/paging";
 import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
-type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; created_by: string; created_at: number; updated_at: number };
+type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; name: string; mime: string; blob: Blob };
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "participants" };
 type Read = { seq: number; thread_id: string; participant: string; read_at: number };
@@ -87,7 +87,7 @@ async function addPost(threadId: string, author: string, body: string, at = Date
 }
 
 function createThread(by: string, at = Date.now()): Thread {
-  const t: Thread = { id: newId("th"), state: "open", tags: [], title: null, created_by: by, created_at: at, updated_at: at };
+  const t: Thread = { id: newId("th"), state: "open", tags: [], title: null, icon: null, created_by: by, created_at: at, updated_at: at };
   threads.set(t.id, t);
   return t;
 }
@@ -205,8 +205,9 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
     const t = threads.get(parts[1]);
     if (!t) return json({ error: "no such thread" }, 404);
     if (parts.length === 2 && m === "PATCH") {
-      const { title } = await body();
+      const { title, icon } = await body();
       if (title !== undefined) t.title = title?.trim() || null;
+      if (icon !== undefined) t.icon = icon;
       publish({ type: "thread", id: t.id, state: t.state });
       return json(t);
     }

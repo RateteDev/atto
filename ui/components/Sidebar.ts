@@ -1,6 +1,7 @@
 import { hasOpenSheet } from "./BottomSheet";
 import type { IconName } from "./Icon";
 import { createSidebarRow } from "./SidebarRow";
+import { createThreadIcon } from "./ThreadIcon";
 import "./Sidebar.css";
 
 /**
@@ -30,7 +31,7 @@ export type Sidebar = {
   setCurrentThread: (id: string | null) => void;
 };
 
-export type SidebarThread = { id: string; title: string };
+export type SidebarThread = { id: string; title: string; icon: string };
 
 export type SidebarPlace = "list" | "theme" | "settings";
 
@@ -314,7 +315,7 @@ export function createSidebar(callbacks: {
       threadButtons.clear();
       recentRows.replaceChildren(
         ...threads.map((thread) => {
-          const row = createSidebarRow("chat", thread.title, {
+          const row = createSidebarRow(createThreadIcon(thread.id, thread.icon), thread.title, {
             onSelect: () => {
               close();
               callbacks.onThread(thread.id);

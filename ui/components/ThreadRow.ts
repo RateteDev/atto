@@ -13,8 +13,9 @@ const MARKS: Record<ThreadRowMark, { icon: IconName; label: string }> = {
 
 export type ThreadRowData = {
   title: string;
-  /** 最後に書いた人の名前と顔。投稿が無いスレッドはnull。検索で絞っている間は、語が当たった投稿を入れ、抜粋の語を強調する。 */
-  last: { name: string | null; avatar: HTMLElement; excerpt: string | Node } | null;
+  icon: HTMLElement;
+  /** 最後に書いた人の名前。投稿が無いスレッドはnull。検索で絞っている間は、語が当たった投稿を入れ、抜粋の語を強調する。 */
+  last: { name: string | null; excerpt: string | Node } | null;
   /** 行に添える時刻。スレッドの更新、検索で絞っている間は当たった投稿の時刻。 */
   updated: number;
 };
@@ -26,7 +27,7 @@ export function createThreadRow(
   const row = document.createElement("button");
   row.type = "button";
   row.className = "thread-row";
-  const face = data.last?.avatar ?? Object.assign(document.createElement("span"), { className: "avatar" });
+  const face = data.icon;
   face.classList.add("thread-row-face");
 
   const top = document.createElement("span");

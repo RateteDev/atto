@@ -2,6 +2,7 @@
 // 処理はローカルの受け口（mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
 import { z } from "zod";
 import { PAGE_SIZE } from "../shared/paging";
+import { MAX_ICON_BYTES } from "../shared/profile";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 
 export type ToolDefinition = {
@@ -123,8 +124,19 @@ export const tools: readonly ToolDefinition[] = [
   },
   {
     name: "update_thread",
-    description: "Change a thread's state (open or closed) and its tags. Tags given here replace the current ones.",
-    input: z.strictObject({ thread: z.string(), state: z.enum(["open", "closed"]).optional(), tags: TAGS.optional() }),
+    description: "Change a thread's state (open or closed), its tags and its icon. Tags given here replace the current ones.",
+    input: z.strictObject({
+      thread: z.string(),
+      state: z.enum(["open", "closed"]).optional(),
+      tags: TAGS.optional(),
+      icon: z
+        .string()
+        .nullable()
+        .optional()
+        .describe(
+          `The thread's icon: one character (an emoji counts as one), or the absolute path of an image file on this machine (up to ${MAX_ICON_BYTES / 1024 / 1024} MB), which is uploaded. null restores the default, the first character of the title.`,
+        ),
+    }),
   },
   {
     name: "get_wait_url",
