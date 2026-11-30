@@ -60,9 +60,10 @@ export function createSettingsPage(callbacks: {
     openIssue: () => navigation.push(createApiKeyScreen({ onError: showError, onIssued: () => void showKeys().catch(showError) })),
     open: openKey,
   });
-  const root = createRootScreen({
+  const root = createRootScreen(profileOf(OWNER), {
     openSelf,
     openApiKeys: () => navigation.push(apiKeysScreen),
+    onError: showError,
   });
 
   function openSelf(): void {
@@ -100,7 +101,7 @@ export function createSettingsPage(callbacks: {
   }
 
   function showProfiles(): void {
-    root.setSelfName(profileOf(OWNER).name);
+    root.setProfile(profileOf(OWNER));
     selfPage?.setProfile(profileOf(OWNER));
   }
 

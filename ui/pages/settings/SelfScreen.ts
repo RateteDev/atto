@@ -3,7 +3,7 @@ import { call } from "../../client/api";
 import { createAvatar } from "../../client/profiles";
 import type { Profile } from "../../client/types";
 import { createSettingsButton } from "../../components/SettingsButton";
-import { createSettingsSelectField, createSettingsTextField } from "../../components/SettingsField";
+import { createSettingsTextField } from "../../components/SettingsField";
 import { createSettingsGroup } from "../../components/SettingsGroup";
 import { createSettingsRow } from "../../components/SettingsRow";
 import { createScreenBody, type SettingsScreen } from "./types";
@@ -65,18 +65,7 @@ export function createSelfScreen(initial: Profile, onError: (e: unknown) => void
       save.disabled = false;
     }
   });
-  const zone = createSettingsSelectField({ label: "タイムゾーン", options: [...new Set([initial.time_zone!, "UTC", ...Intl.supportedValuesOf("timeZone")])] });
-  zone.input.value = initial.time_zone!;
-  zone.input.addEventListener("change", async () => {
-    try {
-      await call("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ time_zone: zone.input.value }) });
-    } catch (e) {
-      zone.input.value = profile.time_zone!;
-      onError(e);
-    }
-  });
-  const zoneGroup = createSettingsGroup({ title: "タイムゾーン", rows: [zone.element] });
-  const body = createScreenBody(icon.element, nameGroup.element, save, zoneGroup.element);
+  const body = createScreenBody(icon.element, nameGroup.element, save);
   body.append(picker);
   return {
     title: profile.name,
@@ -85,7 +74,6 @@ export function createSelfScreen(initial: Profile, onError: (e: unknown) => void
       const edited = name.input.value !== profile.name;
       profile = next;
       if (!edited) name.input.value = next.name;
-      zone.input.value = next.time_zone!;
       showAvatar();
     },
   };
