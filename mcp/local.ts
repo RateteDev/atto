@@ -141,8 +141,6 @@ const postsOf = async (posts: readonly { seq: number; author_name: string; creat
   return posts.map((p) => ({ seq: p.seq, author: p.author_name, at: zonedTime(p.created_at, time_zone), body: p.body }));
 };
 
-const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-
 const DOWNLOADS_PREFIX = "itoguchi-attachments-";
 
 function removeAbandonedDownloads(): void {
@@ -177,21 +175,31 @@ async function download(id: string, name: string, path: string): Promise<string>
   return file;
 }
 
-type Content = CallToolResult["content"][number];
+const DOWNLOAD_CONCURRENCY = 4;
 
-async function fetchAttachment(id: string): Promise<{ ok: boolean; content: Content[] }> {
-  const entry = (value: object): Content => ({ type: "text", text: JSON.stringify({ id, ...value }) });
+async function mapLimited<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+type SavedAttachment = { id: string; path: string; name: string; mime: string; size: number } | { id: string; error: string };
+
+async function saveAttachment(id: string): Promise<SavedAttachment> {
   try {
     const path = `/api/attachments/${encodeURIComponent(id)}`;
     const info = await api(`${path}/info`);
-    if (info.size !== null && info.mime.startsWith("image/") && info.size <= IMAGE_MAX_BYTES) {
-      const bytes = Buffer.from(await (await fetchApi(path)).arrayBuffer());
-      return { ok: true, content: [entry({ name: info.name, mime: info.mime, size: bytes.length }), { type: "image", data: bytes.toString("base64"), mimeType: info.mime }] };
-    }
     const saved = await download(info.id, info.name, path);
-    return { ok: true, content: [entry({ path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size })] };
+    return { id, path: saved, name: info.name, mime: info.mime, size: (await stat(saved)).size };
   } catch (e) {
-    return { ok: false, content: [entry({ error: e instanceof Error ? e.message : String(e) })] };
+    return { id, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
@@ -215,8 +223,8 @@ const handlers: Record<string, (args: Args) => Promise<CallToolResult>> = {
     return text({ seq: r.seq });
   },
   async get_attachment({ ids }) {
-    const entries = await Promise.all((ids as string[]).map(fetchAttachment));
-    return { content: entries.flatMap((e) => e.content), isError: entries.every((e) => !e.ok) };
+    const entries = await mapLimited(ids as string[], DOWNLOAD_CONCURRENCY, saveAttachment);
+    return { ...text(entries), isError: entries.every((e) => "error" in e) };
   },
   async search({ thread, query, before }) {
     const params = new URLSearchParams({ thread, q: query, ...(before === undefined ? {} : { before: String(before) }) });
