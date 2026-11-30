@@ -3,7 +3,6 @@ import "./SearchField.css";
 
 export type SearchField = {
   element: HTMLElement;
-  focus: () => void;
 };
 
 /**
@@ -45,5 +44,5 @@ export function createSearchField(options: {
     input.focus();
   });
   box.append(createIcon("search"), input, clear, ...(options.trailing ? [options.trailing] : []));
-  return { element: box, focus: () => input.focus() };
+  return { element: box };
 }

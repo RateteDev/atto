@@ -16,7 +16,6 @@ import "./ThreadListPage.css";
 export type ThreadListPage = {
   element: HTMLElement;
   render: (threads: readonly ThreadSummary[], state: ThreadState, filter: ThreadFilter) => void;
-  focusSearch: () => void;
 };
 
 const SEARCH_DELAY_MILLISECONDS = 250;
@@ -123,6 +122,5 @@ export function createThreadListPage(me: string, callbacks: {
       shown = { threads, state, filter };
       draw();
     },
-    focusSearch: search.focus,
   };
 }

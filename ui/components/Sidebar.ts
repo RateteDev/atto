@@ -28,7 +28,7 @@ export type Sidebar = {
   setCurrent: (place: SidebarPlace | null) => void;
 };
 
-export type SidebarPlace = "list" | "search" | "theme" | "settings";
+export type SidebarPlace = "list" | "theme" | "settings";
 
 /** 指の下に、横へ送れる要素や、横の動きを自分で使う要素があるか。 */
 function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
@@ -55,7 +55,6 @@ function ownsHorizontalTouch(target: Element, surface: HTMLElement): boolean {
 
 export function createSidebar(callbacks: {
   onList: () => void;
-  onSearch: () => void;
   onSettings: () => void;
   onTheme: () => void;
   onVisibilityChange: () => void;
@@ -92,11 +91,7 @@ export function createSidebar(callbacks: {
     rows.set(key, row);
     return row;
   };
-  places.append(
-    place("list", "list", "一覧", callbacks.onList),
-    place("search", "search", "検索", callbacks.onSearch),
-  );
-  places.append(place("theme", "palette", "テーマ", callbacks.onTheme), place("settings", "settings", "設定", callbacks.onSettings));
+  places.append(place("list", "list", "一覧", callbacks.onList), place("theme", "palette", "テーマ", callbacks.onTheme), place("settings", "settings", "設定", callbacks.onSettings));
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";
   scroll.append(places);

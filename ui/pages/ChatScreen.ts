@@ -125,7 +125,6 @@ export function createChatScreen(me: Me): ChatScreen {
 
   const sidebar = createSidebar({
     onList: () => go({ view: "list", state: "open" }),
-    onSearch: openSearch,
     onSettings: openSettings,
     onTheme: () => openPage({ element: createThemePage({ onBack: closePage }) }),
     onVisibilityChange: () => {},
@@ -327,8 +326,6 @@ export function createChatScreen(me: Me): ChatScreen {
       showState("open");
       board.scrollTop = 0;
       renderBoard();
-      if (route.view === "list" && focusSearch) focusListSearch();
-      focusSearch = false;
       return;
     }
     try {
@@ -465,22 +462,6 @@ export function createChatScreen(me: Me): ChatScreen {
     else page.element.remove();
     page = null;
     for (const part of [header.element, board, conversation.element, empty, footer]) part.inert = false;
-  }
-
-  /** 検索は一覧の検索の欄で行う。ほかの画面から来たときは、一覧へ移ってから欄に焦点を置く。 */
-  let focusSearch = false;
-  function focusListSearch(): void {
-    // サイドバーが閉じ終わるまでは、その外の要素に焦点を移せない。
-    if (sidebar.isOpen()) sidebar.element.addEventListener("close", list.focusSearch, { once: true });
-    else list.focusSearch();
-  }
-  function openSearch(): void {
-    removePage(false);
-    if (view === "list") focusListSearch();
-    else {
-      focusSearch = true;
-      go({ view: "list", state: listState });
-    }
   }
 
   function openFilter(): void {
