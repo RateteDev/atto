@@ -28,6 +28,12 @@
     color: var(--color-muted);
   }
 
+  select.settings-field-input {
+    padding: 0.625rem 0.75rem;
+    font-family: var(--font-body);
+    font-size: 1.125rem;
+  }
+
   select.settings-field-input option {
     background: var(--color-dialog);
   }
