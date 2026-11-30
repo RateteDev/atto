@@ -26,7 +26,11 @@ export type Sidebar = {
   bindSwipe: (surface: HTMLElement, canOpen: () => boolean) => void;
   /** いま見ている画面の行を目立たせる。どの行の画面でもない（スレッドを開いている）ときはnull。 */
   setCurrent: (place: SidebarPlace | null) => void;
+  setThreads: (threads: readonly SidebarThread[]) => void;
+  setCurrentThread: (id: string | null) => void;
 };
+
+export type SidebarThread = { id: string; title: string };
 
 export type SidebarPlace = "list" | "theme" | "settings";
 
@@ -57,6 +61,7 @@ export function createSidebar(callbacks: {
   onList: () => void;
   onSettings: () => void;
   onTheme: () => void;
+  onThread: (id: string) => void;
   onVisibilityChange: () => void;
 }): Sidebar {
   const dialog = document.createElement("dialog");
@@ -92,9 +97,27 @@ export function createSidebar(callbacks: {
     return row;
   };
   places.append(place("list", "list", "一覧", callbacks.onList), place("theme", "palette", "テーマ", callbacks.onTheme), place("settings", "settings", "設定", callbacks.onSettings));
+  const recent = document.createElement("nav");
+  recent.className = "sidebar-threads";
+  recent.setAttribute("aria-labelledby", "sidebar-threads-heading");
+  recent.hidden = true;
+  const recentHeading = document.createElement("h2");
+  recentHeading.className = "sidebar-section-heading";
+  recentHeading.id = "sidebar-threads-heading";
+  recentHeading.textContent = "最近のスレッド";
+  const recentRows = document.createElement("div");
+  recent.append(recentHeading, recentRows);
+  let currentThread: string | null = null;
+  const threadButtons = new Map<string, HTMLButtonElement>();
+  function markCurrentThread(): void {
+    for (const [id, button] of threadButtons) {
+      if (id === currentThread) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+  }
   const scroll = document.createElement("div");
   scroll.className = "sidebar-scroll";
-  scroll.append(places);
+  scroll.append(places, recent);
   drawer.append(header, scroll);
   dialog.append(scrim, drawer);
 
@@ -286,6 +309,27 @@ export function createSidebar(callbacks: {
         if (key === current) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
       }
+    },
+    setThreads(threads) {
+      threadButtons.clear();
+      recentRows.replaceChildren(
+        ...threads.map((thread) => {
+          const row = createSidebarRow("chat", thread.title, {
+            onSelect: () => {
+              close();
+              callbacks.onThread(thread.id);
+            },
+          });
+          threadButtons.set(thread.id, row.querySelector("button")!);
+          return row;
+        }),
+      );
+      recent.hidden = threads.length === 0;
+      markCurrentThread();
+    },
+    setCurrentThread(id) {
+      currentThread = id;
+      markCurrentThread();
     },
   };
 }

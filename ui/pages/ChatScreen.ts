@@ -6,6 +6,7 @@ import { onFrame, onSync } from "../client/feed";
 import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
+import { recentThreads } from "../client/overview";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
@@ -127,6 +128,7 @@ export function createChatScreen(me: Me): ChatScreen {
     onList: () => go({ view: "list", state: "open" }),
     onSettings: openSettings,
     onTheme: () => openPage({ element: createThemePage({ onBack: closePage }) }),
+    onThread: (id) => go({ view: "thread", id }),
     onVisibilityChange: () => {},
   });
   const header = createChatHeader({
@@ -317,6 +319,7 @@ export function createChatScreen(me: Me): ChatScreen {
     // 直している途中で別の画面へ移ったら、直すのをやめる。
     composer.cancelEdit();
     switchDraft(route);
+    sidebar.setCurrentThread(route.view === "thread" ? route.id : null);
     screen.dataset.loading = String(route.view === "thread");
     if (route.view !== "thread") {
       open = null;
@@ -489,6 +492,7 @@ export function createChatScreen(me: Me): ChatScreen {
       if (current.state !== open!.state) showState(current.state);
     }
     renderBoard();
+    sidebar.setThreads(recentThreads(summaries).map((t) => ({ id: t.id, title: titleOf(t) })));
     const arrived = await arrivalIn(summaries);
     if (arrived) announce(arrived.thread, arrived.post);
   }

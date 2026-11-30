@@ -71,3 +71,11 @@ export const markOf = (thread: ThreadSummary, me: string): ThreadRowMark | null 
   thread.state === "closed" ? "closed" : awaitsReply(thread, me) ? "waiting" : null;
 
 export const byUpdated = (a: ThreadSummary, b: ThreadSummary) => b.updated_at - a.updated_at;
+
+export const RECENT_THREADS = 5;
+
+export const recentThreads = (threads: readonly ThreadSummary[]): ThreadSummary[] =>
+  threads
+    .filter((t) => t.state === "open" && t.last_at !== null)
+    .sort((a, b) => b.last_at! - a.last_at!)
+    .slice(0, RECENT_THREADS);

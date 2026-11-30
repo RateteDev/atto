@@ -5,7 +5,7 @@ import { type Cursor, PAGE_SIZE, type PageEnds } from "../shared/paging";
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; created_by: string; created_at: number; updated_at: number };
 export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null; preferences: string };
-export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
+export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_at: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 export type Page = PageEnds & { posts: Post[] };
 
@@ -37,7 +37,7 @@ export function listThreads(db: Database, state: "open" | "closed" | "all"): Thr
   const where = state === "all" ? "" : "WHERE t.state = ?1";
   const rows = db
     .query<Stored<ThreadSummary, "tags" | "authors">, string[]>(
-      `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
+      `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.created_at AS last_at, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
        (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count,
        (SELECT json_group_array(DISTINCT a.author) FROM posts a WHERE a.thread_id = t.id) AS authors
      FROM threads t LEFT JOIN posts p ON p.thread_id = t.id AND p.seq = (SELECT max(l.seq) FROM posts l WHERE l.thread_id = t.id)

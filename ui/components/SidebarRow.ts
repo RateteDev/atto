@@ -2,7 +2,7 @@ import { createIcon, type IconName } from "./Icon";
 import "./SidebarRow.css";
 
 export function createSidebarRow(
-  icon: IconName,
+  icon: IconName | HTMLElement,
   label: string,
   options: { navigation?: boolean; onSelect: () => void },
 ): HTMLElement {
@@ -15,7 +15,7 @@ export function createSidebarRow(
   const text = document.createElement("span");
   text.className = "sidebar-row-label";
   text.textContent = label;
-  main.append(createIcon(icon), text);
+  main.append(typeof icon === "string" ? createIcon(icon) : icon, text);
   main.addEventListener("click", options.onSelect);
   row.append(main);
   return row;

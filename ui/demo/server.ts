@@ -120,7 +120,7 @@ function summaries(state: string) {
     .map((t) => {
       const ps = posts.filter((p) => p.thread_id === t.id);
       const last = ps.at(-1);
-      return { ...t, first_body: firstBody(t.id), last_seq: last?.seq ?? null, last_author: last?.author ?? null, last_body: last?.body.slice(0, 1000) ?? null, post_count: ps.length, authors: [...new Set(ps.map((p) => p.author))] };
+      return { ...t, first_body: firstBody(t.id), last_seq: last?.seq ?? null, last_at: last?.created_at ?? null, last_author: last?.author ?? null, last_body: last?.body.slice(0, 1000) ?? null, post_count: ps.length, authors: [...new Set(ps.map((p) => p.author))] };
     });
 }
 
