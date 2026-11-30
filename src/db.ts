@@ -4,7 +4,7 @@ import { type Cursor, PAGE_SIZE, type PageEnds } from "../shared/paging";
 
 export type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; created_by: string; created_at: number; updated_at: number };
 export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
-export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null };
+export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null; preferences: string };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 export type Page = PageEnds & { posts: Post[] };
@@ -245,7 +245,7 @@ export function finishUpload(db: Database, id: string, size: number): void {
   db.query("UPDATE attachments SET size = ? WHERE id = ?").run(size, id);
 }
 
-const PARTICIPANT_COLUMNS = "id, kind, name, icon_sha256, time_zone";
+const PARTICIPANT_COLUMNS = "id, kind, name, icon_sha256, time_zone, preferences";
 
 export function listParticipants(db: Database): Participant[] {
   return db.query<Participant, []>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants ORDER BY created_at`).all();
@@ -268,9 +268,13 @@ export function setTimeZone(db: Database, id: string, timeZone: string): void {
   db.query("UPDATE participants SET time_zone = ? WHERE id = ?").run(timeZone, id);
 }
 
-export function ownerProfile(db: Database): { name: string; time_zone: string } {
+export function setPreferences(db: Database, id: string, preferences: string): void {
+  db.query("UPDATE participants SET preferences = ? WHERE id = ?").run(preferences, id);
+}
+
+export function ownerProfile(db: Database): { name: string; time_zone: string; preferences: string } {
   const owner = getParticipant(db, "owner")!;
-  return { name: owner.name, time_zone: owner.time_zone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone };
+  return { name: owner.name, time_zone: owner.time_zone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone, preferences: owner.preferences };
 }
 
 /** アイコンの画像の種類。画像を返すときの Content-Type になる。 */

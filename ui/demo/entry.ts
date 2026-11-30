@@ -10,7 +10,7 @@ install();
 setYomilo(await loadYomilo());
 await seed(DIAGRAM_PNG);
 setProfiles([
-  { id: "owner", name: "Ratete", icon_url: AVATARS.owner, kind: "owner", time_zone: "Asia/Tokyo" },
+  { id: "owner", name: "Ratete", icon_url: AVATARS.owner, kind: "owner", time_zone: "Asia/Tokyo", preferences: "" },
   { id: "claude-code", name: "Claude Code", icon_url: AVATARS.claude, kind: "agent" },
   { id: "codex", name: "Codex", icon_url: AVATARS.codex, kind: "agent" },
 ]);

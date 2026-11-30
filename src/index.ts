@@ -4,6 +4,7 @@ import type { PreparedBody } from "../ui/article/prepare";
 import { sameMentions } from "../shared/mentions";
 import type { Cursor } from "../shared/paging";
 import { isTimeZone } from "../shared/time";
+import { MAX_PREFERENCES_LENGTH } from "../shared/profile";
 import { MAX_TITLE_LENGTH } from "../shared/title";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
 import * as auth from "./auth";
@@ -19,7 +20,7 @@ import { holdWait, waitUrl } from "./wait";
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
 // 版は画像の中身のハッシュから導くので、同じ画像を送り直しても画面は読み込み直さず、替えたときだけ新しいURLになる。
 const iconUrl = (p: db.Participant) => (p.icon_sha256 ? `/api/participants/${p.id}/icon?v=${p.icon_sha256.slice(0, 8)}` : null);
-const participantView = (env: Env, p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p), ...(p.kind === "owner" ? { time_zone: db.ownerProfile(env.DB).time_zone } : {}) });
+const participantView = (env: Env, p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p), ...(p.kind === "owner" ? db.ownerProfile(env.DB) : {}) });
 
 const bad = (status: number, message: string) => Response.json({ error: message }, { status });
 
@@ -52,6 +53,14 @@ function titleOf(value: unknown): string | null {
   if ([...title].length > MAX_TITLE_LENGTH) throw new RangeError(`title must be at most ${MAX_TITLE_LENGTH} characters`);
   if (/\p{Cc}/u.test(title)) throw new RangeError("title must not contain control characters");
   return title || null;
+}
+
+function preferencesOf(value: unknown): string {
+  if (typeof value !== "string") throw new RangeError("preferences must be a string");
+  const preferences = value.replace(/\r\n?/g, "\n").trim();
+  if ([...preferences].length > MAX_PREFERENCES_LENGTH) throw new RangeError(`preferences must be at most ${MAX_PREFERENCES_LENGTH} characters`);
+  if (/[^\P{Cc}\n\t]/u.test(preferences)) throw new RangeError("preferences must not contain control characters other than newlines and tabs");
+  return preferences;
 }
 
 /**
@@ -112,15 +121,17 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
   if (parts[0] === "me" && parts.length === 1 && m === "GET") return Response.json(participantView(env, me));
   if (parts[0] === "me" && parts.length === 1 && m === "PATCH") {
     if (session.kind !== "owner") return bad(403, "only the owner changes their profile; an agent's name is the one it connects with");
-    const { name, time_zone } = (await request.json().catch(() => ({}))) as { name?: unknown; time_zone?: unknown };
-    if (name === undefined && time_zone === undefined) return bad(400, "name or time_zone is required");
+    const { name, time_zone, preferences } = (await request.json().catch(() => ({}))) as { name?: unknown; time_zone?: unknown; preferences?: unknown };
+    if (name === undefined && time_zone === undefined && preferences === undefined) return bad(400, "name, time_zone or preferences is required");
     if (time_zone !== undefined && (typeof time_zone !== "string" || !isTimeZone(time_zone))) return bad(400, "time_zone must be an IANA time zone name");
     const next = name === undefined ? undefined : auth.cleanName(name);
+    const nextPreferences = preferences === undefined ? undefined : preferencesOf(preferences);
     if (next !== undefined) {
       auth.requireFreeName(env, next, me.id);
       db.renameParticipant(env.DB, me.id, next);
     }
     if (typeof time_zone === "string") db.setTimeZone(env.DB, me.id, time_zone);
+    if (nextPreferences !== undefined) db.setPreferences(env.DB, me.id, nextPreferences);
     env.HUB.publish({ type: "participants" });
     return Response.json({ ok: true });
   }

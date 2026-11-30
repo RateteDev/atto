@@ -15,7 +15,7 @@ type Read = { seq: number; thread_id: string; participant: string; read_at: numb
 type ApiKey = { id: string; label: string; created_at: number; last_used_at: number; stale: boolean };
 
 const ME = "owner";
-let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent"; time_zone?: string }[] = [];
+let profiles: { id: string; name: string; icon_url: string | null; kind: "owner" | "agent"; time_zone?: string; preferences?: string }[] = [];
 export function setProfiles(p: typeof profiles) {
   profiles = p;
 }
@@ -165,9 +165,10 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
   if (parts[0] === "me" && parts.length === 1) {
     const me = profiles.find((p) => p.id === ME);
     if (m === "PATCH") {
-      const { name, time_zone } = await body();
+      const { name, time_zone, preferences } = await body();
       if (me && name !== undefined) me.name = name;
       if (me && time_zone !== undefined) me.time_zone = time_zone;
+      if (me && preferences !== undefined) me.preferences = preferences;
       publish({ type: "participants" });
       return json({ ok: true });
     }

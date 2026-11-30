@@ -9,6 +9,7 @@ import { createApiKeyDetailScreen } from "./settings/ApiKeyDetailScreen";
 import { createApiKeyScreen } from "./settings/ApiKeyScreen";
 import { createApiKeysScreen } from "./settings/ApiKeysScreen";
 import { createNavigation } from "./settings/navigation";
+import { createPreferencesScreen, type PreferencesScreen } from "./settings/PreferencesScreen";
 import { createRootScreen } from "./settings/RootScreen";
 import { createSelfScreen, type SelfScreen } from "./settings/SelfScreen";
 import type { SettingsScreen } from "./settings/types";
@@ -54,6 +55,7 @@ export function createSettingsPage(callbacks: {
 
   let keys: ApiKey[] = [];
   let selfPage: SelfScreen | null = null;
+  let preferencesPage: PreferencesScreen | null = null;
   let keyPage: { id: string; screen: SettingsScreen } | null = null;
 
   const apiKeysScreen = createApiKeysScreen({
@@ -63,8 +65,15 @@ export function createSettingsPage(callbacks: {
   const root = createRootScreen(profileOf(OWNER), {
     openSelf,
     openApiKeys: () => navigation.push(apiKeysScreen),
+    openPreferences,
     onError: showError,
   });
+
+  function openPreferences(): void {
+    const screen = createPreferencesScreen(profileOf(OWNER), showError);
+    preferencesPage = screen;
+    navigation.push(screen);
+  }
 
   function openSelf(): void {
     const screen = createSelfScreen(profileOf(OWNER), showError);
@@ -103,6 +112,7 @@ export function createSettingsPage(callbacks: {
   function showProfiles(): void {
     root.setProfile(profileOf(OWNER));
     selfPage?.setProfile(profileOf(OWNER));
+    preferencesPage?.setProfile(profileOf(OWNER));
   }
 
   /** 一覧へ戻ったときに、スクロールの位置を元へ戻す。 */

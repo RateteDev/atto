@@ -73,9 +73,10 @@ try {
 } catch (e) {
   fail(`cannot register as "${name}" at ${base.origin}: ${e instanceof Error ? e.message : String(e)}`);
 }
-type Owner = { name: string; time_zone: string };
+type Owner = { name: string; time_zone: string; preferences: string };
 const readOwner = (): Promise<Owner> => api("/api/owner");
 const owner = await readOwner().catch((e: Error) => fail(`cannot read the owner's profile at ${base.origin}: ${e.message}`));
+if (typeof owner.preferences !== "string") fail(`${base.origin} does not return the owner's preferences; update the Itoguchi server`);
 
 // ---- 本文のファイルのパス ----
 

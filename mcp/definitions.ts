@@ -1,6 +1,5 @@
 // 糸口のMCPの道具の定義。ハーネスから見える形（本文はファイルのパスで受ける）で、ここだけに書く。
 // 処理はローカルの受け口（mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
-// 説明はどの利用者にも当てはまる仕組みと仕様だけを書き、使い方の好みは利用者が自分の指示に書く。
 import { z } from "zod";
 import { PAGE_SIZE } from "../shared/paging";
 import { MAX_TAG_LENGTH, MAX_TAGS } from "../shared/tags";
@@ -21,7 +20,7 @@ const intro =
   "Agents cannot edit or delete posts, so a correction is a new post. " +
   "The owner reads threads in a browser or the Itoguchi Android app. A thread's URL ends with #/t/<thread id>.";
 
-export type Connection = { name: string; owner: { name: string; time_zone: string } };
+export type Connection = { name: string; owner: { name: string; time_zone: string; preferences: string } };
 
 export function instructionsFor(active: readonly ToolDefinition[], { name, owner }: Connection): string {
   const connection = [
@@ -31,6 +30,7 @@ export function instructionsFor(active: readonly ToolDefinition[], { name, owner
     `Owner's time zone, in which times are given: ${owner.time_zone}`,
   ].join("\n");
   const sections: Section[] = [{ tag: "overview", text: intro }, { tag: "connection", text: connection }, ...new Set(active.flatMap((t) => t.guidance ?? []))];
+  if (owner.preferences) sections.push({ tag: "owner_preferences", text: owner.preferences });
   return sections.map(({ tag, text }) => `<${tag}>\n${text}\n</${tag}>`).join("\n");
 }
 

@@ -11,4 +11,4 @@ export type Read = { seq: number; participant: string; read_at: number };
 export type Me = { id: string; name: string };
 /** 発行したAPIキー。label は一覧でキーを見分けるための札である。 */
 export type ApiKey = { id: string; label: string; created_at: number; last_used_at: number; stale: boolean };
-export type Profile = { id: string; kind: "owner" | "agent"; name: string; icon_url: string | null; time_zone?: string };
+export type Profile = { id: string; kind: "owner" | "agent"; name: string; icon_url: string | null; time_zone?: string; preferences?: string };

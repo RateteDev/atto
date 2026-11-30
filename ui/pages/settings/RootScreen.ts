@@ -10,7 +10,7 @@ export type RootScreen = SettingsScreen & {
 };
 
 /** 設定の一覧。Meplyの設定と同じく、グループに行を並べ、押すと下位ページへ進む。 */
-export function createRootScreen(initial: Profile, callbacks: { openSelf: () => void; openApiKeys: () => void; onError: (e: unknown) => void }): RootScreen {
+export function createRootScreen(initial: Profile, callbacks: { openSelf: () => void; openApiKeys: () => void; openPreferences: () => void; onError: (e: unknown) => void }): RootScreen {
   let profile = initial;
   const row = (icon: Parameters<typeof createSettingsRow>[0]["icon"], label: string, onSelect: () => void): SettingsRow =>
     createSettingsRow({ kind: "navigate", icon, label }, onSelect);
@@ -25,7 +25,7 @@ export function createRootScreen(initial: Profile, callbacks: { openSelf: () => 
     }
   });
   const groups = [
-    createSettingsGroup({ rows: [self.element, row("key", "APIキー", callbacks.openApiKeys).element] }),
+    createSettingsGroup({ rows: [self.element, row("key", "APIキー", callbacks.openApiKeys).element, row("robot", "エージェントへの希望", callbacks.openPreferences).element] }),
     createSettingsGroup({ title: "タイムゾーン", rows: [zone.element] }),
     createSettingsGroup({ rows: [createSettingsInfoRow({ label: "バージョン", value: __VERSION__ }).element] }),
   ];
