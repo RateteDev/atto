@@ -19,7 +19,7 @@ export function createTextAttachmentPage(callbacks: { onAttach: (file: File) => 
   const attach = createSettingsButton("添付する", () => {
     const fileName = name.input.value.trim();
     if (!text.input.value.trim() || !fileName) return;
-    callbacks.onAttach(new File([text.input.value], fileName));
+    callbacks.onAttach(new File([text.input.value], fileName, { type: "text/plain" }));
   });
   function update(): void {
     attach.disabled = !text.input.value.trim() || !name.input.value.trim();
