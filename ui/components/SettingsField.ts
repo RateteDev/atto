@@ -1,3 +1,4 @@
+import { createIcon } from "./Icon";
 import "./SettingsField.css";
 
 export type SettingsField<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> = {
@@ -40,7 +41,12 @@ export function createSettingsTextField(options: {
 export function createSettingsSelectField(options: { label: string; options: readonly string[] }): SettingsField<HTMLSelectElement> {
   const select = document.createElement("select");
   select.append(...options.options.map((value) => new Option(value, value)));
-  return wrap(select, options.label);
+  const field = wrap(select, options.label);
+  const chevron = createIcon("chevron");
+  chevron.classList.add("settings-field-chevron");
+  field.element.classList.add("settings-field-select");
+  field.element.append(chevron);
+  return field;
 }
 
 /**

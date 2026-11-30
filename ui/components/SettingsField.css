@@ -28,10 +28,30 @@
     color: var(--color-muted);
   }
 
+  .settings-field-select {
+    display: grid;
+    align-items: center;
+  }
+
+  .settings-field-select > * {
+    grid-area: 1 / 1;
+  }
+
   select.settings-field-input {
-    padding: 0.625rem 0.75rem;
+    appearance: none;
+    padding: 0.625rem 2.75rem 0.625rem 1rem;
     font-family: var(--font-body);
     font-size: 1.125rem;
+    text-overflow: ellipsis;
+  }
+
+  .settings-field-chevron {
+    justify-self: end;
+    width: 20px;
+    height: 20px;
+    margin-right: 0.75rem;
+    color: var(--color-muted);
+    pointer-events: none;
   }
 
   select.settings-field-input option {
@@ -45,5 +65,15 @@
 
   .settings-field-input[data-secret="true"] {
     -webkit-text-security: disc;
+  }
+
+  @media (max-width: 360px) {
+    select.settings-field-input {
+      padding-inline: 0.75rem 2.5rem;
+    }
+
+    .settings-field-chevron {
+      margin-right: 0.5rem;
+    }
   }
 }
