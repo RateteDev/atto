@@ -298,8 +298,11 @@ export function plainText(md: string): string {
 
 export const UNTITLED = "（まだ投稿がありません）";
 
+export function derivedTitle(firstBody: string | null): string {
+  const line = firstLine(firstBody);
+  return line && plainText(line);
+}
+
 export function titleOf({ title, first_body }: Pick<ThreadSummary, "title" | "first_body">): string {
-  if (title) return title;
-  const line = firstLine(first_body);
-  return (line && plainText(line)) || UNTITLED;
+  return title || derivedTitle(first_body) || UNTITLED;
 }

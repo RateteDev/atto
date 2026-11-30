@@ -7,7 +7,7 @@ import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { setAttachmentOpeners } from "../client/attachments";
-import { joinHumanBody, splitHumanBody, titleOf, uploadAll } from "../client/posts";
+import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
 import { currentRoute, go, onRouteChange, type Route } from "../client/router";
 import { tagView } from "../client/tags";
@@ -100,7 +100,8 @@ export function createChatScreen(me: Me): ChatScreen {
 
   async function rename(id: string, title: string): Promise<void> {
     try {
-      await call<Thread>(`/api/threads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+      const thread = await call<Thread>(`/api/threads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+      if (open?.id === id) open.title = thread.title;
     } catch (e) {
       showError(e);
     }
@@ -109,13 +110,16 @@ export function createChatScreen(me: Me): ChatScreen {
     const target = open;
     if (!target) return;
     const summary = summaries.find((t) => t.id === target.id);
+    const current = target.title ?? [...derivedTitle(summary?.first_body ?? null)].slice(0, MAX_TITLE_LENGTH).join("");
     confirm.open({
       title: "スレッドの名前",
       message: "空にすると最初の投稿の1行目を表示します。",
       action: "保存",
       danger: false,
-      field: { label: "スレッドの名前", value: target.title ?? "", placeholder: summary ? titleOf({ ...summary, title: null }) : "", maxLength: MAX_TITLE_LENGTH },
-      onConfirm: (_, value) => void rename(target.id, value),
+      field: { label: "スレッドの名前", value: current, placeholder: summary ? titleOf({ ...summary, title: null }) : "", maxLength: MAX_TITLE_LENGTH },
+      onConfirm: (_, value) => {
+        if (value !== current) void rename(target.id, value);
+      },
     });
   }
 
