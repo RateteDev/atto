@@ -3,6 +3,8 @@ const LIFE_MILLISECONDS = 520;
 const REBUILD_WAIT_MILLISECONDS = 160;
 const BACKDROP_SEED = 20240607;
 const BLEED = 44;
+const MOVING_NEAR_CORNER = 1;
+const MOVING_FALLOFF = 0.9;
 type Rgb = readonly [number, number, number];
 type Random = () => number;
 type Corner = "right top" | "left bottom";
@@ -43,7 +45,7 @@ const PLATES = [
   { span: 0.42, step: 12, tint: 0.085, rim: 0.5, loose: 0.42 },
 ] as const;
 
-function buildStack(corner: Corner, width: number, height: number, strength: number, random: Random): Stack | null {
+function buildStack(corner: Corner, width: number, height: number, strength: number, random: Random, pick: Random): Stack | null {
   const right = corner === "right top";
   const place = (x: number, y: number, wide: number, tall: number): Point => (right ? [width - x - wide, BLEED + y] : [BLEED + x, height - y - tall]);
   const reach = (along: number) => (1 - Math.min(1, along) ** 0.6) ** (1 / 0.6);
@@ -73,11 +75,12 @@ function buildStack(corner: Corner, width: number, height: number, strength: num
       if (x === 0) rect(-BLEED, depth - 1, BLEED, 1);
       else rect(x, Math.min(before, depth), 1, Math.abs(before - depth));
       before = depth;
+      const lively = MOVING_NEAR_CORNER - along * MOVING_FALLOFF;
       if (index > 0 && depth > 0 && random() < 0.8) {
         const tooth = 12;
         const [left, top] = place(x + Math.floor(random() * (step / tooth)) * tooth, depth, tooth, tooth);
         const out = 20 + Math.round(random() * 4) * 4;
-        pieces.push({
+        const piece = {
           left,
           top,
           size: tooth,
@@ -87,7 +90,8 @@ function buildStack(corner: Corner, width: number, height: number, strength: num
           awayX: (right ? -1 : 1) * (Math.round(random() * 2) - 1) * 8,
           awayY: right ? out : -out,
           phase: (along * 1.6 + random() * 0.15) % 1,
-        });
+        };
+        if (pick() < lively) pieces.push(piece);
       }
       const size = step / (random() < 0.5 ? 2 : 4);
       for (let y = depth + size; y < depth + step * 3; y += size) {
@@ -95,18 +99,21 @@ function buildStack(corner: Corner, width: number, height: number, strength: num
         if (random() > plate.loose * (1 - away) ** 1.6) continue;
         const [left, top] = place(x + Math.floor(random() * (step / size)) * size, y, size, size);
         const bright = random() < 0.4;
+        const moving = bright && pick() < lively;
         const along4 = (Math.round(random() * 4) - 2) * 4;
         const out = 12 + Math.round(random() * 4) * 4;
+        const shade = bright ? (moving ? 0.75 : 0.3) * strength : (0.14 + random() * 0.3) * (1 - away) * strength;
+        const phase = bright ? (along * 1.6 + 0.2 + random() * 0.2) % 1 : null;
         pieces.push({
           left,
           top,
           size,
           color: ink(hue, 1),
-          alpha: bright ? 0.75 * strength : (0.14 + random() * 0.3) * (1 - away) * strength,
+          alpha: shade,
           plate: index,
           awayX: right ? -along4 : along4,
           awayY: right ? out : -out,
-          phase: bright ? (along * 1.6 + 0.2 + random() * 0.2) % 1 : null,
+          phase: moving ? phase : null,
         });
       }
       for (let y = 0; y < depth - step; y += step) {
@@ -122,11 +129,12 @@ function buildStack(corner: Corner, width: number, height: number, strength: num
 
 function mountBackdrop(host: HTMLElement, moving: boolean): () => void {
   const random = createRandom(BACKDROP_SEED);
+  const pick = createRandom(BACKDROP_SEED + 1);
   const width = window.innerWidth;
   const height = window.innerHeight;
   const stacks = [
-    buildStack("right top", Math.round(Math.min(width * 0.86, 680)), Math.round(Math.min(height * 0.58, 640)), 1, random),
-    buildStack("left bottom", Math.round(Math.min(width * 0.8, 520)), Math.round(Math.min(height * 0.36, 400)), 0.8, random),
+    buildStack("right top", Math.round(Math.min(width * 0.86, 680)), Math.round(Math.min(height * 0.58, 640)), 1, random, pick),
+    buildStack("left bottom", Math.round(Math.min(width * 0.8, 520)), Math.round(Math.min(height * 0.36, 400)), 0.8, random, pick),
   ];
   const backdrop = document.createElement("div");
   backdrop.className = "game2-backdrop";

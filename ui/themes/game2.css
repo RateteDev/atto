@@ -304,7 +304,7 @@
   }
 
   .game2-backdrop-piece[data-moving] {
-    animation: game2-backdrop-part calc(var(--motion-slow) * 18) var(--ease-settle) calc(var(--motion-slow) * -18 * var(--piece-phase)) infinite;
+    animation: game2-backdrop-part calc(var(--motion-slow) * 27) var(--ease-settle) calc(var(--motion-slow) * -27 * var(--piece-phase)) infinite;
   }
 
   [data-game2-resting] .game2-backdrop-piece {
