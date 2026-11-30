@@ -13,7 +13,7 @@ import { characterProblem } from "../../shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
-import { currentRoute, go, onRouteChange, type Route } from "../client/router";
+import { currentRoute, go, onRouteChange, type Route, settle } from "../client/router";
 import { tagView } from "../client/tags";
 import type { Me, Post, Read, Thread, ThreadPage, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
@@ -440,6 +440,7 @@ export function createChatScreen(me: Me): ChatScreen {
       conversation.append(posts, false);
       showReads(reads);
       conversation.reveal(route.seq);
+      if (route.seq) settle({ view: "thread", id: route.id });
       toBottom.refresh();
       fillEdges();
       void catchUp().catch(showError);
