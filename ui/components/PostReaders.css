@@ -1,4 +1,5 @@
 @layer structure {
+  /* 所有者の投稿の下で、顔の右端を吹き出しの右端にそろえる。顔は小さいので、押せる範囲だけを左と上下へ44pxまで広げる。 */
   .post-readers {
     display: inline-flex;
     align-items: center;
@@ -6,8 +7,8 @@
     flex-shrink: 0;
     min-width: 44px;
     height: 44px;
-    margin: -14px -0.625rem -14px -0.75rem;
-    padding: 0 0.625rem 0 0.75rem;
+    margin: -14px 0 -14px -1.5rem;
+    padding: 0 0 0 1.5rem;
     border: 0;
     background: transparent;
     color: var(--color-text-tertiary);
@@ -76,14 +77,6 @@
   /* 重ねた顔の境目を、背景の色の縁で切り分ける。 */
   .post-readers > .avatar {
     box-shadow: 0 0 0 2px var(--color-background);
-  }
-
-  .user-message-bubble .post-readers {
-    color: color-mix(in srgb, var(--color-user-message-text) 70%, transparent);
-  }
-
-  .user-message-bubble .post-readers > .avatar {
-    box-shadow: 0 0 0 2px var(--color-user-message);
   }
 }
 

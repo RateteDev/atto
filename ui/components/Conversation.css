@@ -51,7 +51,12 @@
   }
 
   .post[data-continued="true"] {
-    margin-top: -1.5rem;
+    margin-top: -1rem;
+  }
+
+  .post-foot-seq {
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .post[data-human="true"] .user-message {
@@ -100,30 +105,12 @@
   .post-foot {
     display: flex;
     align-items: center;
+    gap: 0.75rem;
     height: 20px;
   }
 
-  .post-receipt {
-    display: inline-flex;
-    float: right;
-    align-items: center;
-    height: 1.5em;
-    margin: 0.25rem -0.375rem -0.25rem 0.75rem;
-  }
-
-  .user-message > .post-receipt {
-    float: none;
-    height: 20px;
-    margin: 0.375rem 0 0;
-  }
-
-  .icon-button.post-receipt-action {
-    margin: -13px -14px;
-  }
-
-  .icon-button.post-receipt-action svg {
-    width: 16px;
-    height: 16px;
+  .post[data-human="true"] .post-foot {
+    justify-content: flex-end;
   }
 
   /* 絵は小さく保ち、押せる範囲だけを44pxにする。絵の端を、本文の左端か吹き出しの右端にそろえる。 */
@@ -167,12 +154,8 @@
     color: var(--color-accent-secondary);
   }
 
-  .user-message-bubble .post-receipt-action {
-    color: color-mix(in srgb, var(--color-user-message-text) 64%, transparent);
-  }
-
-  .user-message-bubble .post-receipt-action[aria-pressed="true"] {
-    color: var(--color-user-message-text);
+  .post-foot-seq {
+    color: var(--color-text-tertiary);
   }
 
   .avatar {

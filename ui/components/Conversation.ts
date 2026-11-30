@@ -5,7 +5,7 @@ import { copyWithFeedback } from "../article/clipboard";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
 import { createAvatar, displayName, isHuman, mentionedAgents } from "../client/profiles";
 import type { Post } from "../client/types";
-import { createPostReaders, createReadersSheet, type Reader } from "./PostReaders";
+import { createPostReaders, createReadersSheet, placeReaders, type Reader } from "./PostReaders";
 import { createIcon } from "./Icon";
 import { createIconButton } from "./IconButton";
 import "./Conversation.css";
@@ -69,17 +69,23 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   let reads = new Map<number, Reader[]>();
   const shown = new Map<number, Shown>();
   let continued = new Set<number>();
+  let visibleReads = new Map<number, Reader[]>();
   let editingSeq: number | null = null;
 
   function layout(): void {
     const seqs = [...shown.keys()].sort((a, b) => a - b);
+    const runs: number[][] = [];
     continued = new Set();
     let previous: Shown | null = null;
     for (const seq of seqs) {
       const current = shown.get(seq)!;
-      if (previous && isHuman(current.author) && previous.author === current.author && current.at - previous.at <= RUN_GAP_MILLISECONDS) continued.add(seq);
+      if (previous && isHuman(current.author) && previous.author === current.author && current.at - previous.at <= RUN_GAP_MILLISECONDS) {
+        continued.add(seq);
+        runs.at(-1)!.push(seq);
+      } else runs.push([seq]);
       previous = current;
     }
+    visibleReads = placeReaders(runs, reads);
     for (const post of shown.values()) post.sync();
   }
 
@@ -113,38 +119,42 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     head.append(createAvatar(p.author), name, createRelativeTime(p.created_at), number);
     let body = human ? renderHumanBody(p, zoom) : renderAgentBody(p, zoom);
 
-    post.append(head, body);
+    const foot = document.createElement("div");
+    foot.className = "post-foot";
+    post.append(head, body, foot);
     if (!human) {
-      const foot = document.createElement("div");
-      foot.className = "post-foot";
       const copy = createIconButton("copy", "本文をコピー", "post-action");
       copy.addEventListener("click", () => void copyWithFeedback(p.body, copy));
       foot.append(copy);
-      post.append(foot);
       shown.set(p.seq, { author: p.author, at: p.created_at, sync: () => {} });
       return post;
     }
 
-    // 読んだ相手の顔は所有者の投稿にだけ出す。所有者が知りたいのは、自分の投稿が相手に届いたかどうかである。
-    const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
-    const edit = createIconButton("edit", "編集", "post-action post-receipt-action");
-    edit.addEventListener("click", () => editing?.start(p));
-    const receipt = document.createElement("span");
-    receipt.className = "post-receipt";
-    receipt.append(edit, readers.element);
-    const seat = () => (body.querySelector(".user-message-bubble") ?? body).append(receipt);
-    seat();
-    /** 読んだ相手に合わせて、顔と編集のボタンを出し直す。誰かが読んだ投稿は直せない。 */
-    function sync(): void {
+    const footSeq = document.createElement("span");
+    footSeq.className = "post-foot-seq";
+    footSeq.textContent = `#${p.seq}`;
+    const showRun = () => {
       const inRun = continued.has(p.seq);
       head.hidden = inRun;
+      footSeq.hidden = !inRun;
       post.dataset.continued = String(inRun);
-      const faces = reads.get(p.seq) ?? [];
+      return inRun;
+    };
+
+    // 読んだ相手の顔は所有者の投稿にだけ出す。所有者が知りたいのは、自分の投稿が相手に届いたかどうかである。
+    const readers = createPostReaders(() => readersSheet.open(reads.get(p.seq) ?? [], mentionedAgents(p.body)));
+    const edit = createIconButton("edit", "編集", "post-action");
+    edit.addEventListener("click", () => editing?.start(p));
+    foot.append(footSeq, edit, readers.element);
+    /** 読んだ相手に合わせて、顔と編集のボタンを出し直す。誰かが読んだ投稿は直せない。 */
+    function sync(): void {
+      const inRun = showRun();
+      const faces = visibleReads.get(p.seq) ?? [];
       readers.set(faces);
-      edit.hidden = !editing?.canEdit(p) || faces.length > 0;
+      edit.hidden = !editing?.canEdit(p) || (reads.get(p.seq)?.length ?? 0) > 0;
       edit.setAttribute("aria-pressed", String(editingSeq === p.seq));
       post.dataset.editing = String(editingSeq === p.seq);
-      receipt.hidden = edit.hidden && faces.length === 0;
+      foot.hidden = edit.hidden && faces.length === 0 && !inRun;
     }
     sync();
     shown.set(p.seq, {
@@ -156,7 +166,6 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
         const fresh = renderHumanBody(p, zoom);
         body.replaceWith(fresh);
         body = fresh;
-        seat();
       },
     });
     return post;
@@ -169,6 +178,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       reads = new Map();
       shown.clear();
       continued = new Set();
+      visibleReads = new Map();
       editingSeq = null;
       first = 0;
       last = 0;
