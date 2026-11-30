@@ -11,6 +11,7 @@ import { type ChatScreen, createChatScreen } from "./pages/ChatScreen";
 import { createUnauthorizedPage } from "./pages/UnauthorizedPage";
 // テーマのCSSは部品のCSSの後に読み込み、同じ強さの指定ではテーマが勝つようにする。
 import "./themes/game.css";
+import "./themes/game2.css";
 import "./themes/pixel.css";
 
 // 所有者のキーはアプリが焼き込んだCookieにあり、画面は持たない。

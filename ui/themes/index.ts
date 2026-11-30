@@ -2,9 +2,10 @@
 // テーマのCSSは、部品のCSSより後に効くよう main.ts が最後に読み込む。
 // ここは選んだ名前を <html data-theme> に付けて端末に覚えさせ、テーマが持つ演出を始めたり止めたりする。
 import { startGameEffects } from "./game";
+import { startGame2Effects } from "./game2";
 import { startPixelEffects } from "./pixel";
 
-export type ThemeId = "default" | "game" | "pixel";
+export type ThemeId = "default" | "game" | "game2" | "pixel";
 
 type Theme = {
   id: ThemeId;
@@ -22,6 +23,12 @@ export const THEMES: readonly Theme[] = [
     label: "ゲーム",
     fonts: "https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap",
     start: startGameEffects,
+  },
+  {
+    id: "game2",
+    label: "ゲーム2",
+    fonts: "https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap",
+    start: startGame2Effects,
   },
   { id: "pixel", label: "ドット", fonts: "https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@500;700&display=swap", start: startPixelEffects },
 ];
