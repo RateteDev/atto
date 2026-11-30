@@ -7,7 +7,7 @@ import "./PostReaders.css";
 export type Reader = { participant: string; read_at: number };
 
 /** 投稿の下に並べる顔の数。1つのスレッドで同時に呼ぶ相手はたいてい1〜2体で、増えたときだけ…で省く。 */
-const MAX_FACES = 6;
+const MAX_FACES = 3;
 
 export type PostReaders = {
   element: HTMLButtonElement;
@@ -43,11 +43,16 @@ export function createPostReaders(onOpen: () => void): PostReaders {
   };
 }
 
-export function placeReaders(seqs: readonly number[], reads: ReadonlyMap<number, readonly Reader[]>): Map<number, Reader[]> {
-  const last = new Map<string, number>();
-  for (const seq of seqs) for (const reader of reads.get(seq) ?? []) last.set(reader.participant, Math.max(seq, last.get(reader.participant) ?? 0));
+export function placeReaders(runs: readonly (readonly number[])[], reads: ReadonlyMap<number, readonly Reader[]>): Map<number, Reader[]> {
   const placed = new Map<number, Reader[]>();
-  for (const seq of seqs) placed.set(seq, (reads.get(seq) ?? []).filter((reader) => last.get(reader.participant) === seq));
+  for (const run of runs) {
+    const later = new Set<string>();
+    for (const seq of [...run].reverse()) {
+      const shown = (reads.get(seq) ?? []).filter((r) => !later.has(r.participant));
+      for (const r of shown) later.add(r.participant);
+      placed.set(seq, shown);
+    }
+  }
   return placed;
 }
 
