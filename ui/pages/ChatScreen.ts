@@ -216,11 +216,29 @@ export function createChatScreen(me: Me): ChatScreen {
     });
   }
 
+  function leaveEdit(then: () => void): void {
+    const status = composer.editStatus();
+    if (status === "none") return then();
+    if (status === "unchanged") {
+      composer.cancelEdit();
+      return then();
+    }
+    confirm.open({
+      title: "編集をやめますか",
+      message: "直した内容は保存されません。",
+      action: "やめる",
+      onConfirm: () => {
+        composer.cancelEdit();
+        then();
+      },
+    });
+  }
+
   const sidebar = createSidebar({
-    onList: () => go({ view: "list", state: "open" }),
+    onList: () => leaveEdit(() => go({ view: "list", state: "open" })),
     onSettings: openSettings,
     onTheme: () => openPage({ element: createThemePage({ onBack: closePage }) }),
-    onThread: (id) => go({ view: "thread", id }),
+    onThread: (id) => leaveEdit(() => go({ view: "thread", id })),
     onVisibilityChange: () => {},
   });
   const header = createChatHeader({
@@ -638,7 +656,7 @@ export function createChatScreen(me: Me): ChatScreen {
       removePage(false);
       closeOpenSheets();
       if (sidebar.isOpen()) sidebar.close();
-      go({ view: "thread", id: thread.id, seq: post.seq });
+      leaveEdit(() => go({ view: "thread", id: thread.id, seq: post.seq }));
     });
   }
   const clearTabMark = () => {
@@ -695,7 +713,7 @@ export function createChatScreen(me: Me): ChatScreen {
       if (viewer.isOpen()) viewer.close();
       if (documentViewer.isOpen()) documentViewer.close();
       if (sidebar.isOpen()) sidebar.close();
-      openOverList(route);
+      leaveEdit(() => openOverList(route));
     },
     back() {
       // メニューはその下のサイドバーなどより先に閉じる。
@@ -706,6 +724,7 @@ export function createChatScreen(me: Me): ChatScreen {
       else if (page?.settings?.goBack()) return true;
       else if (page) (page.leave ?? closePage)();
       else if (sidebar.isOpen()) sidebar.close();
+      else if (composer.editStatus() !== "none") leaveEdit(() => {});
       else return false;
       return true;
     },
