@@ -5,10 +5,10 @@ import { createSettingsTextArea, createSettingsTextField } from "../components/S
 import { createSettingsGroup } from "../components/SettingsGroup";
 import "./TextAttachmentPage.css";
 
-function parsesAsJson(text: string): boolean {
+function isJsonDocument(text: string): boolean {
   try {
-    JSON.parse(text);
-    return true;
+    const value: unknown = JSON.parse(text.trim());
+    return typeof value === "object" && value !== null;
   } catch {
     return false;
   }
@@ -32,7 +32,7 @@ export function createTextAttachmentPage(callbacks: { onAttach: (file: File) => 
   });
   let named = false;
   function update(): void {
-    if (!named) name.input.value = `${stem}${parsesAsJson(text.input.value) ? ".json" : ".txt"}`;
+    if (!named) name.input.value = `${stem}${isJsonDocument(text.input.value) ? ".json" : ".txt"}`;
     attach.disabled = !text.input.value.trim() || !name.input.value.trim();
   }
   name.input.addEventListener("input", () => {
