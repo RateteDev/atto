@@ -35,7 +35,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
@@ -112,37 +111,16 @@ class MainActivity : ComponentActivity() {
 
         // 画面はMeplyと同じく端から端まで描き、システムバーとキーボードの分はページのCSSの --inset-* で避ける。
         // キーボードの分をWebViewにも渡すと、WebViewが見える領域を縮めて二重に避けるため、WebViewには渡さない。
-        var keyboardMoving = false
-        var keyboardHeight = 0
-        var systemBars = Insets.NONE
         ViewCompat.setOnApplyWindowInsetsListener(web) { view, insets ->
-            systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            if (!keyboardMoving) keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            pushInsets(systemBars, keyboardHeight)
+            pushInsets(
+                insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()),
+                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom,
+            )
             val withoutKeyboard = WindowInsetsCompat.Builder(insets)
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
                 .build()
             ViewCompat.onApplyWindowInsets(view, withoutKeyboard)
         }
-        ViewCompat.setWindowInsetsAnimationCallback(web, object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
-            override fun onPrepare(animation: WindowInsetsAnimationCompat) {
-                if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) keyboardMoving = true
-            }
-
-            override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>): WindowInsetsCompat {
-                if (keyboardMoving) {
-                    keyboardHeight = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-                    pushInsets(systemBars, keyboardHeight)
-                }
-                return insets
-            }
-
-            override fun onEnd(animation: WindowInsetsAnimationCompat) {
-                if (animation.typeMask and WindowInsetsCompat.Type.ime() == 0) return
-                keyboardMoving = false
-                ViewCompat.requestApplyInsets(web)
-            }
-        })
         root = FrameLayout(this).apply { addView(web) }
         setContentView(root)
 
