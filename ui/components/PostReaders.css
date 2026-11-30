@@ -1,27 +1,26 @@
 @layer structure {
-  /* 所有者の投稿の下で、顔の右端を吹き出しの右端にそろえる。顔は小さいので、押せる範囲だけを左と上下へ44pxまで広げる。 */
   .post-readers {
+    position: absolute;
+    right: 1.5rem;
+    bottom: -10px;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
-    justify-content: flex-end;
-    flex-shrink: 0;
-    min-width: 44px;
-    height: 44px;
-    margin: -14px 0 -14px -1.5rem;
-    padding: 0 0 0 1.5rem;
+    gap: 2px;
+    height: 20px;
+    padding: 2px 3px;
     border: 0;
-    background: transparent;
-    color: var(--color-text-tertiary);
+  }
+
+  .post-readers::before {
+    position: absolute;
+    inset: -12px -11px;
+    content: "";
   }
 
   .post-readers > .avatar {
     width: 16px;
     height: 16px;
-  }
-
-  /* 重ねた顔は、後ろの顔を少し隠して並べ、投稿の下が伸びないようにする。 */
-  .post-readers > .avatar + .avatar {
-    margin-left: -3px;
   }
 
   .post-readers > .avatar > svg {
@@ -30,8 +29,9 @@
   }
 
   .post-readers-more {
-    margin-left: 3px;
+    margin-inline: 1px 2px;
     font-size: 0.8125rem;
+    line-height: 1;
   }
 
   .reader-row {
@@ -74,9 +74,10 @@
 }
 
 @layer design {
-  /* 重ねた顔の境目を、背景の色の縁で切り分ける。 */
-  .post-readers > .avatar {
-    box-shadow: 0 0 0 2px var(--color-background);
+  .post-readers {
+    border-radius: var(--radius-detail);
+    background: var(--color-user-message);
+    color: color-mix(in srgb, var(--color-user-message-text) 70%, transparent);
   }
 }
 

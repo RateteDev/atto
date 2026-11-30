@@ -378,6 +378,10 @@
     box-shadow: 0 0 22px var(--color-card-shadow);
   }
 
+  [data-theme="game"] .post-readers {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+
   [data-theme="game"] .header-button {
     box-shadow: 0 0 14px var(--color-card-shadow);
   }
