@@ -108,7 +108,7 @@
     pointer-events: none;
   }
 
-  [data-theme="game"] :is(.sidebar-title, .page-header-title, .settings-group-title) {
+  [data-theme="game"] :is(.sidebar-title, .page-header-title, .settings-group-title, .sidebar-section-heading) {
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }

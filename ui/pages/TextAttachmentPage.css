@@ -5,7 +5,7 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
-    padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+    padding: var(--inset-top) var(--inset-right) max(var(--inset-bottom), var(--inset-ime)) var(--inset-left);
     background: var(--fill-background);
   }
 
@@ -15,14 +15,21 @@
     flex-direction: column;
     gap: 1.5rem;
     min-height: 0;
-    padding: 1rem 1rem calc(2rem + var(--inset-ime));
+    padding: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
 
+  .text-attachment-page-foot {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 1rem 1rem;
+  }
+
   @media (min-width: 768px) {
-    .text-attachment-page-body > * {
+    .text-attachment-page-body > *,
+    .text-attachment-page-foot > * {
       width: 100%;
       max-width: 40rem;
       margin-inline: auto;

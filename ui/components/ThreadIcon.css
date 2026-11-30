@@ -11,6 +11,10 @@
     line-height: 1;
   }
 
+  .thread-icon[data-kind="emoji"] {
+    font-size: calc(var(--thread-icon-size, 28px) * 0.6);
+  }
+
   .thread-icon img {
     width: 100%;
     height: 100%;
@@ -25,10 +29,14 @@
     color: var(--color-text);
   }
 
-  .thread-icon:not(:has(img))[data-tone="0"] { background: var(--color-avatar-0); }
-  .thread-icon:not(:has(img))[data-tone="1"] { background: var(--color-avatar-1); }
-  .thread-icon:not(:has(img))[data-tone="2"] { background: var(--color-avatar-2); }
-  .thread-icon:not(:has(img))[data-tone="3"] { background: var(--color-avatar-3); }
-  .thread-icon:not(:has(img))[data-tone="4"] { background: var(--color-avatar-4); }
-  .thread-icon:not(:has(img))[data-tone="5"] { background: var(--color-avatar-5); }
+  .thread-icon[data-kind="emoji"] {
+    background: var(--color-button);
+  }
+
+  .thread-icon[data-kind="letter"][data-tone="0"] { background: var(--color-avatar-0); }
+  .thread-icon[data-kind="letter"][data-tone="1"] { background: var(--color-avatar-1); }
+  .thread-icon[data-kind="letter"][data-tone="2"] { background: var(--color-avatar-2); }
+  .thread-icon[data-kind="letter"][data-tone="3"] { background: var(--color-avatar-3); }
+  .thread-icon[data-kind="letter"][data-tone="4"] { background: var(--color-avatar-4); }
+  .thread-icon[data-kind="letter"][data-tone="5"] { background: var(--color-avatar-5); }
 }

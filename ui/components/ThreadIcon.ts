@@ -9,6 +9,7 @@ export function createThreadIcon(threadId: string, icon: string): HTMLElement {
   el.dataset.tone = String(toneOf(threadId));
   el.setAttribute("aria-hidden", "true");
   const attachment = iconAttachmentId(icon);
+  el.dataset.kind = attachment ? "image" : /\p{Extended_Pictographic}/u.test(icon) ? "emoji" : "letter";
   if (attachment) {
     const img = document.createElement("img");
     img.alt = "";

@@ -20,8 +20,7 @@ export function createTextAttachmentPage(callbacks: { onAttach: (file: File) => 
   page.setAttribute("aria-label", "テキストを添付");
   const stem = `paste-${clockText(Date.now())}`;
   const name = createSettingsTextField({ label: "ファイル名", placeholder: `${stem}.txt` });
-  const text = createSettingsTextArea({ label: "内容", placeholder: "貼り付けるか入力する" });
-  text.input.rows = 10;
+  const text = createSettingsTextArea({ label: "内容", placeholder: "貼り付けるか入力する", rows: 10 });
   text.input.autocapitalize = "none";
   text.input.autocomplete = "off";
   const attach = createSettingsButton("添付する", () => {
@@ -44,7 +43,10 @@ export function createTextAttachmentPage(callbacks: { onAttach: (file: File) => 
 
   const body = document.createElement("div");
   body.className = "text-attachment-page-body";
-  body.append(createSettingsGroup({ title: "ファイル名", rows: [name.element] }).element, createSettingsGroup({ title: "内容", rows: [text.element] }).element, attach);
-  page.append(createPageHeader("テキストを添付", callbacks.onBack).element, body);
+  body.append(createSettingsGroup({ title: "ファイル名", rows: [name.element] }).element, createSettingsGroup({ title: "内容", rows: [text.element] }).element);
+  const foot = document.createElement("div");
+  foot.className = "text-attachment-page-foot";
+  foot.append(attach);
+  page.append(createPageHeader("テキストを添付", callbacks.onBack).element, body, foot);
   return page;
 }

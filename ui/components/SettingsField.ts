@@ -56,9 +56,11 @@ export function createSettingsSelectField(options: { label: string; options: rea
 export function createSettingsTextArea(options: {
   label: string;
   placeholder: string;
+  rows?: number;
 }): SettingsField<HTMLTextAreaElement> {
   const input = document.createElement("textarea");
-  input.rows = 3;
+  input.rows = options.rows ?? 3;
+  input.style.setProperty("--rows", String(input.rows));
   input.placeholder = options.placeholder;
   return wrap(input, options.label);
 }
