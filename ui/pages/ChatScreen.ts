@@ -13,7 +13,7 @@ import { characterProblem } from "../../shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
-import { currentRoute, go, onRouteChange, type Route, settle } from "../client/router";
+import { currentRoute, go, onRouteChange, openOverList, type Route, settle } from "../client/router";
 import { tagView } from "../client/tags";
 import type { Me, Post, Read, Thread, ThreadPage, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
@@ -58,6 +58,7 @@ export type ChatScreen = {
   element: HTMLElement;
   /** Androidの戻る操作。重ねて開いたものを1つ閉じ、閉じるものが無ければfalseを返して、前の画面へ戻るのをアプリに任せる。 */
   back: () => boolean;
+  open: (route: Route) => void;
   dispose: () => void;
 };
 
@@ -687,6 +688,15 @@ export function createChatScreen(me: Me): ChatScreen {
 
   return {
     element: screen,
+    open(route) {
+      removePage(false);
+      closeOpenSheets();
+      if (confirm.isOpen()) confirm.close();
+      if (viewer.isOpen()) viewer.close();
+      if (documentViewer.isOpen()) documentViewer.close();
+      if (sidebar.isOpen()) sidebar.close();
+      openOverList(route);
+    },
     back() {
       // メニューはその下のサイドバーなどより先に閉じる。
       if (closeOpenSheets()) return true;

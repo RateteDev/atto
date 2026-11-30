@@ -2,7 +2,7 @@ import "./styles/tokens.css";
 import "./styles/global.css";
 import { HttpError, onUnauthorized, request } from "./client/api";
 import { closeFeed, connectFeed } from "./client/feed";
-import { go, routeOf } from "./client/router";
+import { routeOf } from "./client/router";
 import { loadProfiles } from "./client/profiles";
 import { registerForPush } from "./client/push";
 import { applyTheme, onThemeChange, savedTheme } from "./themes";
@@ -33,7 +33,7 @@ let screen: ChatScreen | null = null;
 // アプリの戻る操作は、まず画面に重ねたもの（メニュー・サイドバー・検索・設定など）を閉じさせる。
 const hooks = window as unknown as { itoguchiBack: () => boolean; itoguchiOpen: (hash: string) => void };
 hooks.itoguchiBack = () => screen?.back() ?? false;
-hooks.itoguchiOpen = (hash) => go(routeOf(hash));
+hooks.itoguchiOpen = (hash) => screen?.open(routeOf(hash));
 
 function showUnauthorized(): void {
   screen?.dispose();
