@@ -14,7 +14,7 @@ import { type Env, loadEnv } from "./env";
 import { HttpError } from "./http-error";
 import { saveIcon } from "./icon";
 import { log } from "./log";
-import { BodyRejected, prepareForSave, savePrepared, withPrepared } from "./prepare";
+import { BodyRejected, prepareForSave, prepareUnprepared, savePrepared, withPrepared } from "./prepare";
 import * as push from "./push";
 import { holdWait, waitUrl } from "./wait";
 
@@ -352,3 +352,4 @@ const server = Bun.serve({
   websocket: env.HUB.handlers,
 });
 log.info(`listening on ${server.url}`);
+prepareUnprepared(env).catch((e) => log.error({ err: e }, "preparing posts failed"));

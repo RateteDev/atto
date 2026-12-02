@@ -139,6 +139,15 @@ export async function preparePost(env: PrepareEnv, post: { thread_id: string; se
   }
 }
 
+/** まだ準備していないエージェントの投稿を、新しい順にすべて準備する。描画準備の形が変わる版上げのあとに、サーバーの起動から裏で流す。 */
+export async function prepareUnprepared(env: PrepareEnv): Promise<void> {
+  const posts = db.unpreparedPosts(env.DB, OWNER);
+  if (posts.length === 0) return;
+  log.info({ posts: posts.length }, "preparing posts");
+  for (const post of posts) await preparePost(env, post);
+  log.info({ posts: posts.length }, "prepared posts");
+}
+
 /** 画面へ返す投稿に、描画準備を添える。準備していない古い投稿は、少しずつここで準備する。 */
 export async function withPrepared<T extends { thread_id: string; seq: number; author: string; body: string }>(env: PrepareEnv, posts: T[]): Promise<(T & { prepared: unknown })[]> {
   const read = () => (posts[0] ? db.readPrepared(env.DB, posts[0].thread_id, posts.map((p) => p.seq)) : new Map<number, string | null>());
