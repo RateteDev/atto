@@ -309,7 +309,7 @@
     transform: skewX(-18deg);
   }
 
-  [data-theme="game"] :is(.sidebar-title, .page-header-title) {
+  [data-theme="game"] :is(.sidebar-title, .page-header-title):not(:is(.figure-viewer, .document-viewer) *) {
     animation: game-glitch 5s steps(1, end) infinite;
   }
 

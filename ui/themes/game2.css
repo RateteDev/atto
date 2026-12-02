@@ -311,7 +311,7 @@
     animation-play-state: paused;
   }
 
-  [data-theme="game2"] :is(.sidebar-title, .page-header-title) {
+  [data-theme="game2"] :is(.sidebar-title, .page-header-title):not(:is(.figure-viewer, .document-viewer) *) {
     animation: game2-glitch 5s steps(1, end) infinite;
   }
 
