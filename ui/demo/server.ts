@@ -1,7 +1,7 @@
 // Artifactで画面を試すための、ブラウザの中だけで動く代わりのサーバー。
 // 本物のハーネス（Workers）と同じ /api/* の応答と出来事の配信を返し、エージェントの返事は決まった文で真似る。
 import { embedMarkdown, markdownToHtml } from "../article/markdown";
-import type { Yomilo } from "@yomilo/wasm/web";
+import type { ArticleYomilo } from "../article/yomilo";
 import { type PreparedBody, prepareBody } from "../article/prepare";
 import { type Callable, mentionedIds, sameMentions } from "../../shared/mentions";
 import { PAGE_SIZE } from "../../shared/paging";
@@ -34,8 +34,8 @@ function publish(f: Frame) {
   for (const s of sockets) setTimeout(() => s.onmessage?.({ data } as MessageEvent), 0);
 }
 
-let yomilo: Yomilo | undefined;
-export function setYomilo(api: Yomilo) {
+let yomilo: ArticleYomilo | undefined;
+export function setYomilo(api: ArticleYomilo) {
   yomilo = api;
 }
 
@@ -62,7 +62,7 @@ async function prepare(body: string): Promise<PreparedBody | null> {
         const a = id ? attachments.get(id) : undefined;
         return a ? { kind: "embedded", value: { mediaType: a.mime, bytes: await toBase64(a.blob) } } : undefined;
       },
-      async urlCard(href) {
+      async page(href) {
         const title = CARD_TITLES[href];
         return title
           ? { title: { state: "available", value: title }, icon: { state: "missing" } }

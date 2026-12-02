@@ -6,8 +6,10 @@
       "name": "threads",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
-        "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.1.0/yomilo-html-0.1.0.tgz",
-        "@yomilo/wasm": "https://github.com/RateteDev/yomilo/releases/download/v0.1.0/yomilo-wasm-0.1.0.tgz",
+        "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-core-0.2.0.tgz",
+        "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-directives-0.2.0.tgz",
+        "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-html-0.2.0.tgz",
+        "@yomilo/wasm": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-wasm-0.2.0.tgz",
         "dompurify": "3.3.0",
         "marked": "16.4.1",
         "pino": "^10.4.0",
@@ -43,9 +45,13 @@
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.0", "", {}, "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="],
 
-    "@yomilo/html": ["@yomilo/html@https://github.com/RateteDev/yomilo/releases/download/v0.1.0/yomilo-html-0.1.0.tgz", { "dependencies": { "@types/hast": "^3.0.5", "budoux": "^0.9.0", "hast-util-from-html-isomorphic": "^2.0.0", "hast-util-to-html": "^9.0.5", "yaml": "^2.9.0" }, "peerDependencies": { "@yomilo/wasm": "0.1.0" } }, "sha512-cH7McRz20/tRfcEXD048eUX3AU+DXKWRTfGguBJwVjTq3OCcqymCL4az9wwPFLVYD0oOJrq/D2WmMqONEkqmbw=="],
+    "@yomilo/core": ["@yomilo/core@https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-core-0.2.0.tgz", { "peerDependencies": { "@yomilo/wasm": "0.2.0" } }, "sha512-VER1xxDvsUL2tWDVXWWRY2r4GYT9rO4Of0FM/JnQZ05tQ+sYm1NVHnu1o6ARyUyHaVlr5h5DbUrFaXI6W6uKlQ=="],
 
-    "@yomilo/wasm": ["@yomilo/wasm@https://github.com/RateteDev/yomilo/releases/download/v0.1.0/yomilo-wasm-0.1.0.tgz", {}, "sha512-pZia7Uc8W5LUgf6Iwxy0PEQ3Oio6Igu1Q30iQ86J+kn4UuWOAWMpnQk3B3/oCHmdUUvgA52ip7lTD8vZQSoylg=="],
+    "@yomilo/directives": ["@yomilo/directives@https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-directives-0.2.0.tgz", { "peerDependencies": { "@yomilo/core": "0.2.0" } }, "sha512-HCPsoAoUKxDNOVO3sZYyUoItoHdZ7leM3856t+Ozucxzc1cEojyNrqdf/uWyQAY5CvKFZYdbo3A+5beatnfQOQ=="],
+
+    "@yomilo/html": ["@yomilo/html@https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-html-0.2.0.tgz", { "dependencies": { "@types/hast": "^3.0.5", "budoux": "^0.9.0", "hast-util-from-html-isomorphic": "^2.0.0", "hast-util-to-html": "^9.0.5", "yaml": "^2.9.0" }, "peerDependencies": { "@yomilo/wasm": "0.2.0" } }, "sha512-zd/F0apxCE7mabJ51WyYAzwdSDUjKtOIa63rfi2cuz7Id26jOfmd9/dV3bF5Xzs5GWhoaTqp5mWxQ3/2LGvtYw=="],
+
+    "@yomilo/wasm": ["@yomilo/wasm@https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-wasm-0.2.0.tgz", {}, "sha512-I4JVz0zHLBfjHTbFhEAx9vRYb9gTmYl3YTw1VhEorjk54UWG+WvKI7br8DwqPK4mVM6LjP105a4w2xxyM4EOsA=="],
 
     "atomic-sleep": ["atomic-sleep@1.0.0", "", {}, "sha512-kNOjDqAh7px0XWNI+4QbzoiR/nTkHAWNud2uvnJquD1/x5a7EQZMJT0AczqK0Qn67oY/TTQ1LbUKajZpp3I9tQ=="],
 
@@ -69,9 +75,9 @@
 
     "css-select": ["css-select@7.0.0", "", { "dependencies": { "boolbase": "^2.0.0", "css-what": "^8.0.0", "domhandler": "^6.0.1", "domutils": "^4.0.2", "nth-check": "^3.0.1" } }, "sha512-snmjEVXy+1LnwXdxhYvTMj1d9tOh4HxkA1YmoayVBeeyR2C14Pum7fcxJIm4SswYspVy866eYNwlH6xC3/VH5g=="],
 
-    "css-what": ["css-what@8.0.0", "", {}, "sha512-DH0Bqq3DNp5tdOReuNyAA+Ev4Y2GS5FMbZpeTLP6C4CDi0h5nL0BmUPChXw3o/qbHLDWHl49sbNqQVY7bMSDdw=="],
+    "css-what": ["css-what@8.1.0", "", {}, "sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ=="],
 
-    "cssomnom": ["cssomnom@0.1.11", "", {}, "sha512-P4RkO1Sq2Ual77xypEmAc4MkM5k2Ha4UwtBPCOpJmXculGCYPgzsU/xnOCy084esZaPePgGkkJg4Il/HE7GS5A=="],
+    "cssomnom": ["cssomnom@0.1.12", "", {}, "sha512-nlsLjRxRN2RPomw3r+e+oD3KQBbEbKK0+oBUATbodf5N38FlOMg/5nqV0CdClNvpVsjFLikD63H6dgKTgeuuUg=="],
 
     "dequal": ["dequal@2.0.3", "", {}, "sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA=="],
 
@@ -103,7 +109,7 @@
 
     "hast-util-parse-selector": ["hast-util-parse-selector@4.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-wkQCkSYoOGCRKERFWcxMVMOcYE2K1AaNLU8DXS9arxnLOUEWbOXKXiJUNzEpqZ3JOKpnha3jkFrumEjVliDe7A=="],
 
-    "hast-util-to-html": ["hast-util-to-html@9.0.6", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/unist": "^3.0.0", "ccount": "^2.0.0", "comma-separated-tokens": "^2.0.0", "hast-util-whitespace": "^3.0.0", "html-void-elements": "^3.0.0", "mdast-util-to-hast": "^13.0.0", "property-information": "^7.0.0", "space-separated-tokens": "^2.0.0", "stringify-entities": "^4.0.0", "zwitch": "^2.0.4" } }, "sha512-1SZUxCN3TtJAE7e2BQN2MBHsoZ1gnmi9GoCP5Di59CSWptIezSAW09yDZyVbanb78V9eCwrKqdQsjtfVTxYHWA=="],
+    "hast-util-to-html": ["hast-util-to-html@9.0.7", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/unist": "^3.0.0", "ccount": "^2.0.0", "comma-separated-tokens": "^2.0.0", "hast-util-whitespace": "^3.0.0", "html-void-elements": "^3.0.0", "mdast-util-to-hast": "^13.0.0", "property-information": "^7.0.0", "space-separated-tokens": "^2.0.0", "stringify-entities": "^4.0.0", "zwitch": "^2.0.4" } }, "sha512-HYNDA3qdnzUPitY/LcQm1nWs8z0cWFNH1Nz09jdI/tXifAqF7h3+jrLl4S/b9Mi4VSjn0Dsn54ctuTV6zhBthA=="],
 
     "hast-util-whitespace": ["hast-util-whitespace@3.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw=="],
 
@@ -123,7 +129,7 @@
 
     "marked": ["marked@16.4.1", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-ntROs7RaN3EvWfy3EZi14H4YxmT6A5YvywfhO+0pm+cH/dnSQRmdAmoFIc3B9aiwTehyk7pESH4ofyBY+V5hZg=="],
 
-    "mdast-util-to-hast": ["mdast-util-to-hast@13.2.1", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/mdast": "^4.0.0", "@ungap/structured-clone": "^1.0.0", "devlop": "^1.0.0", "micromark-util-sanitize-uri": "^2.0.0", "trim-lines": "^3.0.0", "unist-util-position": "^5.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-cctsq2wp5vTsLIcaymblUriiTcZd0CwWtCbLvrOzYCDZoWyMNV8sZ7krj09FSnsiJi3WVsHLM4k6Dq/yaPyCXA=="],
+    "mdast-util-to-hast": ["mdast-util-to-hast@13.2.2", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/mdast": "^4.0.0", "@ungap/structured-clone": "^1.0.0", "devlop": "^1.0.0", "micromark-util-sanitize-uri": "^2.0.0", "trim-lines": "^3.0.0", "unist-util-position": "^5.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-l2pnmOuqs+SGLVpTVXnRLQu5v1AzvDe181404fbXzzqObVxrAnnVxapAP27pUwzLBL/ABIkgUhGlPVU7QSvIFg=="],
 
     "micromark-util-character": ["micromark-util-character@2.1.1", "", { "dependencies": { "micromark-util-symbol": "^2.0.0", "micromark-util-types": "^2.0.0" } }, "sha512-wv8tdUTJ3thSFFFJKtpYKOYiGP2+v96Hvk4Tu8KpCAsTMs6yi+nVmGh1syvSCsaxz45J6Jbw+9DD6g97+NV67Q=="],
 
@@ -171,7 +177,7 @@
 
     "split2": ["split2@4.2.0", "", {}, "sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg=="],
 
-    "stringify-entities": ["stringify-entities@4.0.4", "", { "dependencies": { "character-entities-html4": "^2.0.0", "character-entities-legacy": "^3.0.0" } }, "sha512-IwfBptatlO+QCJUo19AqvrPNqlVMpW9YEL2LIVY+Rpv2qsjCGxaDLNRgeGsQWJhfItebuJhsGSLjaBbNSQ+ieg=="],
+    "stringify-entities": ["stringify-entities@4.0.5", "", { "dependencies": { "character-entities-html4": "^2.0.0", "character-entities-legacy": "^3.0.0" } }, "sha512-jNuI2fNNw5ecxrWmgm90R3iH0Kc/94AQwoQWoSUYphWzvmUA2pjFG34H56Z7Z3FkvH3FpYwwewKAa97oQnPFhw=="],
 
     "thread-stream": ["thread-stream@4.2.1", "", { "dependencies": { "real-require": "^1.0.0" } }, "sha512-Stg6edJXC/6/xqGwSXwFokrUhChJ18amEjpKH89WrQQ0oVFDF+pUUcTpiwWhFUrE89Vf16FBOlwhaw+lescxMQ=="],
 
