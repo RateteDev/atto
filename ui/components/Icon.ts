@@ -42,6 +42,8 @@ import search from "../assets/icons/search.svg" with { type: "text" };
 import settings from "../assets/icons/settings.svg" with { type: "text" };
 import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
 import tag from "../assets/icons/tag.svg" with { type: "text" };
+import textWrap from "../assets/icons/text-wrap.svg" with { type: "text" };
+import textWrapDisabled from "../assets/icons/text-wrap-disabled.svg" with { type: "text" };
 import person from "../assets/icons/user.svg" with { type: "text" };
 import userCircle from "../assets/icons/user-circle.svg" with { type: "text" };
 import world from "../assets/icons/world.svg" with { type: "text" };
@@ -59,6 +61,8 @@ const sources = {
   down: arrowDown,
   back: arrowLeft,
   copy,
+  wrap: textWrap,
+  noWrap: textWrapDisabled,
   edit: pencil,
   check,
   close: x,

@@ -17,13 +17,36 @@ function copyButton(
   return button;
 }
 
+function wrapButton(target: HTMLElement): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "code-wrap pressable";
+  button.setAttribute("aria-label", "折り返し");
+  button.title = "折り返し";
+  const show = (wrapped: boolean) => {
+    target.dataset.wrap = String(wrapped);
+    button.setAttribute("aria-pressed", String(wrapped));
+    button.replaceChildren(createIcon(wrapped ? "wrap" : "noWrap"));
+  };
+  button.addEventListener("click", () => show(target.dataset.wrap !== "true"));
+  show(true);
+  return button;
+}
+
+function codeActions(...buttons: HTMLButtonElement[]): HTMLElement {
+  const actions = document.createElement("span");
+  actions.className = "code-actions";
+  actions.append(...buttons);
+  return actions;
+}
+
 function enhanceBlock(block: HTMLElement): void {
   const header = block.querySelector<HTMLElement>(
     ":scope > .code-block-header",
   );
   const pre = block.querySelector<HTMLElement>(":scope > pre");
   if (!header || !pre) return;
-  header.append(copyButton(() => pre.textContent ?? ""));
+  header.append(codeActions(wrapButton(block), copyButton(() => pre.textContent ?? "")));
 }
 
 /** 通常のMarkdownのコードブロックにも、厳格Markdownと同じ枠・言語名・コピーを付ける。 */
@@ -49,7 +72,10 @@ export function enhancePlainCodeBlocks(root: HTMLElement): void {
     label.textContent = language;
     header.append(
       label,
-      copyButton(() => pre.textContent?.replace(/\n$/, "") ?? ""),
+      codeActions(
+        wrapButton(wrapper),
+        copyButton(() => pre.textContent?.replace(/\n$/, "") ?? ""),
+      ),
     );
     pre.classList.add("engine-code");
     pre.dataset.language = language;
@@ -70,11 +96,11 @@ export function enhanceCode(root: HTMLElement): void {
     const blocks = [
       ...group.querySelectorAll<HTMLElement>(":scope > .code-block-wrapper"),
     ];
-    // グループのコピーはタブ列に1つ置き、各ブロックのヘッダーは見せない。
     for (const block of blocks) {
       block
-        .querySelector<HTMLElement>(":scope > .code-block-header > .code-copy")
+        .querySelector<HTMLElement>(":scope > .code-block-header > .code-actions")
         ?.remove();
+      delete block.dataset.wrap;
     }
     const tabs = document.createElement("div");
     tabs.className = "code-tabs";
@@ -106,12 +132,15 @@ export function enhanceCode(root: HTMLElement): void {
     bar.className = "code-group-bar";
     bar.append(
       tabs,
-      copyButton(() => {
-        const block = blocks[selected];
-        return (
-          block?.querySelector<HTMLElement>(":scope > pre")?.textContent ?? ""
-        );
-      }, "表示中のコードをコピー"),
+      codeActions(
+        wrapButton(group),
+        copyButton(() => {
+          const block = blocks[selected];
+          return (
+            block?.querySelector<HTMLElement>(":scope > pre")?.textContent ?? ""
+          );
+        }, "表示中のコードをコピー"),
+      ),
     );
     group.prepend(bar);
     select(0);
