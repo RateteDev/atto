@@ -19,8 +19,8 @@ export type Conversation = {
   element: HTMLElement;
   /** 別のスレッドを開く前に、投稿を空にする。 */
   clear: () => void;
-  /** まだ出していない投稿を末尾へ足す。stickなら最下部へ送る。 */
-  append: (posts: readonly Post[], stick: boolean) => void;
+  /** まだ出していない投稿を末尾へ足す。bottomなら最下部へ、arrivalなら足した最初の投稿の頭を上端へ送る。 */
+  append: (posts: readonly Post[], place: "bottom" | "arrival" | "keep") => void;
   prepend: (posts: readonly Post[]) => void;
   first: () => number;
   /** 書き込んだ参加者のID。最近書いた順。 */
@@ -92,11 +92,17 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   const nearBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
   // 画像が後から読み込まれて高さが変わっても、最下部を見ていたなら最下部に留める。
   let stick = true;
+  let anchor: HTMLElement | null = null;
+  const alignTop = (post: HTMLElement) => post.scrollIntoView({ block: "start" });
   scroller.addEventListener("scroll", () => (stick = nearBottom()), { passive: true });
+  for (const input of ["pointerdown", "wheel", "keydown"] as const) {
+    scroller.addEventListener(input, () => (anchor = null), { passive: true });
+  }
   scroller.addEventListener(
     "load",
     () => {
-      if (stick) scroller.scrollTop = scroller.scrollHeight;
+      if (anchor) alignTop(anchor);
+      else if (stick) scroller.scrollTop = scroller.scrollHeight;
     },
     true,
   );
@@ -175,22 +181,31 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       last = 0;
       authors = [];
       stick = true;
+      anchor = null;
     },
-    append(posts, toBottom) {
+    append(posts, place) {
       // 開いたときの投稿は並び全体をまとめて出し、開いている間に届いた投稿は1つずつ下から出して、増えたことが分かるようにする。
       const arriving = last > 0;
       if (!arriving && posts.length > 0) play(list, "rise");
+      let added: HTMLElement | null = null;
       for (const p of posts) {
         if (p.seq <= last) continue;
         const post = renderPost(p);
         if (arriving) post.dataset.motion = "rise";
         list.append(post);
+        added ??= post;
         if (first === 0) first = p.seq;
         last = p.seq;
         authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       layout();
-      if (toBottom) scroller.scrollTop = scroller.scrollHeight;
+      if (place === "bottom") {
+        anchor = null;
+        scroller.scrollTop = scroller.scrollHeight;
+      } else if (place === "arrival" && added) {
+        anchor = added;
+        alignTop(added);
+      }
     },
     prepend(posts) {
       const older = posts.filter((p) => p.seq < first);
@@ -221,6 +236,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;
       stick = !target;
+      anchor = null;
       if (target) {
         target.scrollIntoView({ block: "center" });
         // 飛んできた先の投稿を一度照らし、どれが当たった投稿かを示す。

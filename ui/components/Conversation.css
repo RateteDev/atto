@@ -4,6 +4,7 @@
     min-height: 0;
     /* 上に浮かぶボタン（上端から0.75rem・高さ44px）と、開いた直後に重ならない分だけ空けて始める。 */
     padding: calc(var(--inset-top) + 4.25rem) 1rem 0.5rem;
+    scroll-padding-top: calc(var(--inset-top) + 4.25rem);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;

@@ -467,7 +467,7 @@ export function createChatScreen(me: Me): ChatScreen {
       showState(thread.state);
       showTags(thread.tags, thread.state);
       conversation.clear();
-      conversation.append(posts, false);
+      conversation.append(posts, "keep");
       showReads(reads);
       conversation.reveal(route.seq);
       if (route.seq) settle({ view: "thread", id: route.id });
@@ -499,7 +499,7 @@ export function createChatScreen(me: Me): ChatScreen {
     await ensureProfiles(page.posts);
     if (open !== target) return;
     conversation.clear();
-    conversation.append(page.posts, false);
+    conversation.append(page.posts, "keep");
     target.hasOlder = page.has_older;
     target.hasNewer = page.has_newer;
     conversation.reveal();
@@ -511,7 +511,7 @@ export function createChatScreen(me: Me): ChatScreen {
     if (!target.hasNewer && post.seq > conversation.last() + 1) await appendNewer(target);
     if (open !== target) return;
     if (target.hasNewer) await showLatest(target);
-    else conversation.append([post], true);
+    else conversation.append([post], "bottom");
     conversation.reveal();
   }
 
@@ -531,15 +531,15 @@ export function createChatScreen(me: Me): ChatScreen {
       .then(fillEdges, showError);
   }
 
-  async function appendNewer(target: Open): Promise<void> {
+  async function appendNewer(target: Open, arrival = true): Promise<void> {
     const page = await fetchPage(target.id, { after: conversation.last() });
     await ensureProfiles(page.posts);
     if (open !== target) return;
     target.hasNewer = page.has_newer;
     if (page.posts.length === 0) return;
-    const stick = conversation.nearBottom();
-    conversation.append(page.posts, stick);
-    if (!stick) toBottom.notify();
+    const stick = arrival && conversation.nearBottom();
+    conversation.append(page.posts, stick ? "arrival" : "keep");
+    if (arrival && !stick) toBottom.notify();
     toBottom.refresh();
     if (page.posts.some((p) => p.author !== me.id && mentions(p.body, me.id))) haptic("tick");
     await refreshReads(target);
@@ -549,7 +549,7 @@ export function createChatScreen(me: Me): ChatScreen {
     const target = open;
     if (!target?.hasNewer || target.loadingNewer) return;
     target.loadingNewer = true;
-    void enqueue(appendNewer)
+    void enqueue((target) => appendNewer(target, false))
       .finally(() => (target.loadingNewer = false))
       .then(fillEdges, showError);
   }
