@@ -2,6 +2,7 @@ import type { ZoomTarget } from "../article/figures";
 import { createPageHeader } from "./PageHeader";
 import "./FigureViewer.css";
 
+const MIN_SCALE = 0.5;
 const MAX_SCALE = 6;
 const DOUBLE_TAP_MILLISECONDS = 300;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -15,7 +16,7 @@ export type FigureViewer = {
 
 type Point = { x: number; y: number };
 
-/** 図や画像を画面いっぱいに開く。ピンチで拡大し、拡大中はドラッグで動かし、ダブルタップで切り替える。 */
+/** 図や画像を画面いっぱいに開く。ピンチで拡大と縮小をし、拡大中はドラッグで動かし、ダブルタップで切り替える。 */
 export function createFigureViewer(
   onVisibilityChange: () => void,
 ): FigureViewer {
@@ -58,7 +59,7 @@ export function createFigureViewer(
     if (pointers.size === 1) {
       const now = event.timeStamp;
       if (now - lastTap < DOUBLE_TAP_MILLISECONDS) {
-        if (scale > 1) reset();
+        if (scale !== 1) reset();
         else {
           scale = DOUBLE_TAP_SCALE;
           apply();
@@ -73,12 +74,12 @@ export function createFigureViewer(
     const before = distance();
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size >= 2 && before > 0) {
-      scale = Math.min(MAX_SCALE, Math.max(1, (scale * distance()) / before));
+      scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (scale * distance()) / before));
     } else if (scale > 1) {
       x += event.clientX - previous.x;
       y += event.clientY - previous.y;
     }
-    if (scale === 1) {
+    if (scale <= 1) {
       x = 0;
       y = 0;
     }
