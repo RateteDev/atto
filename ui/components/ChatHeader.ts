@@ -17,6 +17,7 @@ export function createChatHeader(options: {
   onSetState: (state: ThreadState) => void;
   onRename: () => void;
   onChangeIcon: () => void;
+  onDelete: () => void;
 }): ChatHeader {
   const header = document.createElement("header");
   header.className = "chat-header";
@@ -34,6 +35,7 @@ export function createChatHeader(options: {
     onSetState: options.onSetState,
     onRename: options.onRename,
     onChangeIcon: options.onChangeIcon,
+    onDelete: options.onDelete,
   });
 
   return {

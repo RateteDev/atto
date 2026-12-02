@@ -210,6 +210,12 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       const change = { state: state as "open" | "closed" | undefined, tags: tags === undefined ? undefined : tagsOf(tags), title: title === undefined ? undefined : titleOf(title), icon: icon === undefined ? undefined : threadIconOf(env, icon) };
       return Response.json(updateThread(env, thread.id, change));
     }
+    if (parts.length === 2 && m === "DELETE") {
+      if (session.kind !== "owner") return bad(403, "only the owner deletes a thread");
+      db.deleteThread(env.DB, thread.id);
+      env.HUB.publish({ type: "deleted", id: thread.id });
+      return Response.json({ ok: true });
+    }
     if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id, positionOf("from", url.searchParams.get("from"))));
     // 読んだ記録を付けて、記録の後の本文を返す。所有者は読まれる前の投稿を直せるが、記録を付けた後は直せないので、読んだ本文と記録がずれないようにする。
     if (parts[2] === "reads" && m === "POST") {

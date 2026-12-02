@@ -63,6 +63,17 @@ export function setThreadState(db: Database, id: string, state: "open" | "closed
   db.query("UPDATE threads SET state = ?1, updated_at = ?2 WHERE id = ?3 AND state != ?1").run(state, Date.now(), id);
 }
 
+export function deleteThread(db: Database, id: string): void {
+  db.transaction(() => {
+    const posts = "SELECT id FROM posts WHERE thread_id = ?1";
+    db.query(`DELETE FROM post_reads WHERE post_id IN (${posts})`).run(id);
+    db.query(`DELETE FROM prepared_posts WHERE post_id IN (${posts})`).run(id);
+    db.query("DELETE FROM posts WHERE thread_id = ?").run(id);
+    db.query("DELETE FROM waits WHERE thread_id = ?").run(id);
+    db.query("DELETE FROM threads WHERE id = ?").run(id);
+  })();
+}
+
 export function setThreadTitle(db: Database, id: string, title: string | null): void {
   db.query("UPDATE threads SET title = ? WHERE id = ?").run(title, id);
 }

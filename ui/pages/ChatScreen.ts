@@ -105,6 +105,25 @@ export function createChatScreen(me: Me): ChatScreen {
     }
   }
 
+  async function remove(id: string): Promise<void> {
+    try {
+      await call(`/api/threads/${id}`, { method: "DELETE" });
+      if (open?.id === id) go({ view: "list", state: "open" }, { replace: true });
+    } catch (e) {
+      showError(e);
+    }
+  }
+  function askDelete(): void {
+    const target = open;
+    if (!target) return;
+    confirm.open({
+      title: "本当に削除しますか？",
+      message: "スレッドの投稿もすべて消え、元に戻せません。",
+      action: "削除",
+      onConfirm: () => void remove(target.id),
+    });
+  }
+
   async function rename(id: string, title: string): Promise<void> {
     try {
       const thread = await call<Thread>(`/api/threads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
@@ -249,6 +268,7 @@ export function createChatScreen(me: Me): ChatScreen {
     },
     onRename: askName,
     onChangeIcon: askIcon,
+    onDelete: askDelete,
   });
   const list = createThreadListPage(me.id, {
     onOpenThread: (id, seq) => go({ view: "thread", id, ...(seq ? { seq } : {}) }),
@@ -678,7 +698,8 @@ export function createChatScreen(me: Me): ChatScreen {
   };
 
   const stop = onFrame(async (f) => {
-    if (f.type === "post" || f.type === "thread" || f.type === "edit") scheduleRefresh();
+    if (f.type === "post" || f.type === "thread" || f.type === "edit" || f.type === "deleted") scheduleRefresh();
+    if (f.type === "deleted" && open?.id === f.id) go({ view: "list", state: "open" }, { replace: true });
     if (f.type === "edit" && open && f.thread_id === open.id) {
       const id = open.id;
       const post = await call<Post>(`/api/threads/${id}/posts/${f.seq}`);

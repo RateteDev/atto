@@ -211,6 +211,13 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
       publish({ type: "thread", id: t.id, state: t.state });
       return json(t);
     }
+    if (parts.length === 2 && m === "DELETE") {
+      threads.delete(t.id);
+      posts.splice(0, posts.length, ...posts.filter((x) => x.thread_id !== t.id));
+      reads.splice(0, reads.length, ...reads.filter((r) => r.thread_id !== t.id));
+      publish({ type: "deleted", id: t.id });
+      return json({ ok: true });
+    }
     if (parts.length === 2) return json({ thread: t, ...pageOf(t.id, url.searchParams.get("before"), url.searchParams.get("after")) });
     if (parts[2] === "reads") return json(reads.filter((r) => r.thread_id === t.id && r.seq >= Number(url.searchParams.get("from") ?? 1)));
     // 投稿の取得と編集。本物のサーバーと同じ条件・順序・状態の番号で断る。

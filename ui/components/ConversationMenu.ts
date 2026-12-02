@@ -8,7 +8,7 @@ export type ConversationMenu = {
   setState: (state: ThreadState) => void;
 };
 
-/** 開いているスレッドの操作。ボタンを押すと下から上がるシートで開く。投稿を直す・消す操作は持たない。 */
+/** 開いているスレッドの操作。ボタンを押すと下から上がるシートで開く。投稿を1つずつ直す・消す操作は持たない。 */
 export function createConversationMenu(
   anchor: HTMLButtonElement,
   callbacks: {
@@ -17,6 +17,7 @@ export function createConversationMenu(
     onSetState: (state: ThreadState) => void;
     onRename: () => void;
     onChangeIcon: () => void;
+    onDelete: () => void;
   },
 ): ConversationMenu {
   const sheet = createBottomSheet("スレッドの操作");
@@ -52,7 +53,16 @@ export function createConversationMenu(
         callbacks.onChangeIcon();
       },
     });
-    sheet.open([rename, icon, copy, stateAction]);
+    const remove = createMenuItem({
+      icon: "delete",
+      label: "削除",
+      danger: true,
+      onSelect: () => {
+        sheet.close();
+        callbacks.onDelete();
+      },
+    });
+    sheet.open([rename, icon, copy, stateAction, remove]);
   });
   return {
     element: sheet.element,
