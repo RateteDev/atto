@@ -8,7 +8,7 @@ import { PAGE_SIZE } from "../../shared/paging";
 import { CC_GOALS, CC_R2, CC_TABLES, CODEX_LIMITS, CODEX_SEARCH, OWNER_WAIT } from "./posts";
 
 type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared: PreparedBody | null };
-type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
+type Thread = { id: string; state: "open" | "archived"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
 type Attachment = { id: string; name: string; mime: string; blob: Blob };
 type Frame = { type: "post"; seq: number; thread_id: string; author: string } | { type: "edit"; seq: number; thread_id: string } | { type: "thread"; id: string; state: string } | { type: "read"; thread_id: string } | { type: "participants" };
 type Read = { seq: number; thread_id: string; participant: string; read_at: number };
@@ -128,7 +128,7 @@ function summaries(state: string) {
 // 所有者の投稿のあと、呼ばれたエージェント（@名前）か、そのスレッドで最後に話したエージェントが返す。
 function scheduleAgentReply(threadId: string, body: string) {
   const t = threads.get(threadId);
-  if (!t || t.state === "closed") return;
+  if (!t || t.state === "archived") return;
   const called = mentionedIds(body, callables());
   const mentioned = AGENTS.filter((a) => called.includes(a));
   const lastAgent = [...posts].reverse().find((p) => p.thread_id === threadId && p.author !== ME)?.author;
@@ -234,7 +234,7 @@ async function handle(url: URL, init: RequestInit): Promise<Response> {
       const read = reads.some((r) => r.thread_id === p.thread_id && r.seq === p.seq);
       if (!sameMentions(p.body, next, callables())) return read ? json({ error: "the post has been read and can no longer be edited" }, 409) : json({ error: "the people mentioned cannot be changed" }, 422);
       if (read) return json({ error: "the post has been read and can no longer be edited" }, 409);
-      if (t.state === "closed") return json({ error: "the thread is closed" }, 409);
+      if (t.state === "archived") return json({ error: "the thread is archived" }, 409);
       p.body = next;
       publish({ type: "edit", seq: p.seq, thread_id: t.id });
       return json(p);
@@ -322,7 +322,7 @@ export async function seed(diagramPng: string) {
   await addPost(t3.id, ME, "「認証」で検索しても出てきません。", t0 - 1440 * min);
   await addPost(t3.id, "codex", CODEX_SEARCH, t0 - 1420 * min);
   await addPost(t3.id, ME, "見つかるようになりました。\nありがとう。", t0 - 1400 * min);
-  t3.state = "closed";
+  t3.state = "archived";
 
   // 投稿の見た目を確かめるスレッド。読まれた投稿・まだ読まれていない投稿・列の数が違う表を並べ、いちばん新しいスレッドにする。
   const t4 = createThread(ME, t0 + 72 * min);

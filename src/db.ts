@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { type Callable, mentionedIds } from "../shared/mentions";
 import { type Cursor, PAGE_SIZE, type PageEnds } from "../shared/paging";
 
-export type Thread = { id: string; state: "open" | "closed"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
+export type Thread = { id: string; state: "open" | "archived"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
 export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null; preferences: string };
 export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_at: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
@@ -33,7 +33,7 @@ export function firstBody(db: Database, threadId: string): string | null {
   return db.query<{ first_body: string | null }, [string]>(`SELECT ${FIRST_BODY} AS first_body FROM threads t WHERE t.id = ?`).get(threadId)?.first_body ?? null;
 }
 
-export function listThreads(db: Database, state: "open" | "closed" | "all"): ThreadSummary[] {
+export function listThreads(db: Database, state: "open" | "archived" | "all"): ThreadSummary[] {
   const where = state === "all" ? "" : "WHERE t.state = ?1";
   const rows = db
     .query<Stored<ThreadSummary, "tags" | "authors">, string[]>(
@@ -59,7 +59,7 @@ export function setThreadTags(db: Database, id: string, tags: readonly string[])
   return next;
 }
 
-export function setThreadState(db: Database, id: string, state: "open" | "closed"): void {
+export function setThreadState(db: Database, id: string, state: "open" | "archived"): void {
   db.query("UPDATE threads SET state = ?1, updated_at = ?2 WHERE id = ?3 AND state != ?1").run(state, Date.now(), id);
 }
 
@@ -104,10 +104,10 @@ export function getPost(db: Database, threadId: string, seq: number): Post | nul
   return db.query<Post, [string, number]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ? AND p.seq = ?`).get(threadId, seq);
 }
 
-export type EditRefusal = "missing" | "forbidden" | "read" | "closed";
+export type EditRefusal = "missing" | "forbidden" | "read" | "archived";
 
 /**
- * 所有者が自分の投稿の本文を書き換える。誰かが読んだ投稿と、閉じたスレッドの投稿は直さない。
+ * 所有者が自分の投稿の本文を書き換える。誰かが読んだ投稿と、アーカイブしたスレッドの投稿は直さない。
  * 読んだ記録の確認と書き換えを1つのSQLで行うので、直すのと読まれるのが同時に起きても、読まれた投稿は直らない。
  * 呼びかける相手が変わらないことは、呼ぶ側が shared/mentions.ts で確かめてから呼ぶ。
  */
@@ -124,7 +124,7 @@ export function editPost(db: Database, threadId: string, seq: number, by: string
   if (r.changes > 0 && post) return { post };
   if (!post) return { refused: "missing" };
   if (post.author !== by || post.author_kind !== "owner") return { refused: "forbidden" };
-  return { refused: isRead(db, threadId, seq) ? "read" : "closed" };
+  return { refused: isRead(db, threadId, seq) ? "read" : "archived" };
 }
 
 /** 誰かが読んだ投稿か。 */

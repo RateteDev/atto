@@ -95,9 +95,9 @@ export function createChatScreen(me: Me): ChatScreen {
   async function setState(id: string, state: ThreadState): Promise<void> {
     try {
       await postJson(`/api/threads/${id}/state`, { state });
-      // 閉じたスレッドは開いているスレッドの一覧から消えるので、閉じたら一覧へ移る。開き直したときはその場に留まる。
+      // アーカイブしたスレッドはOpenの一覧から消えるので、アーカイブしたら一覧へ移る。戻したときはその場に留まる。
       if (open?.id === id) {
-        if (state === "closed") go({ view: "list", state: "open" });
+        if (state === "archived") go({ view: "list", state: "open" });
         else showState(state);
       }
     } catch (e) {
@@ -314,7 +314,7 @@ export function createChatScreen(me: Me): ChatScreen {
   let editingSeq: number | null = null;
   const conversation = createConversation((target) => viewer.open(target), tagRow, {
     // 直せるのは開いているスレッドの自分の投稿だけで、まだ誰も読んでいないことは投稿の並びが確かめる。
-    canEdit: (post) => post.author === me.id && open?.state !== "closed",
+    canEdit: (post) => post.author === me.id && open?.state !== "archived",
     start: startEdit,
   });
   /** 送った投稿の文と添付を入力欄へ戻して直す。 */
@@ -392,16 +392,16 @@ export function createChatScreen(me: Me): ChatScreen {
       }),
     }),
   );
-  const closed = document.createElement("p");
-  closed.className = "chat-closed";
-  closed.textContent = "閉じたスレッドです";
+  const archived = document.createElement("p");
+  archived.className = "chat-archived";
+  archived.textContent = "アーカイブしたスレッドです";
   const toBottom = createScrollToBottom(conversation.element, {
     exists: () => open?.hasNewer === true,
     jump: () => void enqueue(showLatest).catch(showError),
   });
   const footer = document.createElement("div");
   footer.className = "chat-footer";
-  footer.append(notice, toBottom.element, composer.element, closed);
+  footer.append(notice, toBottom.element, composer.element, archived);
   /** スレッドを読み込んでいる間、画面の上端を流れる細い線。押した行が受け付けられたことを、画面が替わる前に示す。 */
   const progress = document.createElement("div");
   progress.className = "chat-progress";
@@ -415,10 +415,10 @@ export function createChatScreen(me: Me): ChatScreen {
   function showState(state: ThreadState): void {
     if (open) open.state = state;
     header.setState(state);
-    composer.element.hidden = state === "closed";
-    closed.hidden = state !== "closed";
-    // 閉じたスレッドには入力欄が無いので、直している途中ならやめ、編集のボタンも出し直す。
-    if (state === "closed") composer.cancelEdit();
+    composer.element.hidden = state === "archived";
+    archived.hidden = state !== "archived";
+    // アーカイブしたスレッドには入力欄が無いので、直している途中ならやめ、編集のボタンも出し直す。
+    if (state === "archived") composer.cancelEdit();
     conversation.setEditing(editingSeq);
   }
 
@@ -626,7 +626,7 @@ export function createChatScreen(me: Me): ChatScreen {
   async function refreshThreads(): Promise<void> {
     summaries = await call<ThreadSummary[]>("/api/threads?state=all");
     if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();
-    // エージェントがタグを直したり、ほかの端末でスレッドを閉じたりしたら、開いているスレッドにも映す。
+    // エージェントがタグを直したり、ほかの端末でスレッドをアーカイブしたりしたら、開いているスレッドにも映す。
     const current = open && summaries.find((t) => t.id === open!.id);
     if (current) {
       open!.title = current.title;

@@ -81,7 +81,7 @@ export const tools: readonly ToolDefinition[] = [
   {
     name: "list_threads",
     description: "List threads, newest activity first, with each thread's id, title, state, tags, last update and number of posts.",
-    input: z.strictObject({ state: z.enum(["open", "closed", "all"]).default("open") }),
+    input: z.strictObject({ state: z.enum(["open", "archived", "all"]).default("open") }),
   },
   {
     name: "create_thread",
@@ -134,10 +134,10 @@ export const tools: readonly ToolDefinition[] = [
   },
   {
     name: "update_thread",
-    description: "Change a thread's state (open or closed), its tags and its icon. Tags given here replace the current ones.",
+    description: "Change a thread's state (open or archived), its tags and its icon. Tags given here replace the current ones.",
     input: z.strictObject({
       thread: z.string(),
-      state: z.enum(["open", "closed"]).optional(),
+      state: z.enum(["open", "archived"]).optional(),
       tags: TAGS.optional(),
       icon: z
         .string()

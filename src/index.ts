@@ -92,7 +92,7 @@ function savePost(env: Env, author: string, threadId: string, body: string, prep
   return post;
 }
 
-function updateThread(env: Env, id: string, change: { state?: "open" | "closed"; tags?: string[]; title?: string | null; icon?: string | null }): db.Thread {
+function updateThread(env: Env, id: string, change: { state?: "open" | "archived"; tags?: string[]; title?: string | null; icon?: string | null }): db.Thread {
   if (change.state) db.setThreadState(env.DB, id, change.state);
   if (change.tags) db.setThreadTags(env.DB, id, change.tags);
   if (change.title !== undefined) db.setThreadTitle(env.DB, id, change.title);
@@ -186,7 +186,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     return Response.json({ url: waitUrl(env, session.key_id, me.id, thread ?? null) });
   }
   if (parts[0] === "threads" && parts.length === 1) {
-    if (m === "GET") return Response.json(db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "closed" | "all") ?? "open"));
+    if (m === "GET") return Response.json(db.listThreads(env.DB, (url.searchParams.get("state") as "open" | "archived" | "all") ?? "open"));
     if (m === "POST") {
       const { body, tags } = (await request.json().catch(() => ({}))) as { body?: unknown; tags?: unknown };
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
@@ -205,9 +205,9 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     }
     if (parts.length === 2 && m === "PATCH") {
       const { state, tags, title, icon } = (await request.json().catch(() => ({}))) as { state?: unknown; tags?: unknown; title?: unknown; icon?: unknown };
-      if (state !== undefined && state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
+      if (state !== undefined && state !== "open" && state !== "archived") return bad(400, "state must be open or archived");
       if (title !== undefined && session.kind !== "owner") return bad(403, "only the owner renames a thread");
-      const change = { state: state as "open" | "closed" | undefined, tags: tags === undefined ? undefined : tagsOf(tags), title: title === undefined ? undefined : titleOf(title), icon: icon === undefined ? undefined : threadIconOf(env, icon) };
+      const change = { state: state as "open" | "archived" | undefined, tags: tags === undefined ? undefined : tagsOf(tags), title: title === undefined ? undefined : titleOf(title), icon: icon === undefined ? undefined : threadIconOf(env, icon) };
       return Response.json(updateThread(env, thread.id, change));
     }
     if (parts.length === 2 && m === "DELETE") {
@@ -252,15 +252,15 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       const r = db.editPost(env.DB, thread.id, seq, me.id, body);
       if ("refused" in r) {
         if (r.refused === "read") return bad(409, "the post has been read and can no longer be edited");
-        if (r.refused === "closed") return bad(409, "the thread is closed");
+        if (r.refused === "archived") return bad(409, "the thread is archived");
         return bad(r.refused === "missing" ? 404 : 403, "the post cannot be edited");
       }
       env.HUB.publish({ type: "edit", seq, thread_id: thread.id });
       return Response.json(r.post);
     }
     if (parts[2] === "state" && m === "POST") {
-      const { state } = (await request.json()) as { state: "open" | "closed" };
-      if (state !== "open" && state !== "closed") return bad(400, "state must be open or closed");
+      const { state } = (await request.json()) as { state: "open" | "archived" };
+      if (state !== "open" && state !== "archived") return bad(400, "state must be open or archived");
       updateThread(env, thread.id, { state });
       return Response.json({ ok: true });
     }

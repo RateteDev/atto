@@ -4,7 +4,7 @@ import { createMenuItem } from "./MenuItem";
 
 export type ConversationMenu = {
   element: HTMLElement;
-  /** 開いているスレッドの状態。閉じる・開き直すの文言を合わせる。 */
+  /** 開いているスレッドの状態。アーカイブする・戻すの文言を合わせる。 */
   setState: (state: ThreadState) => void;
 };
 
@@ -31,10 +31,10 @@ export function createConversationMenu(
     });
     const stateAction = createMenuItem({
       icon: "archive",
-      label: state === "closed" ? "開き直す" : "閉じる",
+      label: state === "archived" ? "アーカイブから戻す" : "アーカイブ",
       onSelect: () => {
         sheet.close();
-        callbacks.onSetState(state === "closed" ? "open" : "closed");
+        callbacks.onSetState(state === "archived" ? "open" : "archived");
       },
     });
     const rename = createMenuItem({

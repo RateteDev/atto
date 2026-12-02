@@ -333,7 +333,7 @@
   }
 
   /* 面は厚みのある板にする。上の縁に明るい線を入れ、下に濃い影を落とす。 */
-  [data-theme="pixel"] :is(.settings-group-card, .composer, .segmented, .chat-closed, .theme-option) {
+  [data-theme="pixel"] :is(.settings-group-card, .composer, .segmented, .chat-archived, .theme-option) {
     box-shadow: inset 0 2px 0 color-mix(in srgb, var(--pixel-shine) 45%, transparent), 0 4px 0 var(--pixel-ink);
   }
 

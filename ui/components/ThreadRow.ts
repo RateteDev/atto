@@ -3,12 +3,12 @@ import { STATE_LABEL } from "../client/overview";
 import { createIcon, type IconName } from "./Icon";
 import "./ThreadRow.css";
 
-/** 行の2行目の頭に添える印。返事待ちは所有者の番であること、closedは閉じていることを示す。 */
-export type ThreadRowMark = "waiting" | "closed";
+/** 行の2行目の頭に添える印。返事待ちは所有者の番であること、archivedはアーカイブしていることを示す。 */
+export type ThreadRowMark = "waiting" | "archived";
 
 const MARKS: Record<ThreadRowMark, { icon: IconName; label: string }> = {
   waiting: { icon: "waiting", label: "Waiting" },
-  closed: { icon: "archive", label: STATE_LABEL.closed },
+  archived: { icon: "archive", label: STATE_LABEL.archived },
 };
 
 export type ThreadRowData = {

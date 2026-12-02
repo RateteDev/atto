@@ -315,7 +315,7 @@
     animation: game2-glitch 5s steps(1, end) infinite;
   }
 
-  [data-theme="game2"] :is(.settings-group-card, .composer, .chat-closed, .segmented) {
+  [data-theme="game2"] :is(.settings-group-card, .composer, .chat-archived, .segmented) {
     border-color: transparent;
     background:
       linear-gradient(var(--color-composer), var(--color-composer)) padding-box,

@@ -6,7 +6,7 @@ import { displayName, isHuman } from "./profiles";
 import type { Post, ThreadState, ThreadSummary } from "./types";
 
 /** スレッドの状態の呼び名。GitHubのIssueと同じ英語の方が、状態として一目で読める。 */
-export const STATE_LABEL: Record<ThreadState, string> = { open: "Open", closed: "Closed" };
+export const STATE_LABEL: Record<ThreadState, string> = { open: "Open", archived: "Archived" };
 
 /** 最後の投稿の抜粋。投稿が最初の1つだけなら、題として見せる最初の行と重ねず、その続きを見せる。 */
 function excerptOf(thread: ThreadSummary): string {
@@ -71,9 +71,9 @@ export const hitRowDataOf = (thread: ThreadSummary, hit: Post, query: string): T
 export const awaitsReply = (thread: ThreadSummary, me: string) =>
   thread.state === "open" && thread.last_author !== null && thread.last_author !== me;
 
-/** 行に添える印。閉じていればClosed、所有者の返事を待っていれば返事待ち。 */
+/** 行に添える印。アーカイブしていればArchived、所有者の返事を待っていれば返事待ち。 */
 export const markOf = (thread: ThreadSummary, me: string): ThreadRowMark | null =>
-  thread.state === "closed" ? "closed" : awaitsReply(thread, me) ? "waiting" : null;
+  thread.state === "archived" ? "archived" : awaitsReply(thread, me) ? "waiting" : null;
 
 export const byUpdated = (a: ThreadSummary, b: ThreadSummary) => b.updated_at - a.updated_at;
 

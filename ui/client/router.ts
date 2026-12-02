@@ -18,7 +18,7 @@ export function routeOf(path: string): Route {
   const thread = path.match(/^#\/t\/([\w]+)(?:\?seq=(\d+))?/);
   if (thread) return { view: "thread", id: thread[1]!, ...(thread[2] ? { seq: Number(thread[2]) } : {}) };
   if (path === "#/new") return { view: "new" };
-  const list = path.match(/^#\/threads(?:\?state=(open|closed))?$/);
+  const list = path.match(/^#\/threads(?:\?state=(open|archived))?$/);
   return { view: "list", state: (list?.[1] as ThreadState | undefined) ?? "open" };
 }
 

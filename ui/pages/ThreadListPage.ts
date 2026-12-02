@@ -21,7 +21,7 @@ export type ThreadListPage = {
 const SEARCH_DELAY_MILLISECONDS = 250;
 
 /**
- * すべてのスレッドを、Open・Closedに分けて更新の新しい順に並べる。閉じたスレッドはここでだけ見る。
+ * すべてのスレッドを、Open・Archivedに分けて更新の新しい順に並べる。アーカイブしたスレッドはここでだけ見る。
  * 件数は増えると読むのが煩わしいので出さない。右下の＋から新しいスレッドを立てる。
  * タブの下の検索の欄に語を入れると、投稿の本文に語を含むスレッドだけを、当たった新しい順に残す。検索はタブと絞り込みの条件と重ねて効く。
  * 欄の右端から絞り込みのページを開き、絞り込んでいる間は条件を欄の下に×付きの札で並べ、押すとその条件だけを外す。
@@ -35,7 +35,7 @@ export function createThreadListPage(me: string, callbacks: {
 }): ThreadListPage {
   const page = document.createElement("div");
   page.className = "thread-list";
-  const tabs = createSegmentedControl("スレッドの状態", ["open", "closed"] as const, callbacks.onSelectState);
+  const tabs = createSegmentedControl("スレッドの状態", ["open", "archived"] as const, callbacks.onSelectState);
   const group = createSettingsGroup({});
   const create = createIconButton("plus", "新しいスレッドを立てる", "thread-list-new");
   create.addEventListener("click", callbacks.onNewThread);
@@ -82,7 +82,7 @@ export function createThreadListPage(me: string, callbacks: {
     tabs.select(state);
     renderChips(filter);
     filterButton.dataset.active = String(isFiltering(filter));
-    // Open・Closedを替えたときは、行が入れ替わったことが分かるよう一覧を下から出し直す。投稿が届いて描き直すだけのときは動かさない。
+    // Open・Archivedを替えたときは、行が入れ替わったことが分かるよう一覧を下から出し直す。投稿が届いて描き直すだけのときは動かさない。
     if (drawnState !== null && drawnState !== state) play(group.element, "rise");
     drawnState = state;
     const rows = threads.filter((t) => t.state === state && matchesFilter(t, filter, me, now) && (!hits || hits.has(t.id)));

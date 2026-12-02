@@ -75,7 +75,7 @@
     line-height: 1.5;
   }
 
-  /* 閉じたスレッドには書き込めないので、入力欄の場所に入力欄と同じ形で知らせる。開き直すのは右上のメニューから行う。 */
+  /* アーカイブしたスレッドには書き込めないので、入力欄の場所に入力欄と同じ形で知らせる。戻すのは右上のメニューから行う。 */
   /* 投稿の並びと同じ幅にそろえ、最初の投稿の上に置く。 */
   .thread-tags {
     display: flex;
@@ -85,7 +85,7 @@
     margin: 0 auto 1.25rem;
   }
 
-  .chat-closed {
+  .chat-archived {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -98,7 +98,7 @@
 }
 
 @layer design {
-  .chat-closed {
+  .chat-archived {
     border-radius: var(--radius-field);
   }
 }
