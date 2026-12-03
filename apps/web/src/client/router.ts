@@ -49,6 +49,11 @@ export function go(route: Route, { replace = false } = {}): void {
   listener();
 }
 
+export function backToList(): void {
+  if (isOverList()) history.back();
+  else go({ view: "list", state: "open" }, { replace: true });
+}
+
 export function openOverList(route: Route): void {
   const current = currentRoute();
   if (sameThreadAs(route, current) || current.view === "list") return go(route);
