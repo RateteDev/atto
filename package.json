@@ -2,19 +2,22 @@
   "name": "itoguchi",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@modelcontextprotocol/server": "2.4.0",
-    "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-core-0.2.0.tgz",
-    "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-directives-0.2.0.tgz",
-    "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-html-0.2.0.tgz",
-    "@yomilo/wasm": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-wasm-0.2.0.tgz",
-    "dompurify": "3.3.0",
-    "marked": "16.4.1",
-    "pino": "^10.4.0",
-    "zod": "^4.6.7"
+  "workspaces": {
+    "packages": [
+      "apps/server",
+      "apps/web",
+      "apps/mcp",
+      "packages/*"
+    ],
+    "catalog": {
+      "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-core-0.2.0.tgz",
+      "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-directives-0.2.0.tgz",
+      "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-html-0.2.0.tgz",
+      "@yomilo/wasm": "https://github.com/RateteDev/yomilo/releases/download/v0.2.0/yomilo-wasm-0.2.0.tgz",
+      "marked": "16.4.1"
+    }
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0",
     "@types/bun": "^1.4.5",
     "typescript": "5.9.3"
   }

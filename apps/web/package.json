@@ -1,0 +1,12 @@
+{
+  "name": "@itoguchi/web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@itoguchi/article": "workspace:*",
+    "@itoguchi/shared": "workspace:*",
+    "@yomilo/wasm": "catalog:",
+    "dompurify": "3.3.0",
+    "marked": "catalog:"
+  }
+}

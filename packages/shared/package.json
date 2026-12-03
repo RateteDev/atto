@@ -1,0 +1,6 @@
+{
+  "name": "@itoguchi/shared",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./*.ts" }
+}

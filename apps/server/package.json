@@ -1,0 +1,11 @@
+{
+  "name": "@itoguchi/server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@itoguchi/article": "workspace:*",
+    "@itoguchi/shared": "workspace:*",
+    "@yomilo/wasm": "catalog:",
+    "pino": "^10.4.0"
+  }
+}

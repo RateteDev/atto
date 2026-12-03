@@ -1,0 +1,183 @@
+@layer structure {
+  .conversation {
+    flex: 1;
+    min-height: 0;
+    /* 上に浮かぶボタン（上端から0.75rem・高さ44px）と、開いた直後に重ならない分だけ空けて始める。 */
+    padding: calc(var(--inset-top) + 4.25rem) 1rem 0.5rem;
+    scroll-padding-top: calc(var(--inset-top) + 4.25rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .conversation::-webkit-scrollbar {
+    display: none;
+  }
+
+  .conversation:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  /* PCのブラウザでは行が長くなりすぎないよう、投稿の幅を抑えて中央に置く。 */
+  .posts {
+    display: flex;
+    flex-direction: column;
+    gap: 1.875rem;
+    max-width: 48rem;
+    margin-inline: auto;
+    padding-bottom: 1rem;
+  }
+
+  .post {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .post-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .post[data-human="true"] .post-head {
+    justify-content: flex-end;
+  }
+
+  .post-seq {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .post[data-continued="true"] {
+    margin-top: -1.375rem;
+  }
+
+  .post[data-human="true"] .user-message {
+    margin-top: 0;
+  }
+
+  .avatar {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .avatar > svg {
+    width: 62%;
+    height: 62%;
+  }
+
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* 作り手のロゴは正方形いっぱいに描かれているので、丸の内側へ少し縮める。 */
+  .avatar[data-kind="agent"] img {
+    width: 78%;
+    height: 78%;
+    object-fit: contain;
+  }
+
+  .post-author {
+    font-weight: 600;
+  }
+
+  .post-body {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* 投稿の下の操作と、読んだ相手の顔。押せる範囲は中の部品が上下へ広げ、行の高さは絵の大きさのままにする。 */
+  .post-foot {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 20px;
+  }
+
+  .post[data-human="true"] .post-foot {
+    justify-content: flex-end;
+  }
+
+  /* 絵は小さく保ち、押せる範囲だけを44pxにする。絵の端を、本文の左端か吹き出しの右端にそろえる。 */
+  .icon-button.post-action {
+    width: 44px;
+    height: 44px;
+    margin: -12px -13px;
+    color: var(--color-text-tertiary);
+  }
+
+  .icon-button.post-action svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .post-action[data-copy="copied"] {
+    color: var(--color-accent);
+  }
+
+  .post-action[data-copy="failed"] {
+    color: var(--color-danger);
+  }
+
+  /* 入力欄で直している投稿は、吹き出しを縁で囲んで、どれを直しているかを示す。 */
+  .post[data-editing="true"] .user-message-bubble {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  .post-action[aria-pressed="true"] {
+    color: var(--color-focus);
+  }
+}
+
+@layer design {
+  .post-head {
+    color: var(--color-text-tertiary);
+  }
+
+  .post-author {
+    color: var(--color-accent-secondary);
+  }
+
+  .avatar {
+    border-radius: var(--radius-avatar);
+    background: var(--color-sidebar);
+    color: var(--color-text);
+  }
+
+  .avatar:not(:has(img))[data-tone="0"] { background: var(--color-avatar-0); }
+  .avatar:not(:has(img))[data-tone="1"] { background: var(--color-avatar-1); }
+  .avatar:not(:has(img))[data-tone="2"] { background: var(--color-avatar-2); }
+  .avatar:not(:has(img))[data-tone="3"] { background: var(--color-avatar-3); }
+  .avatar:not(:has(img))[data-tone="4"] { background: var(--color-avatar-4); }
+  .avatar:not(:has(img))[data-tone="5"] { background: var(--color-avatar-5); }
+  .avatar:not(:has(img))[data-kind="human"] { background: var(--color-avatar-owner); }
+
+}
+
+@layer structure {
+  /*
+   * 本文の@呼びかけ。所有者宛てもエージェント宛ても同じ青い文字にする。所有者宛てを塗りで目立たせると本文の中で強すぎるため、
+   * 自分の番かどうかは、一覧のWaitingの印と通知で知らせる。
+   */
+  .mention {
+    white-space: nowrap;
+    color: var(--color-mention);
+  }
+
+  .mention[data-unknown] {
+    color: inherit;
+    opacity: 0.55;
+  }
+}
