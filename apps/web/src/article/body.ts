@@ -5,7 +5,7 @@ import { enhanceDecorations } from "./decorations";
 import { enhanceFigures, type ZoomTarget } from "./figures";
 import { enhanceFolds } from "./folds";
 import { replaceRejected } from "./rejected";
-import { renderArticle } from "@itoguchi/article/yomilo";
+import { renderArticle } from "@itoguchi/article/render";
 import "../components/MarkdownContent.css";
 import "../components/CodeBlock.css";
 import "../components/Callout.css";

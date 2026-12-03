@@ -10,7 +10,7 @@
     "@yomilo/core": "catalog:",
     "@yomilo/directives": "catalog:",
     "@yomilo/html": "catalog:",
-    "@yomilo/wasm": "catalog:",
+    "@yomilo/rules": "catalog:",
     "marked": "catalog:"
   }
 }

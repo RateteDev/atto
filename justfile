@@ -27,7 +27,7 @@ access-key:
 # 型を検査する
 [group('Server')]
 typecheck:
-    bunx tsc -p tsconfig.typecheck.json
+    bunx tsc -p tsconfig.json
 
 # ─── Agents ───
 

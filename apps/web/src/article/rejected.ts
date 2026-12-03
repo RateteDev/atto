@@ -1,6 +1,8 @@
 /** 規約に反したセグメントを通常のMarkdownにしたHTML。サーバーが描画準備のときに作る。 */
 export type RejectedSegmentHtml = { index: number; html: string };
-import type { RenderSegment } from "@yomilo/wasm";
+import type { PreparedBody } from "@itoguchi/article/prepare";
+
+type RenderSegment = PreparedBody["segments"][number];
 
 /**
  * 記事の描画で規約に反したセグメントが出す原文の段落`p[data-rejected]`を、通常のMarkdownのHTMLに置き換える。

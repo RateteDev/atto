@@ -5,7 +5,9 @@
   "dependencies": {
     "@itoguchi/article": "workspace:*",
     "@itoguchi/shared": "workspace:*",
-    "@yomilo/wasm": "catalog:",
+    "@yomilo/core": "catalog:",
+    "@yomilo/directives": "catalog:",
+    "@yomilo/html": "catalog:",
     "pino": "^10.4.0"
   }
 }

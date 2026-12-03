@@ -5,7 +5,6 @@
   "dependencies": {
     "@itoguchi/article": "workspace:*",
     "@itoguchi/shared": "workspace:*",
-    "@yomilo/wasm": "catalog:",
     "dompurify": "3.3.0",
     "marked": "catalog:",
     "mermaid": "11.17.2"
