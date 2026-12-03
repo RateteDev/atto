@@ -77,10 +77,8 @@ internal object Push {
         context.getSystemService(NotificationManager::class.java).notify(thread, 0, notification)
     }
 
-    /** アプリを開いたら、出ていた発言の通知を消す。返事が要るスレッドは、一覧の行のアイコンで分かる。 */
-    fun cancelAll(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.activeNotifications.filter { it.notification.channelId == CHANNEL }.forEach { manager.cancel(it.tag, it.id) }
+    fun dismiss(context: Context, thread: String) {
+        if (THREAD_ID.matches(thread)) context.getSystemService(NotificationManager::class.java).cancel(thread, 0)
     }
 
     /** この端末のFCMの登録トークンを、場へ届ける。画面がログインを確かめるたびに呼ぶ。 */
@@ -123,8 +121,9 @@ class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) = Push.send(applicationContext, token)
 
     override fun onMessageReceived(message: RemoteMessage) {
-        if (Push.foreground) return
         val data = message.data
+        data["dismiss"]?.let { return Push.dismiss(this, it) }
+        if (Push.foreground) return
         Push.show(
             this,
             thread = data["thread"] ?: return,

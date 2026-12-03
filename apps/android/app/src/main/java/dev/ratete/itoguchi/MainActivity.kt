@@ -153,7 +153,6 @@ class MainActivity : ComponentActivity() {
         if (fullscreen != null) hideSystemBars(true)
         ViewCompat.requestApplyInsets(web)
         Push.foreground = true
-        Push.cancelAll(this)
     }
 
     /** 余白はAndroidの画素で届くので、ページのCSSの px（dp）に直して渡す。 */

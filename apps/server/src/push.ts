@@ -91,6 +91,15 @@ export function registerDevice(env: PushEnv, token: unknown): boolean {
   return true;
 }
 
+async function broadcast(env: PushEnv, account: ServiceAccount, data: Record<string, string>): Promise<void> {
+  const devices = env.DB.query<{ token: string }, []>("SELECT token FROM devices").all();
+  await broadcast(env, account, data);
+}
+
+export async function dismiss(env: PushEnv, threadId: string): Promise<void> {
+  if (env.FCM) await broadcast(env, env.FCM, { dismiss: threadId });
+}
+
 export async function posted(env: PushEnv, threadId: string, seq: number): Promise<void> {
   const account = env.FCM;
   if (!account) return;
@@ -99,8 +108,6 @@ export async function posted(env: PushEnv, threadId: string, seq: number): Promi
   const callables = db.callables(env.DB);
   const owner = callables.find((c) => c.kind === "owner")!;
   if (!mentionedIds(post.body, callables).includes(owner.id)) return;
-  const devices = env.DB.query<{ token: string }, []>("SELECT token FROM devices").all();
-  if (devices.length === 0) return;
   const title = db.getThread(env.DB, threadId)?.title ?? firstLine(db.firstBody(env.DB, threadId));
   const data = {
     thread: threadId,
@@ -109,10 +116,5 @@ export async function posted(env: PushEnv, threadId: string, seq: number): Promi
     body: plainExcerpt(showOwnerAlias(post.body, callables), EXCERPT_LENGTH),
     title: plainExcerpt(showOwnerAlias(title, callables), TITLE_LENGTH),
   };
-  const results = await Promise.allSettled(
-    devices.map(async ({ token }) => {
-      if (!(await send(account, token, data))) env.DB.query("DELETE FROM devices WHERE token = ?").run(token);
-    }),
-  );
-  for (const r of results) if (r.status === "rejected") log.error({ err: r.reason }, "push failed");
+  await broadcast(env, account, data);
 }

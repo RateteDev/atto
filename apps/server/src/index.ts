@@ -218,7 +218,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     }
     if (parts[2] === "seen" && m === "POST") {
       if (session.kind !== "owner") return bad(403, "only the owner marks a thread as seen");
-      db.markSeen(env.DB, thread.id);
+      if (db.markSeen(env.DB, thread.id)) push.dismiss(env, thread.id).catch((e) => log.error({ err: e }, "dismissing notifications failed"));
       return Response.json({ ok: true });
     }
     if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id, positionOf("from", url.searchParams.get("from"))));
