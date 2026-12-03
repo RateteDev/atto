@@ -116,6 +116,7 @@ export function createConfirmDialog(
       if (request.field) field.maxLength = request.field.maxLength;
       if (!dialog.open) dialog.showModal();
       if (request.field) field.focus();
+      else dialog.focus();
       onVisibilityChange();
     },
     close: () => dialog.close(),

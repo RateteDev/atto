@@ -13,7 +13,8 @@ import { characterProblem } from "@itoguchi/shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
 import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
-import { currentRoute, go, onRouteChange, openOverList, type Route, settle } from "../client/router";
+import { backToList, currentRoute, go, onRouteChange, openOverList, type Route, settle } from "../client/router";
+import { canExitApp, exitApp } from "../client/app";
 import { tagView } from "../client/tags";
 import type { Me, Post, Read, Thread, ThreadPage, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
@@ -112,6 +113,15 @@ export function createChatScreen(me: Me): ChatScreen {
     } catch (e) {
       showError(e);
     }
+  }
+  function askExit(): void {
+    confirm.open({
+      title: "アプリを終了しますか？",
+      message: "終了しても、メンションの通知は届きます。",
+      action: "終了",
+      danger: false,
+      onConfirm: exitApp,
+    });
   }
   function askDelete(): void {
     const target = open;
@@ -764,6 +774,8 @@ export function createChatScreen(me: Me): ChatScreen {
       else if (page) (page.leave ?? closePage)();
       else if (sidebar.isOpen()) sidebar.close();
       else if (composer.editStatus() !== "none") leaveEdit(() => {});
+      else if (view === "thread" || view === "new") backToList();
+      else if (canExitApp) askExit();
       else return false;
       return true;
     },

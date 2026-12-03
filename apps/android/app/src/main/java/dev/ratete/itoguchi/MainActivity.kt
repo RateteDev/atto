@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         web.addJavascriptInterface(Haptics(), "ItoguchiHaptics")
         // 画面は起動してキーが通るたびに、この窓口で発言の通知の登録を求める（apps/web/src/client/push.ts）。
         web.addJavascriptInterface(PushBridge(), "ItoguchiPush")
+        web.addJavascriptInterface(AppBridge(), "ItoguchiApp")
         Push.createChannel(this)
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -329,6 +330,13 @@ class MainActivity : ComponentActivity() {
         fun register() {
             Push.register(this@MainActivity)
             if (!Push.allowed(this@MainActivity)) runOnUiThread { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
+
+    private inner class AppBridge {
+        @JavascriptInterface
+        fun exit() {
+            runOnUiThread { finish() }
         }
     }
 
