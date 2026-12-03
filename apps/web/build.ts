@@ -1,12 +1,17 @@
 // 本番の画面の束。yomiloの描画部はブラウザに無い Buffer を使うので、差し替えて束ねる。
+import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { yomiloRenderPlugin } from "./tools/yomilo-render-plugin";
 import { buildVersion } from "./tools/version";
 
+const outdir = join(import.meta.dir, "public");
+for (const name of readdirSync(outdir)) if (name !== "index.html") rmSync(join(outdir, name));
+
 const r = await Bun.build({
   entrypoints: [join(import.meta.dir, "src", "main.ts")],
-  outdir: join(import.meta.dir, "public"),
+  outdir,
   minify: true,
+  splitting: true,
   target: "browser",
   define: { __VERSION__: JSON.stringify(await buildVersion()) },
   plugins: [yomiloRenderPlugin],

@@ -15,6 +15,7 @@ import chevronRight from "../assets/icons/chevron-right.svg" with { type: "text"
 import clipboardText from "../assets/icons/clipboard-text.svg" with { type: "text" };
 import circleXFilled from "../assets/icons/circle-x-filled.svg" with { type: "text" };
 import clock from "../assets/icons/clock.svg" with { type: "text" };
+import code from "../assets/icons/code.svg" with { type: "text" };
 import copy from "../assets/icons/copy.svg" with { type: "text" };
 import dotsVertical from "../assets/icons/dots-vertical.svg" with { type: "text" };
 import download from "../assets/icons/download.svg" with { type: "text" };
@@ -41,6 +42,7 @@ import robot from "../assets/icons/robot.svg" with { type: "text" };
 import search from "../assets/icons/search.svg" with { type: "text" };
 import settings from "../assets/icons/settings.svg" with { type: "text" };
 import shieldLock from "../assets/icons/shield-lock.svg" with { type: "text" };
+import sitemap from "../assets/icons/sitemap.svg" with { type: "text" };
 import tag from "../assets/icons/tag.svg" with { type: "text" };
 import textWrap from "../assets/icons/text-wrap.svg" with { type: "text" };
 import textWrapDisabled from "../assets/icons/text-wrap-disabled.svg" with { type: "text" };
@@ -62,6 +64,8 @@ const sources = {
   down: arrowDown,
   back: arrowLeft,
   copy,
+  code,
+  diagram: sitemap,
   wrap: textWrap,
   noWrap: textWrapDisabled,
   edit: pencil,
