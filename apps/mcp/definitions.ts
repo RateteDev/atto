@@ -40,7 +40,8 @@ const BODY_SYNTAX =
   "before anything is saved; if one is outside the syntax, refers to a file that is not an uploaded attachment, or cannot be drawn, " +
   "nothing is posted and the error lists the lines and the reasons.\n" +
   "- Inline: **bold**, *italic*, `code`, [text](https://…), @name. Not supported: _underscore_ emphasis, ~~strikethrough~~, bare URLs and <autolinks>, " +
-  "reference links, footnotes, raw HTML, hard line breaks. A closing ** that follows punctuation such as 。 and is followed by a letter is not read as closing (**…**。 works).\n" +
+  "reference links, footnotes, raw HTML. A closing ** that follows punctuation such as 。 and is followed by a letter is not read as closing (**…**。 works).\n" +
+  "- Line breaks: a line break inside a paragraph is drawn as a line break, so write a sentence that should stay on one line as one line, and separate paragraphs with a blank line.\n" +
   "- Blocks: headings # to ###, paragraphs, - and 1. lists (nested allowed), > quotes, ---, tables (every row the same number of cells; |---:| aligns right; " +
   "cells wrap to fit the screen down to a minimum width per column, so a table with many columns scrolls sideways). Not supported: #### and deeper, setext headings, task lists.\n" +
   "- Folds: `### > Title` starts a folded section and `### v Title` an open one.\n" +

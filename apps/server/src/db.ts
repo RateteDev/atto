@@ -316,3 +316,7 @@ export function iconMime(db: Database, id: string): string | null {
 export function setParticipantIcon(db: Database, id: string, sha256: string, mime: string): void {
   db.query("UPDATE participants SET icon_sha256 = ?, icon_mime = ? WHERE id = ?").run(sha256, mime, id);
 }
+
+export function forgetPreparedExcept(db: Database, version: string): number {
+  return db.query("DELETE FROM prepared_posts WHERE prepared IS NULL OR json_extract(prepared, '$.version') IS NOT ?").run(version).changes;
+}
