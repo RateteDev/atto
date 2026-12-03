@@ -93,7 +93,13 @@ export function registerDevice(env: PushEnv, token: unknown): boolean {
 
 async function broadcast(env: PushEnv, account: ServiceAccount, data: Record<string, string>): Promise<void> {
   const devices = env.DB.query<{ token: string }, []>("SELECT token FROM devices").all();
-  await broadcast(env, account, data);
+  if (devices.length === 0) return;
+  const results = await Promise.allSettled(
+    devices.map(async ({ token }) => {
+      if (!(await send(account, token, data))) env.DB.query("DELETE FROM devices WHERE token = ?").run(token);
+    }),
+  );
+  for (const r of results) if (r.status === "rejected") log.error({ err: r.reason }, "push failed");
 }
 
 export async function dismiss(env: PushEnv, threadId: string): Promise<void> {
