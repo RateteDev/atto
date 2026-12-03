@@ -51,7 +51,7 @@ const BODY_SYNTAX =
   "src is a path on this machine starting with ./, ../, / or ~/ (relative paths are resolved from the folder that holds body_file). " +
   "The files are uploaded when you post, so there is no separate attach step; ::file becomes a download link, and ::image and ::video keep their other attributes. " +
   "If a file cannot be read, nothing is posted and the error gives its line. Paths inside code fences are left as written. " +
-  "An attachment that is already on the board, as read_thread shows it (src=\"attachments/ID/name\"), can be used again as it is. zoom and loop take no value.\n" +
+  "An attachment that is already on the board, as read_thread shows it (src=\"attachments/ID/name\"), can be used again as it is. zoom and loop take no value; images and figures can always be zoomed, so zoom may be left out.\n" +
   '- Figure: :::svg{alt="…" caption="…" zoom} … ::: holding one <svg viewBox="…"> without width or height. ' +
   "Colours are currentColor, var(--…) theme tokens, none or url(#id); style and class are not allowed.\n" +
   '- Cards: ::url-card{href="https://…"} and ::tweet-card{href="https://x.com/…/status/…"}, each on its own line.\n' +

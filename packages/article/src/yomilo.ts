@@ -7,9 +7,10 @@ import { tweetCard } from "@yomilo/directives/tweet-card";
 import { urlCard } from "@yomilo/directives/url-card";
 import { video } from "@yomilo/directives/video";
 import { svgColors } from "@yomilo/rules/svg-colors";
+import { zoomAll } from "./zoom";
 
 export function createArticleYomilo() {
-  return createYomilo({ directives: [callout, codeGroup, svg, image, video, urlCard, tweetCard], rules: [svgColors] });
+  return createYomilo({ directives: [callout, codeGroup, svg, image, video, urlCard, tweetCard], rules: [svgColors, zoomAll] });
 }
 
 export type ArticleYomilo = ReturnType<typeof createArticleYomilo>;

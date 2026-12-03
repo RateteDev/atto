@@ -9,7 +9,7 @@ import { markdownToHtml } from "@itoguchi/article/markdown";
 import { type PreparedBody, prepareSegments } from "@itoguchi/article/prepare";
 import { createHtmlRenderer } from "@yomilo/html";
 import { renderers } from "@itoguchi/article/render";
-import { YOMILO_VERSION } from "./yomilo-version";
+import { PREPARATION_VERSION } from "./preparation-version";
 import { type ArticleHost, createArticleYomilo } from "@itoguchi/article/yomilo";
 import * as db from "./db";
 import { log } from "./log";
@@ -64,7 +64,7 @@ function savingHost(env: PrepareEnv): ArticleHost {
 
 async function prepareBody(env: PrepareEnv, body: string): Promise<PreparedBody> {
   const { segments } = yomilo.check(body, { fix: "unsafe" });
-  return prepareSegments(yomilo, segments, savingHost(env), markdownToHtml, YOMILO_VERSION);
+  return prepareSegments(yomilo, segments, savingHost(env), markdownToHtml, PREPARATION_VERSION);
 }
 
 type Span = { start: { line: number }; end: { line: number } };
@@ -172,8 +172,8 @@ export async function preparePost(env: PrepareEnv, post: { thread_id: string; se
 }
 
 export async function prepareUnprepared(env: PrepareEnv): Promise<void> {
-  const stale = db.forgetPreparedExcept(env.DB, YOMILO_VERSION);
-  if (stale > 0) log.info({ posts: stale, version: YOMILO_VERSION }, "forgot preparations of another yomilo version");
+  const stale = db.forgetPreparedExcept(env.DB, PREPARATION_VERSION);
+  if (stale > 0) log.info({ posts: stale, version: PREPARATION_VERSION }, "forgot preparations of another version");
   const posts = db.unpreparedPosts(env.DB, OWNER);
   if (posts.length === 0) return;
   log.info({ posts: posts.length }, "preparing posts");
