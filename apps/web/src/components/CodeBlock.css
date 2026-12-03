@@ -250,14 +250,11 @@
   }
 
   .mermaid-diagram {
+    position: relative;
     display: flex;
     justify-content: center;
-    width: 100%;
-    padding: 1rem;
-    overflow-x: auto;
-    border: 0;
-    background: transparent;
-    color: inherit;
+    padding: 3.25rem 1rem 1rem;
+    cursor: zoom-in;
   }
 
   .mermaid-diagram svg {

@@ -32,6 +32,7 @@ function themeVariables(): Record<string, string> {
     secondaryColor: surface,
     tertiaryColor: background,
     lineColor: muted,
+    edgeLabelBackground: surface,
     textColor: text,
     actorBkg: surface,
     actorBorder: accent,
@@ -64,13 +65,18 @@ async function draw(wrapper: HTMLElement, source: string, zoom: (target: ZoomTar
   const mermaid = await load();
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables: themeVariables() });
   const { svg } = await mermaid.render(`mermaid-${++sequence}`, source);
-  const figure = document.createElement("button");
-  figure.type = "button";
+  const figure = document.createElement("div");
   figure.className = "mermaid-diagram";
-  figure.setAttribute("aria-label", "図を拡大して見る");
   figure.innerHTML = svg;
   const markup = figure.querySelector("svg");
   if (!markup) throw new Error("mermaid returned no svg");
+  const expand = document.createElement("button");
+  expand.type = "button";
+  expand.className = "figure-zoom pressable";
+  expand.setAttribute("aria-label", "拡大して見る");
+  expand.title = "拡大して見る";
+  expand.append(createIcon("zoom"));
+  figure.append(expand);
   figure.addEventListener("click", () => zoom({ kind: "svg", markup }));
   wrapper.querySelector(":scope > pre")?.before(figure);
   wrapper.querySelector(":scope > .code-block-header > .code-actions")?.prepend(toggleButton(wrapper));
