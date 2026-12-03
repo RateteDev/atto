@@ -462,7 +462,7 @@ export function createChatScreen(me: Me): ChatScreen {
     switchDraft(route);
     sidebar.setCurrentThread(route.view === "thread" ? route.id : null);
     screen.dataset.loading = String(route.view === "thread");
-    if (open) noteSeen(open.id, conversation.last());
+    if (open) noteSeen(open.id);
     if (route.view !== "thread") {
       open = null;
       conversation.clear();
@@ -494,6 +494,7 @@ export function createChatScreen(me: Me): ChatScreen {
       if (route.seq) settle({ view: "thread", id: route.id });
       toBottom.refresh();
       fillEdges();
+      if (open) markSeen(open);
       void catchUp().catch(showError);
     } catch (e) {
       if (ticket === loading) showError(e);
@@ -563,6 +564,7 @@ export function createChatScreen(me: Me): ChatScreen {
     if (arrival && !stick) toBottom.notify();
     toBottom.refresh();
     if (page.posts.some((p) => p.author !== me.id && mentions(p.body, me.id))) haptic("tick");
+    markSeen(target);
     await refreshReads(target);
   }
 
@@ -624,9 +626,19 @@ export function createChatScreen(me: Me): ChatScreen {
 
   /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
   let refreshTimer: number | undefined;
-  function noteSeen(id: string, seq: number): void {
+  function markSeen(target: Open): void {
+    if (document.visibilityState !== "visible") return;
+    noteSeen(target.id);
+    postJson(`/api/threads/${target.id}/seen`, {}).catch((e) => console.warn("marking seen failed", e));
+  }
+  const markSeenOnReturn = () => {
+    if (open && view === "thread") markSeen(open);
+  };
+  document.addEventListener("visibilitychange", markSeenOnReturn);
+
+  function noteSeen(id: string): void {
     const summary = summaries.find((t) => t.id === id);
-    if (summary && seq > (summary.seen_seq ?? 0)) summary.seen_seq = seq;
+    if (summary) summary.seen_seq = summary.last_seq;
   }
 
   async function refreshThreads(): Promise<void> {
@@ -760,6 +772,7 @@ export function createChatScreen(me: Me): ChatScreen {
       stopSync();
       banner.hide();
       document.removeEventListener("visibilitychange", clearTabMark);
+      document.removeEventListener("visibilitychange", markSeenOnReturn);
       document.title = tabTitle;
       removePage(false);
       window.clearTimeout(refreshTimer);

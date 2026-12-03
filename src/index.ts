@@ -201,8 +201,6 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     if (!thread) return bad(404, "no such thread");
     if (parts.length === 2 && m === "GET") {
       const page = db.readPage(env.DB, thread.id, cursorOf(url.searchParams.get("before"), url.searchParams.get("after")));
-      const last = page.posts.at(-1);
-      if (session.kind === "owner" && last) db.markSeen(env.DB, thread.id, last.seq);
       return Response.json({ thread, ...page, posts: await withPrepared(env, page.posts) });
     }
     if (parts.length === 2 && m === "PATCH") {
@@ -216,6 +214,11 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       if (session.kind !== "owner") return bad(403, "only the owner deletes a thread");
       db.deleteThread(env.DB, thread.id);
       env.HUB.publish({ type: "deleted", id: thread.id });
+      return Response.json({ ok: true });
+    }
+    if (parts[2] === "seen" && m === "POST") {
+      if (session.kind !== "owner") return bad(403, "only the owner marks a thread as seen");
+      db.markSeen(env.DB, thread.id);
       return Response.json({ ok: true });
     }
     if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id, positionOf("from", url.searchParams.get("from"))));

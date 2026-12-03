@@ -1,7 +1,7 @@
 import { call } from "../client/api";
 import { play } from "../client/motion";
 import { isFiltering, matchesFilter, PERIOD_LABEL, type ThreadFilter } from "../client/filter";
-import { byUpdated, hitRowDataOf, isUnread, markOf, rowDataOf, STATE_LABEL } from "../client/overview";
+import { byUpdated, hitRowDataOf, isUnread, rowDataOf, STATE_LABEL } from "../client/overview";
 import { displayName } from "../client/profiles";
 import { tagView } from "../client/tags";
 import type { Post, ThreadState, ThreadSummary } from "../client/types";
@@ -95,12 +95,16 @@ export function createThreadListPage(me: string, callbacks: {
     const rowOf = (t: ThreadSummary) => {
       const hit = hits?.get(t.id);
       const data = hit ? hitRowDataOf(t, hit, query) : rowDataOf(t);
-      return createThreadRow(data, { mark: state === "open" ? markOf(t, me) : null, onSelect: () => callbacks.onOpenThread(t.id, hit?.seq) });
+      return createThreadRow(data, { mark: null, onSelect: () => callbacks.onOpenThread(t.id, hit?.seq) });
     };
     const split = state === "open" && !hits;
     group.setRows(split ? [] : rows.map(rowOf));
-    unreadGroup.setRows(split ? rows.filter((t) => isUnread(t, me)).map(rowOf) : []);
-    readGroup.setRows(split ? rows.filter((t) => !isUnread(t, me)).map(rowOf) : []);
+    const unread = split ? rows.filter((t) => isUnread(t, me)) : [];
+    const read = split ? rows.filter((t) => !isUnread(t, me)) : [];
+    unreadGroup.setRows(unread.map(rowOf));
+    readGroup.setRows(read.map(rowOf));
+    unreadGroup.element.hidden = unread.length === 0;
+    readGroup.element.hidden = read.length === 0;
     const narrowed = hits !== null || isFiltering(filter);
     group.setNote(rows.length > 0 ? "" : narrowed ? `当てはまる${STATE_LABEL[state]}のスレッドはありません。` : `${STATE_LABEL[state]}のスレッドはありません。`);
   }

@@ -76,8 +76,10 @@ export function deleteThread(db: Database, id: string): void {
   })();
 }
 
-export function markSeen(db: Database, threadId: string, seq: number): void {
-  db.query("INSERT INTO thread_seen (thread_id, seq) VALUES (?1, ?2) ON CONFLICT (thread_id) DO UPDATE SET seq = max(seq, ?2)").run(threadId, seq);
+export function markSeen(db: Database, threadId: string): void {
+  db.query(
+    "INSERT INTO thread_seen (thread_id, seq) SELECT ?1, max(seq) FROM posts WHERE thread_id = ?1 GROUP BY thread_id ON CONFLICT (thread_id) DO UPDATE SET seq = excluded.seq",
+  ).run(threadId);
 }
 
 export function setThreadTitle(db: Database, id: string, title: string | null): void {
