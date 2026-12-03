@@ -28,6 +28,7 @@ import heart from "../assets/icons/heart.svg" with { type: "text" };
 import hourglass from "../assets/icons/hourglass.svg" with { type: "text" };
 import infoCircle from "../assets/icons/info-circle.svg" with { type: "text" };
 import key from "../assets/icons/key.svg" with { type: "text" };
+import link from "../assets/icons/link.svg" with { type: "text" };
 import list from "../assets/icons/list.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
@@ -95,6 +96,7 @@ const sources = {
   warning: alertTriangle,
   caution: alertOctagon,
   zoom: arrowsMaximize,
+  link,
   like: heart,
   reply: messageCircle,
   play: playerPlay,

@@ -4,6 +4,7 @@ import { play } from "../client/motion";
 import { copyWithFeedback } from "../article/clipboard";
 import { renderAgentBody, renderHumanBody } from "../client/posts";
 import { createAvatar, displayName, isHuman, mentionedAgents } from "../client/profiles";
+import { pathOf } from "../client/router";
 import type { Post } from "../client/types";
 import { createPostReaders, createReadersSheet, placeReaders, type Reader } from "./PostReaders";
 import { createIcon } from "./Icon";
@@ -55,6 +56,8 @@ export type PostEditing = {
  * 投稿の下には操作を置く。エージェントの投稿は本文をコピーできる。所有者の投稿は誰も読んでいない間だけ直せ、読まれたあとは読んだ相手の顔を出す。
  * leadは投稿の並びの前に置く要素で、スレッドのタグのように投稿と一緒にスクロールさせたいものを渡す。
  */
+const linkOf = (post: Post) => location.origin + location.pathname + pathOf({ view: "thread", id: post.thread_id, seq: post.seq });
+
 export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTMLElement, editing?: PostEditing): Conversation {
   const scroller = document.createElement("div");
   scroller.className = "conversation";
@@ -131,7 +134,9 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     if (!human) {
       const copy = createIconButton("copy", "本文をコピー", "post-action");
       copy.addEventListener("click", () => void copyWithFeedback(p.body, copy));
-      foot.append(copy);
+      const share = createIconButton("link", "この投稿へのリンクをコピー", "post-action");
+      share.addEventListener("click", () => void copyWithFeedback(linkOf(p), share));
+      foot.append(copy, share);
       shown.set(p.seq, { author: p.author, at: p.created_at, sync: () => {} });
       return post;
     }
