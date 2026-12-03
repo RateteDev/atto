@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import { renderMarkdownBody, renderPreparedBody } from "../article/body";
+import { enhanceMermaid } from "../article/mermaid";
 import type { ZoomTarget } from "../article/figures";
 import { embedMarkdown } from "@itoguchi/article/markdown";
 import { createAttachmentPreview } from "../components/AttachmentPreview";
@@ -194,6 +195,7 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
     div = asMarkdown();
   }
   div.classList.add("post-body");
+  enhanceMermaid(div, zoom);
   // 本文に置ける入力欄は、Markdownのチェック付きの箇条書きだけである。サニタイズで type が外れて文字の欄になるので、押せないチェックに戻す。
   for (const input of div.querySelectorAll("input")) {
     input.type = "checkbox";

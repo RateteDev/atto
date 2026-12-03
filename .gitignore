@@ -1,7 +1,7 @@
 node_modules
 dist/
-apps/web/public/main.js
-apps/web/public/main.css
+apps/web/public/*
+!apps/web/public/index.html
 AGENTS.md.local
 apps/android/.gradle/
 apps/android/build/

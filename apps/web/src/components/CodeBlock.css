@@ -230,3 +230,50 @@
     background: var(--color-context-active);
   }
 }
+
+@layer structure {
+  .code-view {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+  }
+
+  .code-view svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .mermaid-diagram {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 1rem;
+    overflow-x: auto;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  .mermaid-diagram svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .code-block-wrapper[data-view="diagram"] > :is(pre, .code-fold-toggle),
+  .code-block-wrapper[data-view="diagram"] .code-wrap,
+  .code-block-wrapper[data-view="code"] > .mermaid-diagram {
+    display: none;
+  }
+}
+
+@layer design {
+  .code-view {
+    border-radius: min(8px, var(--radius-detail));
+  }
+}
