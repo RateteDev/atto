@@ -109,6 +109,9 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     },
     true,
   );
+  new ResizeObserver(() => {
+    if (anchor) alignTop(anchor);
+  }).observe(list);
 
   function renderPost(initial: Post): HTMLElement {
     let p = initial;
@@ -241,9 +244,9 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;
       stick = !target;
-      anchor = null;
+      anchor = target;
       if (target) {
-        target.scrollIntoView({ block: "center" });
+        alignTop(target);
         // 飛んできた先の投稿を一度照らし、どれが当たった投稿かを示す。
         play(target, "flash");
       }
