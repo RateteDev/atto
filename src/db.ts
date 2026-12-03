@@ -184,6 +184,14 @@ export function savePrepared(db: Database, threadId: string, seq: number, prepar
   db.query(`UPDATE prepared_posts SET prepared = ? WHERE post_id = ${POST_ID}`).run(prepared, threadId, seq);
 }
 
+export function unpreparedPosts(db: Database, owner: string): { thread_id: string; seq: number; author: string; body: string }[] {
+  return db
+    .query<{ thread_id: string; seq: number; author: string; body: string }, [string]>(
+      "SELECT p.thread_id, p.seq, p.author, p.body FROM posts p LEFT JOIN prepared_posts d ON d.post_id = p.id WHERE d.post_id IS NULL AND p.author != ? ORDER BY p.id DESC",
+    )
+    .all(owner);
+}
+
 /** 投稿ごとの描画準備。試していない投稿は含まず、試して失敗した投稿は null になる。 */
 export function readPrepared(db: Database, threadId: string, seqs: number[]): Map<number, string | null> {
   if (seqs.length === 0) return new Map();

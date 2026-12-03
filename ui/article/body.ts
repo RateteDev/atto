@@ -1,11 +1,11 @@
 // 描画準備した本文をHTMLにして、Meplyと同じ部品で整える。流れはMeplyの ArticleBody と同じにしている。
-import { renderArticleBody } from "@yomilo/html/engine";
 import type { PreparedBody } from "./prepare";
 import { enhanceCode, enhancePlainCodeBlocks } from "./code";
 import { enhanceDecorations } from "./decorations";
 import { enhanceFigures, type ZoomTarget } from "./figures";
 import { enhanceFolds } from "./folds";
 import { replaceRejected } from "./rejected";
+import { renderArticle } from "./yomilo";
 import "../components/MarkdownContent.css";
 import "../components/CodeBlock.css";
 import "../components/Callout.css";
@@ -111,7 +111,7 @@ function enhanceBlocks(root: HTMLElement): void {
 export function renderPreparedBody(prepared: PreparedBody, zoom: (target: ZoomTarget) => void): HTMLElement {
   const content = document.createElement("div");
   content.className = "markdown-content";
-  const { title, html } = renderArticleBody(prepared.segments);
+  const { title, html } = renderArticle(prepared.segments);
   const body = document.createElement("div");
   body.className = "article-body";
   body.innerHTML = html;
