@@ -462,6 +462,7 @@ export function createChatScreen(me: Me): ChatScreen {
     switchDraft(route);
     sidebar.setCurrentThread(route.view === "thread" ? route.id : null);
     screen.dataset.loading = String(route.view === "thread");
+    if (open) noteSeen(open.id, conversation.last());
     if (route.view !== "thread") {
       open = null;
       conversation.clear();
@@ -623,6 +624,11 @@ export function createChatScreen(me: Me): ChatScreen {
 
   /** サイドバーと検索のスレッドの一覧。投稿や状態の変化が続けて届いても、まとめて1回読み直す。 */
   let refreshTimer: number | undefined;
+  function noteSeen(id: string, seq: number): void {
+    const summary = summaries.find((t) => t.id === id);
+    if (summary && seq > (summary.seen_seq ?? 0)) summary.seen_seq = seq;
+  }
+
   async function refreshThreads(): Promise<void> {
     summaries = await call<ThreadSummary[]>("/api/threads?state=all");
     if (summaries.some((t) => t.last_author !== null && !knowsProfile(t.last_author))) await loadProfiles();

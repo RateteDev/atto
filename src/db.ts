@@ -5,7 +5,7 @@ import { type Cursor, PAGE_SIZE, type PageEnds } from "../shared/paging";
 export type Thread = { id: string; state: "open" | "archived"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
 export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };
 export type Participant = { id: string; kind: "owner" | "agent"; name: string; icon_sha256: string | null; time_zone: string | null; preferences: string };
-export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; last_at: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
+export type ThreadSummary = Thread & { first_body: string | null; last_seq: number | null; seen_seq: number | null; last_at: number | null; last_author: string | null; last_body: string | null; post_count: number; authors: string[] };
 export type Attachment = { id: string; uploader: string; name: string; mime: string; size: number | null; created_at: number };
 export type Page = PageEnds & { posts: Post[] };
 
@@ -39,6 +39,7 @@ export function listThreads(db: Database, state: "open" | "archived" | "all"): T
     .query<Stored<ThreadSummary, "tags" | "authors">, string[]>(
       `SELECT t.*, ${FIRST_BODY} AS first_body, p.seq AS last_seq, p.created_at AS last_at, p.author AS last_author, substr(p.body, 1, 1000) AS last_body,
        (SELECT count(*) FROM posts WHERE thread_id = t.id) AS post_count,
+       (SELECT seq FROM thread_seen WHERE thread_id = t.id) AS seen_seq,
        (SELECT json_group_array(DISTINCT a.author) FROM posts a WHERE a.thread_id = t.id) AS authors
      FROM threads t LEFT JOIN posts p ON p.thread_id = t.id AND p.seq = (SELECT max(l.seq) FROM posts l WHERE l.thread_id = t.id)
      ${where} ORDER BY t.updated_at DESC LIMIT 200`,
@@ -70,8 +71,13 @@ export function deleteThread(db: Database, id: string): void {
     db.query(`DELETE FROM prepared_posts WHERE post_id IN (${posts})`).run(id);
     db.query("DELETE FROM posts WHERE thread_id = ?").run(id);
     db.query("DELETE FROM waits WHERE thread_id = ?").run(id);
+    db.query("DELETE FROM thread_seen WHERE thread_id = ?").run(id);
     db.query("DELETE FROM threads WHERE id = ?").run(id);
   })();
+}
+
+export function markSeen(db: Database, threadId: string, seq: number): void {
+  db.query("INSERT INTO thread_seen (thread_id, seq) VALUES (?1, ?2) ON CONFLICT (thread_id) DO UPDATE SET seq = max(seq, ?2)").run(threadId, seq);
 }
 
 export function setThreadTitle(db: Database, id: string, title: string | null): void {

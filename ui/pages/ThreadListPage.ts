@@ -1,7 +1,7 @@
 import { call } from "../client/api";
 import { play } from "../client/motion";
 import { isFiltering, matchesFilter, PERIOD_LABEL, type ThreadFilter } from "../client/filter";
-import { byUpdated, hitRowDataOf, markOf, rowDataOf, STATE_LABEL } from "../client/overview";
+import { byUpdated, hitRowDataOf, isUnread, markOf, rowDataOf, STATE_LABEL } from "../client/overview";
 import { displayName } from "../client/profiles";
 import { tagView } from "../client/tags";
 import type { Post, ThreadState, ThreadSummary } from "../client/types";
@@ -37,6 +37,8 @@ export function createThreadListPage(me: string, callbacks: {
   page.className = "thread-list";
   const tabs = createSegmentedControl("スレッドの状態", ["open", "archived"] as const, callbacks.onSelectState);
   const group = createSettingsGroup({});
+  const unreadGroup = createSettingsGroup({ title: "未読" });
+  const readGroup = createSettingsGroup({ title: "既読" });
   const create = createIconButton("plus", "新しいスレッドを立てる", "thread-list-new");
   create.addEventListener("click", callbacks.onNewThread);
   const chips = document.createElement("div");
@@ -47,7 +49,7 @@ export function createThreadListPage(me: string, callbacks: {
   // 押下で欄のフォーカスが外れてキーボードが閉じ、画面の高さが変わってclickが届かないことがあるので、フォーカスを動かさない。
   filterButton.addEventListener("pointerdown", (event) => event.preventDefault());
   const search = createSearchField({ placeholder: "スレッドを検索", onInput: onQuery, trailing: filterButton });
-  page.append(tabs.element, search.element, chips, group.element, create);
+  page.append(tabs.element, search.element, chips, group.element, unreadGroup.element, readGroup.element, create);
 
   let shown: { threads: readonly ThreadSummary[]; state: ThreadState; filter: ThreadFilter } | null = null;
   let drawnState: ThreadState | null = null;
@@ -90,13 +92,15 @@ export function createThreadListPage(me: string, callbacks: {
       const found = hits;
       rows.sort((a, b) => found.get(b.id)!.created_at - found.get(a.id)!.created_at);
     } else rows.sort(byUpdated);
-    group.setRows(
-      rows.map((t) => {
-        const hit = hits?.get(t.id);
-        const data = hit ? hitRowDataOf(t, hit, query) : rowDataOf(t);
-        return createThreadRow(data, { mark: state === "open" ? markOf(t, me) : null, onSelect: () => callbacks.onOpenThread(t.id, hit?.seq) });
-      }),
-    );
+    const rowOf = (t: ThreadSummary) => {
+      const hit = hits?.get(t.id);
+      const data = hit ? hitRowDataOf(t, hit, query) : rowDataOf(t);
+      return createThreadRow(data, { mark: state === "open" ? markOf(t, me) : null, onSelect: () => callbacks.onOpenThread(t.id, hit?.seq) });
+    };
+    const split = state === "open" && !hits;
+    group.setRows(split ? [] : rows.map(rowOf));
+    unreadGroup.setRows(split ? rows.filter((t) => isUnread(t, me)).map(rowOf) : []);
+    readGroup.setRows(split ? rows.filter((t) => !isUnread(t, me)).map(rowOf) : []);
     const narrowed = hits !== null || isFiltering(filter);
     group.setNote(rows.length > 0 ? "" : narrowed ? `当てはまる${STATE_LABEL[state]}のスレッドはありません。` : `${STATE_LABEL[state]}のスレッドはありません。`);
   }

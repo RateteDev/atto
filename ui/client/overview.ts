@@ -75,6 +75,9 @@ export const awaitsReply = (thread: ThreadSummary, me: string) =>
 export const markOf = (thread: ThreadSummary, me: string): ThreadRowMark | null =>
   thread.state === "archived" ? "archived" : awaitsReply(thread, me) ? "waiting" : null;
 
+export const isUnread = (thread: ThreadSummary, me: string) =>
+  thread.last_seq !== null && thread.last_author !== me && thread.last_seq > (thread.seen_seq ?? 0);
+
 export const byUpdated = (a: ThreadSummary, b: ThreadSummary) => b.updated_at - a.updated_at;
 
 export const RECENT_THREADS = 5;

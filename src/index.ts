@@ -201,6 +201,8 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     if (!thread) return bad(404, "no such thread");
     if (parts.length === 2 && m === "GET") {
       const page = db.readPage(env.DB, thread.id, cursorOf(url.searchParams.get("before"), url.searchParams.get("after")));
+      const last = page.posts.at(-1);
+      if (session.kind === "owner" && last) db.markSeen(env.DB, thread.id, last.seq);
       return Response.json({ thread, ...page, posts: await withPrepared(env, page.posts) });
     }
     if (parts.length === 2 && m === "PATCH") {
