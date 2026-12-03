@@ -2,7 +2,8 @@
 import type { Database } from "bun:sqlite";
 import { type Segment, spanText } from "@yomilo/core";
 import type { MediaDelivery } from "@yomilo/directives/media";
-import { interpretPageTitle, type PageFetch } from "@yomilo/directives/url-card";
+import type { PageFetch } from "@yomilo/directives/url-card";
+import { interpretPageTitle } from "@yomilo/directives/url-card/fetch";
 import { scanMentions } from "@itoguchi/shared/mentions";
 import { markdownToHtml } from "@itoguchi/article/markdown";
 import { type PreparedBody, prepareSegments } from "@itoguchi/article/prepare";

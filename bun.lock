@@ -54,10 +54,10 @@
     },
   },
   "catalog": {
-    "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-core-0.4.0.tgz",
-    "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-directives-0.4.0.tgz",
-    "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-html-0.4.0.tgz",
-    "@yomilo/rules": "https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-rules-0.4.0.tgz",
+    "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-core-0.5.0.tgz",
+    "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-directives-0.5.0.tgz",
+    "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-html-0.5.0.tgz",
+    "@yomilo/rules": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-rules-0.5.0.tgz",
     "marked": "16.4.1",
   },
   "packages": {
@@ -187,13 +187,13 @@
 
     "@upsetjs/venn.js": ["@upsetjs/venn.js@2.0.0", "", { "optionalDependencies": { "d3-selection": "^3.0.0", "d3-transition": "^3.0.1" } }, "sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw=="],
 
-    "@yomilo/core": ["@yomilo/core@https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-core-0.4.0.tgz", { "dependencies": { "mdast-util-from-markdown": "2.0.2", "mdast-util-frontmatter": "2.0.1", "mdast-util-gfm": "3.1.0", "micromark-extension-frontmatter": "2.0.0", "micromark-extension-gfm": "3.0.0", "shiki": "3.13.0" } }, "sha512-wBk06ALx1ZGw94LuylZhZQpfMPo6S9HXIhfdOH/+puNU9uGHRaqhNOMI/skjw+7SH9nWLUY30hheVTB7+dSu9A=="],
+    "@yomilo/core": ["@yomilo/core@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-core-0.5.0.tgz", { "dependencies": { "mdast-util-from-markdown": "2.0.2", "mdast-util-frontmatter": "2.0.1", "mdast-util-gfm": "3.1.0", "micromark-extension-frontmatter": "2.0.0", "micromark-extension-gfm": "3.0.0", "shiki": "3.13.0" } }, "sha512-2tX0domR1S/JEsvdwU/m4RRer2p6NAl6QlnUnF4TEpom44sWE8jNkqqMGsY5tVPPCYA93i/XL8CwuniUvNh0eg=="],
 
-    "@yomilo/directives": ["@yomilo/directives@https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-directives-0.4.0.tgz", { "dependencies": { "saxes": "6.0.0" }, "peerDependencies": { "@yomilo/core": "0.4.0" } }, "sha512-7wco8du7dhWzjlGuJ7OEqpen9uKoj8V3nqR2gX1QyNW39t2wVh7sdZItBpLWMx2S2krdMCqa+MWpcDNFE4ke2w=="],
+    "@yomilo/directives": ["@yomilo/directives@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-directives-0.5.0.tgz", { "dependencies": { "saxes": "6.0.0" }, "peerDependencies": { "@yomilo/core": "0.5.0" } }, "sha512-N2+YokluHMBtxHEYtPq1TUwwcOyPyWjn2lq3y13JQ+87cD98Y/JA6vK8A8XwyQIUo97VuDDlCGHt+UUNX+ApLg=="],
 
-    "@yomilo/html": ["@yomilo/html@https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-html-0.4.0.tgz", { "dependencies": { "@types/hast": "^3.0.5", "budoux": "^0.9.0", "hast-util-from-html-isomorphic": "^2.0.0", "hast-util-to-html": "^9.0.5", "yaml": "^2.9.0" }, "peerDependencies": { "@yomilo/core": "0.4.0", "@yomilo/directives": "0.4.0" } }, "sha512-K06HVCA75NXkfO5S0ugmB7dBZOD/VmsQnMXwxZIedeyrJwk49vVDS9PpXyFvmXpdF8VEzMTY0UvBHBRkJc95Ww=="],
+    "@yomilo/html": ["@yomilo/html@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-html-0.5.0.tgz", { "dependencies": { "@types/hast": "^3.0.5", "budoux": "^0.9.0", "hast-util-from-html-isomorphic": "^2.0.0", "hast-util-to-html": "^9.0.5" }, "peerDependencies": { "@yomilo/core": "0.5.0", "@yomilo/directives": "0.5.0" } }, "sha512-AgGj9+ZtFhnTVIZ4fQkov56PEHe5A7tUcDN/wH/t7vlJ14LvJ2PZAj22e656hkiyd/5ZgjMqdAIGT1ZiNJC1Tw=="],
 
-    "@yomilo/rules": ["@yomilo/rules@https://github.com/RateteDev/yomilo/releases/download/v0.4.0/yomilo-rules-0.4.0.tgz", { "dependencies": { "hast-util-from-html-isomorphic": "^2.0.0" }, "peerDependencies": { "@yomilo/core": "0.4.0" } }, "sha512-YhhPL8QVLdXMbSXHgC4txdQj/PqR9FpCcyMFBpxrNY8lGgclFjun97+MtBxFX/82xB6G16OYaeq0gmny4OntCQ=="],
+    "@yomilo/rules": ["@yomilo/rules@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-rules-0.5.0.tgz", { "dependencies": { "hast-util-from-html-isomorphic": "^2.0.0" }, "peerDependencies": { "@yomilo/core": "0.5.0" } }, "sha512-goud+LIr2428J6QB+xzwyJquiybLftEojRAzCle6oa/B57InYtQn8eBVr405TVGSdh6v6wvSlWeabQdjozhqwQ=="],
 
     "atomic-sleep": ["atomic-sleep@1.0.0", "", {}, "sha512-kNOjDqAh7px0XWNI+4QbzoiR/nTkHAWNud2uvnJquD1/x5a7EQZMJT0AczqK0Qn67oY/TTQ1LbUKajZpp3I9tQ=="],
 
@@ -566,8 +566,6 @@
     "web-namespaces": ["web-namespaces@2.0.1", "", {}, "sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ=="],
 
     "xmlchars": ["xmlchars@2.2.0", "", {}, "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw=="],
-
-    "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
