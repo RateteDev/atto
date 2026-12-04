@@ -14,11 +14,9 @@ const SWIPE_SLOP = 10;
 const FLING_VELOCITY = 0.15;
 /** 開閉のアニメーションがtransitionendを出さなかったときに、閉じ終えたとみなすまでの時間。 */
 const CLOSE_FALLBACK_MILLISECONDS = 400;
-const DOCK_MEDIA = "(min-width: 86rem)";
 
 export type Sidebar = {
   element: HTMLDialogElement;
-  dock: HTMLElement;
   open: () => void;
   close: () => void;
   isOpen: () => boolean;
@@ -123,20 +121,7 @@ export function createSidebar(callbacks: {
   scroll.append(places, recent);
   drawer.append(header, scroll);
   dialog.append(scrim, drawer);
-  const dock = document.createElement("aside");
-  dock.className = "sidebar-dock";
-  dock.setAttribute("aria-label", "サイドバー");
-  const wide = matchMedia(DOCK_MEDIA);
-  const docked = () => wide.matches;
-  function dockIfWide(): void {
-    if (docked()) {
-      finishClose();
-      dock.append(drawer);
-    } else {
-      dialog.append(drawer);
-    }
-    dock.hidden = !docked();
-  }
+  const docked = () => !dialog.open && dialog.checkVisibility();
 
   /** 開いている割合。0で閉じ、1で開く。 */
   function setProgress(progress: number, dragging: boolean): void {
@@ -180,8 +165,6 @@ export function createSidebar(callbacks: {
     close();
   });
   dialog.addEventListener("close", callbacks.onVisibilityChange);
-  dockIfWide();
-  wide.addEventListener("change", dockIfWide);
 
   function bindSwipe(surface: HTMLElement, canOpen: () => boolean): void {
     let swipe: {
@@ -319,7 +302,6 @@ export function createSidebar(callbacks: {
 
   return {
     element: dialog,
-    dock,
     open,
     close,
     isOpen: () => dialog.open,

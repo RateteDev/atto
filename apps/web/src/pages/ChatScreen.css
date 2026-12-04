@@ -184,12 +184,20 @@
 }
 
 @layer structure {
-  .chat-screen:has(> .sidebar-dock:not([hidden])) {
+  @media (min-width: 86rem) {
+    .sidebar-dialog:not([open]) {
+      display: block;
+      inset: 0 auto 0 var(--inset-left);
+      z-index: 1;
+      width: 18rem;
+      height: auto;
+    }
+
     .chat-header-menu {
       visibility: hidden;
     }
 
-    .arrival-banner {
+    .chat-screen .arrival-banner {
       top: calc(var(--inset-top) + 4.25rem);
       right: calc(var(--inset-right) + 1rem);
       left: auto;
@@ -200,7 +208,9 @@
 }
 
 @layer design {
-  .chat-screen:has(> .sidebar-dock:not([hidden])) .arrival-banner:not([data-visible="true"]) {
-    translate: 0 calc(-100% - 5.25rem - var(--inset-top));
+  @media (min-width: 86rem) {
+    .chat-screen .arrival-banner:not([data-visible="true"]) {
+      translate: 0 calc(-100% - 5.25rem - var(--inset-top));
+    }
   }
 }
