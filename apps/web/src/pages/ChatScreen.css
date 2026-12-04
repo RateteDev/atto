@@ -182,3 +182,43 @@
     animation: fade-in var(--motion-slow) ease-out backwards;
   }
 }
+
+@layer structure {
+  @media (min-width: 70rem) {
+    .chat-screen {
+      padding-left: calc(var(--inset-left) + 18rem);
+    }
+
+    .sidebar-dialog:not([open]) {
+      display: block;
+      inset: 0 auto 0 var(--inset-left);
+      z-index: 1;
+      width: 18rem;
+      height: auto;
+    }
+
+    .chat-header-menu {
+      visibility: hidden;
+    }
+
+    .chat-screen .thread-list-new {
+      right: calc((100% - 18rem - var(--inset-left)) / 2 - 24rem);
+    }
+
+    .chat-screen .arrival-banner {
+      top: calc(var(--inset-top) + 4.25rem);
+      right: calc(var(--inset-right) + 1rem);
+      left: auto;
+      width: 24rem;
+      translate: 0 0;
+    }
+  }
+}
+
+@layer design {
+  @media (min-width: 70rem) {
+    .chat-screen .arrival-banner:not([data-visible="true"]) {
+      translate: 0 calc(-100% - 5.25rem - var(--inset-top));
+    }
+  }
+}

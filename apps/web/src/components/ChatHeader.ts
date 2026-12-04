@@ -22,6 +22,7 @@ export function createChatHeader(options: {
   const header = document.createElement("header");
   header.className = "chat-header";
   const menu = createIconButton("menu", "サイドバーを開く", "header-button");
+  menu.classList.add("chat-header-menu");
   menu.setAttribute("aria-haspopup", "dialog");
   menu.addEventListener("click", options.onOpenSidebar);
 

@@ -38,6 +38,14 @@
     background: var(--color-sidebar);
   }
 
+  .sidebar-dialog:not([open]) .sidebar-scrim {
+    display: none;
+  }
+
+  .sidebar-dialog:not([open]) .sidebar-drawer {
+    width: 100%;
+  }
+
   .sidebar-header {
     display: flex;
     align-items: center;
@@ -105,6 +113,11 @@
   .sidebar-drawer {
     transform: translateX(calc((var(--sidebar-progress, 1) - 1) * 100%));
     transition: transform 250ms var(--ease-out);
+  }
+
+  .sidebar-dialog:not([open]) .sidebar-drawer {
+    transform: none;
+    transition: none;
   }
 
   .sidebar-dialog[data-dragging="true"] :is(.sidebar-scrim, .sidebar-drawer) {

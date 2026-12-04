@@ -121,6 +121,7 @@ export function createSidebar(callbacks: {
   scroll.append(places, recent);
   drawer.append(header, scroll);
   dialog.append(scrim, drawer);
+  const docked = () => !dialog.open && dialog.checkVisibility();
 
   /** 開いている割合。0で閉じ、1で開く。 */
   function setProgress(progress: number, dragging: boolean): void {
@@ -136,6 +137,7 @@ export function createSidebar(callbacks: {
   }
 
   function open(): void {
+    if (docked()) return;
     clearTimeout(closing);
     closing = undefined;
     if (!dialog.open) {
@@ -179,7 +181,7 @@ export function createSidebar(callbacks: {
       const touch = event.touches[0];
       const target = event.target;
       if (!touch || event.touches.length !== 1) return;
-      if (!(target instanceof Element) || hasOpenSheet()) return;
+      if (!(target instanceof Element) || hasOpenSheet() || docked()) return;
       let from: 0 | 1;
       if (dialog.open) {
         if (closing !== undefined || !dialog.contains(target)) return;
