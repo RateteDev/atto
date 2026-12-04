@@ -38,6 +38,23 @@
     background: var(--color-sidebar);
   }
 
+  .sidebar-dock {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--inset-left);
+    z-index: 2;
+    width: 18rem;
+  }
+
+  .sidebar-dock[hidden] {
+    display: none;
+  }
+
+  .sidebar-dock > .sidebar-drawer {
+    width: 100%;
+  }
+
   .sidebar-header {
     display: flex;
     align-items: center;

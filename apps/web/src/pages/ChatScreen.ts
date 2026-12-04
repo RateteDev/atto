@@ -420,7 +420,7 @@ export function createChatScreen(me: Me): ChatScreen {
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
   const banner = createArrivalBanner(me.id);
-  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element, iconSheet.element, iconFile, banner.element);
+  screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.dock, sidebar.element, viewer.element, documentViewer.element, confirm.element, iconSheet.element, iconFile, banner.element);
 
   function showState(state: ThreadState): void {
     if (open) open.state = state;

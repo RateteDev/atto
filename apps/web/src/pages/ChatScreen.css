@@ -182,3 +182,25 @@
     animation: fade-in var(--motion-slow) ease-out backwards;
   }
 }
+
+@layer structure {
+  .chat-screen:has(> .sidebar-dock:not([hidden])) {
+    .chat-header-menu {
+      visibility: hidden;
+    }
+
+    .arrival-banner {
+      top: calc(var(--inset-top) + 4.25rem);
+      right: calc(var(--inset-right) + 1rem);
+      left: auto;
+      width: min(30rem, (100% - 48rem) / 2 - 2rem);
+      translate: 0 0;
+    }
+  }
+}
+
+@layer design {
+  .chat-screen:has(> .sidebar-dock:not([hidden])) .arrival-banner:not([data-visible="true"]) {
+    translate: 0 calc(-100% - 5.25rem - var(--inset-top));
+  }
+}

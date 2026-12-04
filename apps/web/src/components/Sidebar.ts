@@ -14,9 +14,11 @@ const SWIPE_SLOP = 10;
 const FLING_VELOCITY = 0.15;
 /** 開閉のアニメーションがtransitionendを出さなかったときに、閉じ終えたとみなすまでの時間。 */
 const CLOSE_FALLBACK_MILLISECONDS = 400;
+const DOCK_MEDIA = "(min-width: 86rem)";
 
 export type Sidebar = {
   element: HTMLDialogElement;
+  dock: HTMLElement;
   open: () => void;
   close: () => void;
   isOpen: () => boolean;
@@ -121,6 +123,20 @@ export function createSidebar(callbacks: {
   scroll.append(places, recent);
   drawer.append(header, scroll);
   dialog.append(scrim, drawer);
+  const dock = document.createElement("aside");
+  dock.className = "sidebar-dock";
+  dock.setAttribute("aria-label", "サイドバー");
+  const wide = matchMedia(DOCK_MEDIA);
+  const docked = () => wide.matches;
+  function dockIfWide(): void {
+    if (docked()) {
+      finishClose();
+      dock.append(drawer);
+    } else {
+      dialog.append(drawer);
+    }
+    dock.hidden = !docked();
+  }
 
   /** 開いている割合。0で閉じ、1で開く。 */
   function setProgress(progress: number, dragging: boolean): void {
@@ -136,6 +152,7 @@ export function createSidebar(callbacks: {
   }
 
   function open(): void {
+    if (docked()) return;
     clearTimeout(closing);
     closing = undefined;
     if (!dialog.open) {
@@ -163,6 +180,8 @@ export function createSidebar(callbacks: {
     close();
   });
   dialog.addEventListener("close", callbacks.onVisibilityChange);
+  dockIfWide();
+  wide.addEventListener("change", dockIfWide);
 
   function bindSwipe(surface: HTMLElement, canOpen: () => boolean): void {
     let swipe: {
@@ -179,7 +198,7 @@ export function createSidebar(callbacks: {
       const touch = event.touches[0];
       const target = event.target;
       if (!touch || event.touches.length !== 1) return;
-      if (!(target instanceof Element) || hasOpenSheet()) return;
+      if (!(target instanceof Element) || hasOpenSheet() || docked()) return;
       let from: 0 | 1;
       if (dialog.open) {
         if (closing !== undefined || !dialog.contains(target)) return;
@@ -300,6 +319,7 @@ export function createSidebar(callbacks: {
 
   return {
     element: dialog,
+    dock,
     open,
     close,
     isOpen: () => dialog.open,
