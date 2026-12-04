@@ -7,6 +7,7 @@ const ATTRIBUTES: Record<string, string> = {
   fillColor: "fill",
   strokeColor: "stroke",
   strokeWidth: "stroke-width",
+  strokeLineCap: "stroke-linecap",
   strokeLineJoin: "stroke-linejoin",
 };
 
