@@ -4,9 +4,9 @@
   "type": "module",
   "workspaces": {
     "packages": [
-      "apps/server",
-      "apps/web",
-      "apps/mcp",
+      "server",
+      "human/web",
+      "agents/*",
       "packages/*"
     ],
     "catalog": {

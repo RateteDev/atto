@@ -37,11 +37,11 @@ val firebase = run {
     )
 }
 
-// 画面の地の色。正本は画面の色の定義（apps/web/src/styles/tokens.css の --color-background）で、WebViewが描くまでの地とシステムバーに使う。
+// 画面の地の色。正本は画面の色の定義（human/web/src/styles/tokens.css の --color-background）で、WebViewが描くまでの地とシステムバーに使う。
 val backgroundColor = Regex("""--color-background:\s*(#[0-9a-fA-F]{6})\s*;""")
     .find(providers.fileContents(rootProject.layout.projectDirectory.file("../web/src/styles/tokens.css")).asText.get())
     ?.groupValues?.get(1)
-    ?: error("--color-background in apps/web/src/styles/tokens.css must be a #rrggbb color")
+    ?: error("--color-background in human/web/src/styles/tokens.css must be a #rrggbb color")
 
 android {
     namespace = "dev.ratete.atto"

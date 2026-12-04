@@ -9,7 +9,7 @@ export type Frame =
   | { type: "participants" };
 
 // 新しい出来事を、繋いでいる画面と待っているエージェントへ配るだけの部品。正本はSQLiteにある。
-// 画面はWebSocketで繋ぎ（サーバー apps/server/src/index.ts が handlers をそのまま Bun.serve に渡す）、待つ側は同じプロセスの中で subscribe する。
+// 画面はWebSocketで繋ぎ（サーバー server/src/index.ts が handlers をそのまま Bun.serve に渡す）、待つ側は同じプロセスの中で subscribe する。
 export class Hub {
   private readonly sockets = new Set<ServerWebSocket<unknown>>();
   private readonly listeners = new Set<(frame: Frame) => void>();
