@@ -283,6 +283,37 @@ export function createComposer(
     addFiles(Array.from(data.files));
   });
 
+  const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+  const accepting = () => composer.checkVisibility() && !sending && !input.readOnly;
+  let dragDepth = 0;
+  let focusedBeforeDrag = false;
+  addEventListener("dragenter", (event) => {
+    if (!carriesFiles(event) || !accepting()) return;
+    if (dragDepth === 0) {
+      focusedBeforeDrag = document.activeElement === input;
+      input.focus({ preventScroll: true });
+    }
+    dragDepth += 1;
+  });
+  addEventListener("dragleave", (event) => {
+    if (!carriesFiles(event) || dragDepth === 0) return;
+    dragDepth -= 1;
+    if (dragDepth === 0 && !focusedBeforeDrag) input.blur();
+  });
+  addEventListener("dragover", (event) => {
+    if (!carriesFiles(event) || !event.dataTransfer) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = accepting() ? "copy" : "none";
+  });
+  addEventListener("drop", (event) => {
+    if (!carriesFiles(event) || !event.dataTransfer) return;
+    event.preventDefault();
+    dragDepth = 0;
+    if (!accepting()) return;
+    addFiles(Array.from(event.dataTransfer.files));
+    input.focus({ preventScroll: true });
+  });
+
   const tools = document.createElement("div");
   tools.className = "composer-tools";
   const pickers = PICKERS.map((spec) => {
