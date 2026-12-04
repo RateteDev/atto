@@ -3,9 +3,9 @@
 // APIキーは認証だけを担い、エージェントが誰として書くかは、毎回のリクエストの名前の見出しで決まる。
 import type { Database } from "bun:sqlite";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { sha256 } from "@itoguchi/shared/access-key";
-import { OWNER_ALIAS } from "@itoguchi/shared/mentions";
-import { MAX_NAME_LENGTH, NAME_HEADER } from "@itoguchi/shared/profile";
+import { sha256 } from "@atto/shared/access-key";
+import { OWNER_ALIAS } from "@atto/shared/mentions";
+import { MAX_NAME_LENGTH, NAME_HEADER } from "@atto/shared/profile";
 import * as db from "./db";
 import type { Hub } from "./hub";
 import { HttpError } from "./http-error";
@@ -16,7 +16,7 @@ export type AuthEnv = { DB: Database; HUB: Hub; ACCESS_KEY_HASH: string };
 
 const DAY = 24 * 60 * 60 * 1000;
 export const STALE_AFTER_MS = 30 * DAY;
-const COOKIE = "itoguchi_session";
+const COOKIE = "atto_session";
 const OWNER = "owner";
 
 const newId = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 16)}`;

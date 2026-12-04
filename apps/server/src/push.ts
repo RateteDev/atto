@@ -4,8 +4,8 @@ import type { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import * as db from "./db";
 import { log } from "./log";
-import { mentionedIds, showOwnerAlias } from "@itoguchi/shared/mentions";
-import { firstLine } from "@itoguchi/shared/title";
+import { mentionedIds, showOwnerAlias } from "@atto/shared/mentions";
+import { firstLine } from "@atto/shared/title";
 
 export type ServiceAccount = { project_id: string; client_email: string; private_key: string; token_uri: string };
 export type PushEnv = { DB: Database; FCM: ServiceAccount | undefined };

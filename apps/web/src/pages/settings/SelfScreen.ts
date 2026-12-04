@@ -1,4 +1,4 @@
-import { MAX_NAME_LENGTH } from "@itoguchi/shared/profile";
+import { MAX_NAME_LENGTH } from "@atto/shared/profile";
 import { call } from "../../client/api";
 import { createAvatar } from "../../client/profiles";
 import type { Profile } from "../../client/types";

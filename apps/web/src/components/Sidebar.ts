@@ -80,7 +80,7 @@ export function createSidebar(callbacks: {
   header.className = "sidebar-header";
   const title = document.createElement("span");
   title.className = "sidebar-title";
-  title.textContent = "Itoguchi";
+  title.textContent = "atto";
   header.append(title);
   const places = document.createElement("nav");
   places.className = "sidebar-places";

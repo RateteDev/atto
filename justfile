@@ -14,10 +14,10 @@ setup:
 build-ui:
     bun apps/web/build.ts
 
-# サーバーを起こす。設定は環境変数 ITOGUCHI_ENV_FILE（既定は ~/.config/itoguchi/env）のファイルから読む。一覧は AGENTS.md にある
+# サーバーを起こす。設定は環境変数 ATTO_ENV_FILE（既定は ~/.config/atto/env）のファイルから読む。一覧は AGENTS.md にある
 [group('Server')]
 serve: build-ui
-    bun --env-file="${ITOGUCHI_ENV_FILE:-$HOME/.config/itoguchi/env}" apps/server/src/index.ts
+    bun --env-file="${ATTO_ENV_FILE:-$HOME/.config/atto/env}" apps/server/src/index.ts
 
 # 所有者のアクセスキーを作る。サーバーに渡すのはそのハッシュだけで、キーは1度しか表示しない
 [group('Server')]
@@ -31,14 +31,14 @@ typecheck:
 
 # ─── Agents ───
 
-# ローカルの受け口（MCP）を標準入出力で起こす。ITOGUCHI_URL・ITOGUCHI_API_KEY・ITOGUCHI_NAME・ITOGUCHI_ICON が要る（AGENTS.md）
+# ローカルの受け口（MCP）を標準入出力で起こす。ATTO_URL・ATTO_API_KEY・ATTO_NAME・ATTO_ICON が要る（AGENTS.md）
 [group('Agents')]
 mcp-local:
     bun apps/mcp/local.ts
 
 # ─── Android ───
 
-# Androidのアプリを作る。ITOGUCHI_URL・ITOGUCHI_ACCESS_KEY_FILE・ITOGUCHI_GOOGLE_SERVICES_JSON が要る（AGENTS.md）。APKはキーを含むので配らない
+# Androidのアプリを作る。ATTO_URL・ATTO_ACCESS_KEY_FILE・ATTO_GOOGLE_SERVICES_JSON が要る（AGENTS.md）。APKはキーを含むので配らない
 [group('Android')]
 android-build:
     gradle -p apps/android :app:assembleDebug

@@ -1,5 +1,5 @@
-import type { Cursor } from "@itoguchi/shared/paging";
-import { MAX_TITLE_LENGTH } from "@itoguchi/shared/title";
+import type { Cursor } from "@atto/shared/paging";
+import { MAX_TITLE_LENGTH } from "@atto/shared/title";
 import { copyWithFeedback } from "../article/clipboard";
 import { call, errorText, HttpError, postJson } from "../client/api";
 import { onFrame, onSync } from "../client/feed";
@@ -7,9 +7,9 @@ import { haptic } from "../client/haptics";
 import { leave, play } from "../client/motion";
 import { NO_FILTER, type ThreadFilter } from "../client/filter";
 import { iconOf, recentThreads } from "../client/overview";
-import { attachmentPath } from "@itoguchi/shared/attachments";
-import { MAX_ICON_BYTES } from "@itoguchi/shared/profile";
-import { characterProblem } from "@itoguchi/shared/thread-icon";
+import { attachmentPath } from "@atto/shared/attachments";
+import { MAX_ICON_BYTES } from "@atto/shared/profile";
+import { characterProblem } from "@atto/shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, plainText, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
 import { displayName, knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
@@ -67,7 +67,7 @@ export type ChatScreen = {
 export function createChatScreen(me: Me): ChatScreen {
   const screen = document.createElement("main");
   screen.className = "chat-screen";
-  screen.setAttribute("aria-label", "Itoguchi");
+  screen.setAttribute("aria-label", "atto");
 
   let summaries: ThreadSummary[] = [];
   /** 開いているスレッド。スレッドの画面のほかではnull。 */

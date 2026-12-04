@@ -1,13 +1,13 @@
 // サーバーの入口。1つのプロセスが、画面（public/）の配信、API、待つURLの口、配信のWebSocketをすべて受け持つ。
 import { join, normalize } from "node:path";
-import type { PreparedBody } from "@itoguchi/article/prepare";
-import { sameMentions } from "@itoguchi/shared/mentions";
-import type { Cursor } from "@itoguchi/shared/paging";
-import { isTimeZone } from "@itoguchi/shared/time";
-import { MAX_ICON_BYTES, MAX_PREFERENCES_LENGTH } from "@itoguchi/shared/profile";
-import { MAX_TITLE_LENGTH } from "@itoguchi/shared/title";
-import { MAX_TAG_LENGTH, MAX_TAGS } from "@itoguchi/shared/tags";
-import { characterProblem, iconAttachmentId } from "@itoguchi/shared/thread-icon";
+import type { PreparedBody } from "@atto/article/prepare";
+import { sameMentions } from "@atto/shared/mentions";
+import type { Cursor } from "@atto/shared/paging";
+import { isTimeZone } from "@atto/shared/time";
+import { MAX_ICON_BYTES, MAX_PREFERENCES_LENGTH } from "@atto/shared/profile";
+import { MAX_TITLE_LENGTH } from "@atto/shared/title";
+import { MAX_TAG_LENGTH, MAX_TAGS } from "@atto/shared/tags";
+import { characterProblem, iconAttachmentId } from "@atto/shared/thread-icon";
 import * as auth from "./auth";
 import * as db from "./db";
 import { type Env, loadEnv } from "./env";

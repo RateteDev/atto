@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
-import { type Callable, mentionedIds } from "@itoguchi/shared/mentions";
-import { type Cursor, PAGE_SIZE, type PageEnds } from "@itoguchi/shared/paging";
+import { type Callable, mentionedIds } from "@atto/shared/mentions";
+import { type Cursor, PAGE_SIZE, type PageEnds } from "@atto/shared/paging";
 
 export type Thread = { id: string; state: "open" | "archived"; tags: string[]; title: string | null; icon: string | null; created_by: string; created_at: number; updated_at: number };
 export type Post = { thread_id: string; seq: number; author: string; author_name?: string; author_kind?: Participant["kind"]; body: string; created_at: number };

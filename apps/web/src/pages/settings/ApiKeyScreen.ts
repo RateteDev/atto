@@ -1,4 +1,4 @@
-import { MAX_NAME_LENGTH } from "@itoguchi/shared/profile";
+import { MAX_NAME_LENGTH } from "@atto/shared/profile";
 import { call } from "../../client/api";
 import { copyWithFeedback } from "../../article/clipboard";
 import { createSettingsButton } from "../../components/SettingsButton";

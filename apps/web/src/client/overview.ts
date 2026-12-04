@@ -1,4 +1,4 @@
-import { firstCharacter } from "@itoguchi/shared/thread-icon";
+import { firstCharacter } from "@atto/shared/thread-icon";
 import { createThreadIcon } from "../components/ThreadIcon";
 import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
 import { plainText, titleOf } from "./posts";

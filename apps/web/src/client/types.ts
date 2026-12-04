@@ -1,5 +1,5 @@
-import type { PageEnds } from "@itoguchi/shared/paging";
-import type { PreparedBody } from "@itoguchi/article/prepare";
+import type { PageEnds } from "@atto/shared/paging";
+import type { PreparedBody } from "@atto/article/prepare";
 
 export type Post = { seq: number; thread_id: string; author: string; body: string; created_at: number; prepared?: PreparedBody | null };
 export type ThreadState = "open" | "archived";

@@ -1,4 +1,4 @@
-const bridge = (window as unknown as { ItoguchiApp?: { exit: () => void } }).ItoguchiApp;
+const bridge = (window as unknown as { AttoApp?: { exit: () => void } }).AttoApp;
 
 export const inAndroidApp = bridge !== undefined;
 

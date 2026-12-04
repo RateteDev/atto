@@ -1,4 +1,4 @@
-import { zonedParts } from "@itoguchi/shared/time";
+import { zonedParts } from "@atto/shared/time";
 
 let timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
