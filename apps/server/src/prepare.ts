@@ -4,13 +4,13 @@ import { type Segment, spanText } from "@yomilo/core";
 import type { MediaDelivery } from "@yomilo/directives/media";
 import type { PageFetch } from "@yomilo/directives/url-card";
 import { interpretPageTitle } from "@yomilo/directives/url-card/fetch";
-import { scanMentions } from "@itoguchi/shared/mentions";
-import { markdownToHtml } from "@itoguchi/article/markdown";
-import { type PreparedBody, prepareSegments } from "@itoguchi/article/prepare";
+import { scanMentions } from "@atto/shared/mentions";
+import { markdownToHtml } from "@atto/article/markdown";
+import { type PreparedBody, prepareSegments } from "@atto/article/prepare";
 import { createHtmlRenderer } from "@yomilo/html";
-import { renderers } from "@itoguchi/article/render";
+import { renderers } from "@atto/article/render";
 import { PREPARATION_VERSION } from "./preparation-version";
-import { type ArticleHost, createArticleYomilo } from "@itoguchi/article/yomilo";
+import { type ArticleHost, createArticleYomilo } from "@atto/article/yomilo";
 import * as db from "./db";
 import { log } from "./log";
 
@@ -33,7 +33,7 @@ const UNFETCHED_PAGE: PageFetch = { title: { state: "missing" }, icon: { state: 
 
 async function fetchPage(href: string): Promise<PageFetch> {
   try {
-    const res = await fetch(href, { signal: AbortSignal.timeout(URL_CARD_TIMEOUT_MS), headers: { "User-Agent": "Itoguchi URL card" } });
+    const res = await fetch(href, { signal: AbortSignal.timeout(URL_CARD_TIMEOUT_MS), headers: { "User-Agent": "atto URL card" } });
     if (!res.ok) return { title: { state: "failed", value: { message: `HTTP ${res.status}` } }, icon: { state: "not-requested" } };
     const title = interpretPageTitle(await res.text());
     return { title: title ? { state: "available", value: title } : { state: "missing" }, icon: { state: "not-requested" } };

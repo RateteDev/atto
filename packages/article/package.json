@@ -1,12 +1,12 @@
 {
-  "name": "@itoguchi/article",
+  "name": "@atto/article",
   "private": true,
   "type": "module",
   "exports": {
     "./*": "./src/*.ts"
   },
   "dependencies": {
-    "@itoguchi/shared": "workspace:*",
+    "@atto/shared": "workspace:*",
     "@yomilo/core": "catalog:",
     "@yomilo/directives": "catalog:",
     "@yomilo/html": "catalog:",

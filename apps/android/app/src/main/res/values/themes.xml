@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 画面の地と同じ色にし、WebViewが描くまでの間に白く光らせない。色はGradleが画面の色の定義から作る。 -->
-    <style name="Theme.Itoguchi" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Atto" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/app_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

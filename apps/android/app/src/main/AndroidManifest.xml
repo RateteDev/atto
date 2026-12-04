@@ -8,7 +8,7 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Itoguchi">
+        android:theme="@style/Theme.Atto">
         <!-- 回転や画面の大きさの変化で作り直すと、WebViewが読み込み直して入力中の文が消えるため、自分で受ける。 -->
         <activity
             android:name=".MainActivity"

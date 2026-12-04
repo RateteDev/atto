@@ -6,7 +6,7 @@ const core = Bun.resolveSync("@yomilo/core", import.meta.dir);
 const manifest: { version?: unknown } = JSON.parse(readFileSync(join(dirname(core), "..", "package.json"), "utf8"));
 if (typeof manifest.version !== "string") throw new Error(`@yomilo/core at ${core} has no version`);
 
-const article = dirname(Bun.resolveSync("@itoguchi/article/yomilo", import.meta.dir));
+const article = dirname(Bun.resolveSync("@atto/article/yomilo", import.meta.dir));
 const sources = [
   ...readdirSync(article)
     .filter((name) => name.endsWith(".ts"))

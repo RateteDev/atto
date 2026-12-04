@@ -1,6 +1,6 @@
 /** 規約に反したセグメントを通常のMarkdownにしたHTML。サーバーが描画準備のときに作る。 */
 export type RejectedSegmentHtml = { index: number; html: string };
-import type { PreparedBody } from "@itoguchi/article/prepare";
+import type { PreparedBody } from "@atto/article/prepare";
 
 type RenderSegment = PreparedBody["segments"][number];
 

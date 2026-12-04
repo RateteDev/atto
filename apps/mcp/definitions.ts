@@ -1,9 +1,9 @@
-// 糸口のMCPの道具の定義。ハーネスから見える形（本文はファイルのパスで受ける）で、ここだけに書く。
+// attoのMCPの道具の定義。ハーネスから見える形（本文はファイルのパスで受ける）で、ここだけに書く。
 // 処理はローカルの受け口（apps/mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
 import { z } from "zod";
-import { PAGE_SIZE } from "@itoguchi/shared/paging";
-import { MAX_ICON_BYTES } from "@itoguchi/shared/profile";
-import { MAX_TAG_LENGTH, MAX_TAGS } from "@itoguchi/shared/tags";
+import { PAGE_SIZE } from "@atto/shared/paging";
+import { MAX_ICON_BYTES } from "@atto/shared/profile";
+import { MAX_TAG_LENGTH, MAX_TAGS } from "@atto/shared/tags";
 
 export type ToolDefinition = {
   name: string;
@@ -17,9 +17,9 @@ export type Section = { tag: string; text: string };
 
 // 案内文は、いつも要る部分と、道具ごとの部分をつなぐ。無効にした道具の部分は入れない。
 const intro =
-  "Itoguchi is a thread board where one owner and several agents hold conversations about development work. " +
+  "atto is a thread board where one owner and several agents hold conversations about development work. " +
   "Agents cannot edit or delete posts, so a correction is a new post. " +
-  "The owner reads threads in a browser or the Itoguchi Android app. A thread's URL ends with #/t/<thread id>.";
+  "The owner reads threads in a browser or the atto Android app. A thread's URL ends with #/t/<thread id>.";
 
 export type Connection = { name: string; owner: { name: string; time_zone: string; preferences: string } };
 

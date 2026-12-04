@@ -1,6 +1,6 @@
 // 規約に反した部分を通常のMarkdownとしてHTMLにする。本文中のHTMLは通さず、安全な宛先のリンクだけを通す。
 import { Marked } from "marked";
-import { attachmentPath } from "@itoguchi/shared/attachments";
+import { attachmentPath } from "@atto/shared/attachments";
 
 const SAFE_URL = /^(https?:|mailto:|#|attachments\/)/i;
 

@@ -26,8 +26,8 @@ await Bun.write(join(outdir, "icon.svg"), await appIconSvg());
 await Bun.write(
   join(outdir, "manifest.webmanifest"),
   JSON.stringify({
-    name: "Itoguchi",
-    short_name: "Itoguchi",
+    name: "atto",
+    short_name: "atto",
     start_url: "/",
     scope: "/",
     display: "standalone",

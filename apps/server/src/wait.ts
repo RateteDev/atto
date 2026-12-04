@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { sha256 } from "@itoguchi/shared/access-key";
+import { sha256 } from "@atto/shared/access-key";
 import { randomToken } from "./auth";
 import * as db from "./db";
 import type { Hub } from "./hub";

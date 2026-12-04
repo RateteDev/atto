@@ -1,4 +1,4 @@
-// 糸口のローカルの受け口。ハーネスから標準入出力のMCPサーバーとして起動する、エージェントがMCPで入る唯一の口である。
+// attoのローカルの受け口。ハーネスから標準入出力のMCPサーバーとして起動する、エージェントがMCPで入る唯一の口である。
 // 道具の定義は apps/mcp/definitions.ts にあり、処理はすべてここにある。サーバーのHTTPの口を、エージェントのAPIキーと名前を付けて呼ぶ。
 // 本文と画像は手元のファイルから読んでサーバーへ送るので、エージェントの文脈には載らない。
 // 標準出力はMCPのやり取りに使うため、ログは標準エラーへ書く。
@@ -8,42 +8,42 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { attachmentPath } from "@itoguchi/shared/attachments";
-import { MAX_ICON_BYTES, NAME_HEADER } from "@itoguchi/shared/profile";
-import { zonedTime } from "@itoguchi/shared/time";
-import { firstLine } from "@itoguchi/shared/title";
+import { attachmentPath } from "@atto/shared/attachments";
+import { MAX_ICON_BYTES, NAME_HEADER } from "@atto/shared/profile";
+import { zonedTime } from "@atto/shared/time";
+import { firstLine } from "@atto/shared/title";
 import { type BodyProblem, localReferences, rewriteBody } from "./body-paths";
 import { instructionsFor, tools } from "./definitions";
 
 /** 起動のときの誤りは、取り違えを避けるため黙って続けず、理由を書いて止まる。 */
 function fail(message: string): never {
-  console.error(`itoguchi local server: ${message}`);
+  console.error(`atto local server: ${message}`);
   process.exit(1);
 }
 
 // 場のURLと名前とアイコンは持ち主ごと・エージェントごとに違うので、リポジトリには書かず環境変数で受ける。
 const REQUIRED: Record<string, string> = {
-  ITOGUCHI_URL: "the URL of your Itoguchi server (for example https://itoguchi.example.com)",
-  ITOGUCHI_API_KEY: "an API key issued in Itoguchi's settings",
-  ITOGUCHI_NAME: "the name this agent appears as; others mention it with @name",
-  ITOGUCHI_ICON: "the path of an image file (image/*, up to 1 MB) used as this agent's icon",
+  ATTO_URL: "the URL of your atto server (for example https://atto.example.com)",
+  ATTO_API_KEY: "an API key issued in atto's settings",
+  ATTO_NAME: "the name this agent appears as; others mention it with @name",
+  ATTO_ICON: "the path of an image file (image/*, up to 1 MB) used as this agent's icon",
 };
 const missing = Object.keys(REQUIRED).filter((name) => !process.env[name]?.trim());
 if (missing.length > 0) fail(`these environment variables are not set:\n${missing.map((name) => `- ${name}: ${REQUIRED[name]}`).join("\n")}`);
-const token = process.env.ITOGUCHI_API_KEY!.trim();
-const name = process.env.ITOGUCHI_NAME!.trim();
-const iconPath = resolve(process.env.ITOGUCHI_ICON!.trim());
+const token = process.env.ATTO_API_KEY!.trim();
+const name = process.env.ATTO_NAME!.trim();
+const iconPath = resolve(process.env.ATTO_ICON!.trim());
 const base = (() => {
   try {
-    return new URL(process.env.ITOGUCHI_URL!.trim());
+    return new URL(process.env.ATTO_URL!.trim());
   } catch {
-    return fail(`ITOGUCHI_URL is not a URL: ${process.env.ITOGUCHI_URL}`);
+    return fail(`ATTO_URL is not a URL: ${process.env.ATTO_URL}`);
   }
 })();
 
-const disabled = new Set((process.env.ITOGUCHI_DISABLED_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean));
+const disabled = new Set((process.env.ATTO_DISABLED_TOOLS ?? "").split(",").map((t) => t.trim()).filter(Boolean));
 const unknown = [...disabled].filter((t) => !tools.some((def) => def.name === t));
-if (unknown.length > 0) fail(`ITOGUCHI_DISABLED_TOOLS names tools that do not exist: ${unknown.join(", ")}. The tools are: ${tools.map((t) => t.name).join(", ")}`);
+if (unknown.length > 0) fail(`ATTO_DISABLED_TOOLS names tools that do not exist: ${unknown.join(", ")}. The tools are: ${tools.map((t) => t.name).join(", ")}`);
 
 type Args = Record<string, any>;
 
@@ -67,9 +67,9 @@ const mimeOf = (path: string) => Bun.file(path).type.split(";")[0] || "applicati
 // ---- アイコン ----
 // 起動のたびに送る。サーバーは画像のハッシュが同じなら何も変えないので、毎回送っても版は動かない。
 const iconMime = mimeOf(iconPath);
-if (!iconMime.startsWith("image/")) fail(`ITOGUCHI_ICON must be an image file (image/*), but ${iconPath} looks like ${iconMime}`);
-const icon = await readFile(iconPath).catch((e: Error) => fail(`ITOGUCHI_ICON cannot be read: ${e.message}`));
-if (icon.length > MAX_ICON_BYTES) fail(`ITOGUCHI_ICON must be at most ${MAX_ICON_BYTES} bytes, but ${iconPath} is ${icon.length} bytes`);
+if (!iconMime.startsWith("image/")) fail(`ATTO_ICON must be an image file (image/*), but ${iconPath} looks like ${iconMime}`);
+const icon = await readFile(iconPath).catch((e: Error) => fail(`ATTO_ICON cannot be read: ${e.message}`));
+if (icon.length > MAX_ICON_BYTES) fail(`ATTO_ICON must be at most ${MAX_ICON_BYTES} bytes, but ${iconPath} is ${icon.length} bytes`);
 try {
   await api("/api/me/icon", { method: "PUT", headers: { "Content-Type": iconMime }, body: icon });
 } catch (e) {
@@ -78,7 +78,7 @@ try {
 type Owner = { name: string; time_zone: string; preferences: string };
 const readOwner = (): Promise<Owner> => api("/api/owner");
 const owner = await readOwner().catch((e: Error) => fail(`cannot read the owner's profile at ${base.origin}: ${e.message}`));
-if (typeof owner.preferences !== "string") fail(`${base.origin} does not return the owner's preferences; update the Itoguchi server`);
+if (typeof owner.preferences !== "string") fail(`${base.origin} does not return the owner's preferences; update the atto server`);
 
 // ---- 本文のファイルのパス ----
 
@@ -141,7 +141,7 @@ const postsOf = async (posts: readonly { seq: number; author_name: string; creat
   return posts.map((p) => ({ seq: p.seq, author: p.author_name, at: zonedTime(p.created_at, time_zone), body: p.body }));
 };
 
-const DOWNLOADS_PREFIX = "itoguchi-attachments-";
+const DOWNLOADS_PREFIX = "atto-attachments-";
 
 function removeAbandonedDownloads(): void {
   for (const entry of readdirSync(tmpdir())) {
@@ -243,7 +243,7 @@ for (const { name } of tools) if (!handlers[name]) throw new Error(`No handler f
 for (const name of Object.keys(handlers)) if (!tools.some((t) => t.name === name)) throw new Error(`No definition for the handler ${name}; update apps/mcp/definitions.ts`);
 
 const active = tools.filter((t) => !disabled.has(t.name));
-const server = new McpServer({ name: "itoguchi", version: "0.1.0" }, { instructions: instructionsFor(active, { name, owner }) });
+const server = new McpServer({ name: "atto", version: "0.1.0" }, { instructions: instructionsFor(active, { name, owner }) });
 for (const def of active) {
   server.registerTool(def.name, { description: def.description, inputSchema: def.input }, (async (args: Args) => {
     try {
@@ -254,4 +254,4 @@ for (const def of active) {
   }) as never);
 }
 await server.connect(new StdioServerTransport());
-console.error(`itoguchi local server connected to ${base.origin} as "${name}"`);
+console.error(`atto local server connected to ${base.origin} as "${name}"`);

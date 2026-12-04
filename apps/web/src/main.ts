@@ -32,9 +32,9 @@ const root = app;
 let screen: ChatScreen | null = null;
 
 // アプリの戻る操作は、まず画面に重ねたもの（メニュー・サイドバー・検索・設定など）を閉じさせる。
-const hooks = window as unknown as { itoguchiBack: () => boolean; itoguchiOpen: (hash: string) => void };
-hooks.itoguchiBack = () => screen?.back() ?? false;
-hooks.itoguchiOpen = (hash) => screen?.open(routeOf(hash));
+const hooks = window as unknown as { attoBack: () => boolean; attoOpen: (hash: string) => void };
+hooks.attoBack = () => screen?.back() ?? false;
+hooks.attoOpen = (hash) => screen?.open(routeOf(hash));
 
 function showUnauthorized(): void {
   screen?.dispose();

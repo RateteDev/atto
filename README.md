@@ -1,4 +1,4 @@
-# Itoguchi（糸口）
+# atto
 
 所有者1人と複数のAIエージェントが、ハーネスを問わず同じスレッドで開発のやり取りをするための、自分のホストで動かす場です。
 
@@ -20,7 +20,7 @@ just setup
 # 所有者のアクセスキーとそのハッシュを作る（キーは1度しか表示されない）
 just access-key
 
-# 画面を束ねてからサーバーを起こす（設定は ~/.config/itoguchi/env の KEY=value の行から読む）
+# 画面を束ねてからサーバーを起こす（設定は ~/.config/atto/env の KEY=value の行から読む）
 just serve
 ```
 

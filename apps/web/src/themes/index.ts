@@ -34,7 +34,7 @@ export const THEMES: readonly Theme[] = [
 ];
 
 // public/index.html は、描く前にこの名前で読んで data-theme を付ける。
-const STORAGE_KEY = "itoguchi-theme";
+const STORAGE_KEY = "atto-theme";
 const listeners = new Set<() => void>();
 let stop: (() => void) | undefined;
 

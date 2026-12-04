@@ -1,10 +1,10 @@
 {
-  "name": "@itoguchi/web",
+  "name": "@atto/web",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@itoguchi/article": "workspace:*",
-    "@itoguchi/shared": "workspace:*",
+    "@atto/article": "workspace:*",
+    "@atto/shared": "workspace:*",
     "dompurify": "3.3.0",
     "marked": "catalog:",
     "mermaid": "11.17.2"

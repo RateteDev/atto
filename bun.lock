@@ -3,25 +3,25 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "itoguchi",
+      "name": "atto",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "typescript": "5.9.3",
       },
     },
     "apps/mcp": {
-      "name": "@itoguchi/mcp",
+      "name": "@atto/mcp",
       "dependencies": {
-        "@itoguchi/shared": "workspace:*",
+        "@atto/shared": "workspace:*",
         "@modelcontextprotocol/server": "2.4.0",
         "zod": "^4.6.7",
       },
     },
     "apps/server": {
-      "name": "@itoguchi/server",
+      "name": "@atto/server",
       "dependencies": {
-        "@itoguchi/article": "workspace:*",
-        "@itoguchi/shared": "workspace:*",
+        "@atto/article": "workspace:*",
+        "@atto/shared": "workspace:*",
         "@yomilo/core": "catalog:",
         "@yomilo/directives": "catalog:",
         "@yomilo/html": "catalog:",
@@ -29,19 +29,19 @@
       },
     },
     "apps/web": {
-      "name": "@itoguchi/web",
+      "name": "@atto/web",
       "dependencies": {
-        "@itoguchi/article": "workspace:*",
-        "@itoguchi/shared": "workspace:*",
+        "@atto/article": "workspace:*",
+        "@atto/shared": "workspace:*",
         "dompurify": "3.3.0",
         "marked": "catalog:",
         "mermaid": "11.17.2",
       },
     },
     "packages/article": {
-      "name": "@itoguchi/article",
+      "name": "@atto/article",
       "dependencies": {
-        "@itoguchi/shared": "workspace:*",
+        "@atto/shared": "workspace:*",
         "@yomilo/core": "catalog:",
         "@yomilo/directives": "catalog:",
         "@yomilo/html": "catalog:",
@@ -50,7 +50,7 @@
       },
     },
     "packages/shared": {
-      "name": "@itoguchi/shared",
+      "name": "@atto/shared",
     },
   },
   "catalog": {
@@ -63,6 +63,16 @@
   "packages": {
     "@antfu/install-pkg": ["@antfu/install-pkg@2.1.0", "", { "dependencies": { "package-manager-detector": "^1.8.0", "tinyexec": "^1.3.1" } }, "sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw=="],
 
+    "@atto/article": ["@atto/article@workspace:packages/article"],
+
+    "@atto/mcp": ["@atto/mcp@workspace:apps/mcp"],
+
+    "@atto/server": ["@atto/server@workspace:apps/server"],
+
+    "@atto/shared": ["@atto/shared@workspace:packages/shared"],
+
+    "@atto/web": ["@atto/web@workspace:apps/web"],
+
     "@braintree/sanitize-url": ["@braintree/sanitize-url@7.1.2", "", {}, "sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA=="],
 
     "@chevrotain/types": ["@chevrotain/types@11.1.2", "", {}, "sha512-U+HFai5+zmJCkK86QsaJtoITlboZHBqrVketcO2ROv865xfCMSFpELQoz1GkX5GzME8pTa+3kbKrZHQtI0gdbw=="],
@@ -70,16 +80,6 @@
     "@iconify/types": ["@iconify/types@2.0.0", "", {}, "sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg=="],
 
     "@iconify/utils": ["@iconify/utils@3.1.7", "", { "dependencies": { "@antfu/install-pkg": "^2.0.1", "@iconify/types": "^2.0.0", "import-meta-resolve": "^4.2.0" } }, "sha512-JZHlwdID+dy+lTgbYC8NEC4zeugqeYsc6jewvzb4c58kHauJn+X7rNwQjxz5p2qSjqaEeQoLkCIQ9v/H4PK0/w=="],
-
-    "@itoguchi/article": ["@itoguchi/article@workspace:packages/article"],
-
-    "@itoguchi/mcp": ["@itoguchi/mcp@workspace:apps/mcp"],
-
-    "@itoguchi/server": ["@itoguchi/server@workspace:apps/server"],
-
-    "@itoguchi/shared": ["@itoguchi/shared@workspace:packages/shared"],
-
-    "@itoguchi/web": ["@itoguchi/web@workspace:apps/web"],
 
     "@mermaid-js/parser": ["@mermaid-js/parser@1.2.1", "", { "dependencies": { "@chevrotain/types": "~11.1.2" } }, "sha512-n12NohV3mrUyUL2o93IgG/ifeW9FTyeJn3zDxkhwa8MJ9Fxg3HQMlA3RiGmD/3UnJvheztkjjQAjA2T4LmUcpw=="],
 

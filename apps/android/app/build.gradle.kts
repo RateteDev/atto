@@ -11,21 +11,21 @@ plugins {
 fun required(name: String): String = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() } ?: error("Set $name (see AGENTS.md)")
 
 // 開く場のURL。サーバーの前に置いた仕組みが受ける公開のURLで、APKに埋め込む。
-val appUrl = required("ITOGUCHI_URL").trimEnd('/')
-    .also { url -> URI(url).let { require(it.scheme == "https" && !it.host.isNullOrBlank() && it.path.isNullOrEmpty()) { "ITOGUCHI_URL must be an https origin without a path" } } }
+val appUrl = required("ATTO_URL").trimEnd('/')
+    .also { url -> URI(url).let { require(it.scheme == "https" && !it.host.isNullOrBlank() && it.path.isNullOrEmpty()) { "ATTO_URL must be an https origin without a path" } } }
 
 // 所有者のアクセスキー。ファイルの置き場を受け、APKに埋め込んでアプリが自分でログインする。APKは配らず、持ち主だけが入れる前提である。
-val accessKey = file(required("ITOGUCHI_ACCESS_KEY_FILE")).readText().trim().also { require(it.isNotEmpty()) { "ITOGUCHI_ACCESS_KEY_FILE is empty" } }
+val accessKey = file(required("ATTO_ACCESS_KEY_FILE")).readText().trim().also { require(it.isNotEmpty()) { "ATTO_ACCESS_KEY_FILE is empty" } }
 
 // 通知を受け取るためのFirebaseの設定。google-services.json はリポジトリに入れず、置き場を環境変数で渡す。
-// アプリのパッケージ名はこのファイルから読む。Androidのアプリが複数あるときだけ、ITOGUCHI_ANDROID_PACKAGE で選ぶ。
+// アプリのパッケージ名はこのファイルから読む。Androidのアプリが複数あるときだけ、ATTO_ANDROID_PACKAGE で選ぶ。
 // Googleのプラグインが同じファイルから作る文字列の資源をここで作り、FirebaseはアプリのFirebaseInitProviderがそれを読んで始まる。
-val googleServices = JsonSlurper().parse(file(required("ITOGUCHI_GOOGLE_SERVICES_JSON"))) as Map<*, *>
+val googleServices = JsonSlurper().parse(file(required("ATTO_GOOGLE_SERVICES_JSON"))) as Map<*, *>
 val clients = (googleServices["client"] as List<*>).map { it as Map<*, *> }
 fun packageOf(client: Map<*, *>) = ((client["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] as String
-val androidPackage = providers.environmentVariable("ITOGUCHI_ANDROID_PACKAGE").orNull?.takeIf { it.isNotBlank() }
+val androidPackage = providers.environmentVariable("ATTO_ANDROID_PACKAGE").orNull?.takeIf { it.isNotBlank() }
     ?: clients.map(::packageOf).singleOrNull()
-    ?: error("google-services.json has ${clients.size} Android apps; set ITOGUCHI_ANDROID_PACKAGE to pick one")
+    ?: error("google-services.json has ${clients.size} Android apps; set ATTO_ANDROID_PACKAGE to pick one")
 val firebase = run {
     val project = googleServices["project_info"] as Map<*, *>
     val client = clients.find { packageOf(it) == androidPackage } ?: error("google-services.json has no Android app for $androidPackage")
@@ -44,7 +44,7 @@ val backgroundColor = Regex("""--color-background:\s*(#[0-9a-fA-F]{6})\s*;""")
     ?: error("--color-background in apps/web/src/styles/tokens.css must be a #rrggbb color")
 
 android {
-    namespace = "dev.ratete.itoguchi"
+    namespace = "dev.ratete.atto"
     compileSdk = 36
 
     defaultConfig {

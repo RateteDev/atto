@@ -1,4 +1,4 @@
-import { iconAttachmentId } from "@itoguchi/shared/thread-icon";
+import { iconAttachmentId } from "@atto/shared/thread-icon";
 import { attachmentUrl } from "../client/attachments";
 import { toneOf } from "../client/profiles";
 import "./ThreadIcon.css";

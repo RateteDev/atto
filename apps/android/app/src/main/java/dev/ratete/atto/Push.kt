@@ -1,4 +1,4 @@
-package dev.ratete.itoguchi
+package dev.ratete.atto
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -26,7 +26,7 @@ import org.json.JSONObject
  * 前面にいる間は画面が自分で知らせる（上から降りる行と指への反応）ので、通知は出さない。
  */
 internal object Push {
-    private const val TAG = "ItoguchiPush"
+    private const val TAG = "AttoPush"
     private const val CHANNEL = "posts"
     private val THREAD_ID = Regex("""\w{1,64}""")
 

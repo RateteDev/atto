@@ -1,10 +1,10 @@
 {
-  "name": "@itoguchi/server",
+  "name": "@atto/server",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@itoguchi/article": "workspace:*",
-    "@itoguchi/shared": "workspace:*",
+    "@atto/article": "workspace:*",
+    "@atto/shared": "workspace:*",
     "@yomilo/core": "catalog:",
     "@yomilo/directives": "catalog:",
     "@yomilo/html": "catalog:",

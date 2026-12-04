@@ -1,4 +1,4 @@
-package dev.ratete.itoguchi
+package dev.ratete.atto
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -98,15 +98,15 @@ class MainActivity : ComponentActivity() {
             setDownloadListener { url, userAgent, disposition, mime, _ -> download(url, userAgent, disposition, mime) }
         }
         // 画面は送信・コピー・選択の切り替えのときに、この窓口で指への反応を求める（apps/web/src/client/haptics.ts）。
-        web.addJavascriptInterface(Haptics(), "ItoguchiHaptics")
+        web.addJavascriptInterface(Haptics(), "AttoHaptics")
         // 画面は起動してキーが通るたびに、この窓口で発言の通知の登録を求める（apps/web/src/client/push.ts）。
-        web.addJavascriptInterface(PushBridge(), "ItoguchiPush")
-        web.addJavascriptInterface(AppBridge(), "ItoguchiApp")
+        web.addJavascriptInterface(PushBridge(), "AttoPush")
+        web.addJavascriptInterface(AppBridge(), "AttoApp")
         Push.createChannel(this)
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             // サーバーはCookieを発行せず、この名前のCookieから所有者のキーを読む。Max-Age は400日で、ブラウザが受け付ける最長である。
-            setCookie(BuildConfig.APP_URL, "itoguchi_session=${BuildConfig.ACCESS_KEY}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000")
+            setCookie(BuildConfig.APP_URL, "atto_session=${BuildConfig.ACCESS_KEY}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000")
             flush()
         }
 
@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
             // ページがサイドバーや設定などを重ねていれば、まずそれを閉じさせる。閉じるものが無ければ前の画面へ戻る。
             override fun handleOnBackPressed() {
                 if (fullscreen != null) return exitFullscreen()
-                web.evaluateJavascript("window.itoguchiBack?.() === true") { handled ->
+                web.evaluateJavascript("window.attoBack?.() === true") { handled ->
                     if (handled == "true") return@evaluateJavascript
                     if (web.canGoBack()) web.goBack() else finish()
                 }
@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val hash = Push.threadHash(intent.data) ?: return
-        web.evaluateJavascript("window.itoguchiOpen(${JSONObject.quote(hash)})", null)
+        web.evaluateJavascript("window.attoOpen(${JSONObject.quote(hash)})", null)
     }
 
     override fun onResume() {
@@ -341,6 +341,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val TAG = "Itoguchi"
+        const val TAG = "atto"
     }
 }

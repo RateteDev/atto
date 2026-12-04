@@ -3,13 +3,13 @@ import { Marked } from "marked";
 import { renderMarkdownBody, renderPreparedBody } from "../article/body";
 import { enhanceMermaid } from "../article/mermaid";
 import type { ZoomTarget } from "../article/figures";
-import { embedMarkdown } from "@itoguchi/article/markdown";
+import { embedMarkdown } from "@atto/article/markdown";
 import { createAttachmentPreview } from "../components/AttachmentPreview";
 import { type Attachment, createAttachmentTile } from "../components/AttachmentTray";
 import { createFileNameLabel } from "../components/FileNameLabel";
 import { call } from "./api";
 import { attachmentId, attachmentInfo, attachmentName, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
-import { firstLine } from "@itoguchi/shared/title";
+import { firstLine } from "@atto/shared/title";
 import { ownerName, scan, showOwnerAlias } from "./profiles";
 import type { Post, ThreadSummary } from "./types";
 
