@@ -11,10 +11,11 @@ import { attachmentPath } from "@itoguchi/shared/attachments";
 import { MAX_ICON_BYTES } from "@itoguchi/shared/profile";
 import { characterProblem } from "@itoguchi/shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
-import { derivedTitle, joinHumanBody, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
-import { knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
+import { derivedTitle, joinHumanBody, plainText, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
+import { displayName, knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
 import { backToList, currentRoute, go, onRouteChange, openOverList, type Route, settle } from "../client/router";
-import { canExitApp, exitApp } from "../client/app";
+import { inAndroidApp, exitApp } from "../client/app";
+import { chime, isAway, prepareDesktopAlerts, toast } from "../client/desktop-alerts";
 import { tagView } from "../client/tags";
 import type { Me, Post, Read, Thread, ThreadPage, ThreadState, ThreadSummary } from "../client/types";
 import { createArrivalBanner } from "../components/ArrivalBanner";
@@ -420,6 +421,7 @@ export function createChatScreen(me: Me): ChatScreen {
   empty.className = "chat-empty-space";
   empty.setAttribute("aria-label", "新しいスレッド");
   const banner = createArrivalBanner(me.id);
+  prepareDesktopAlerts();
   screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element, iconSheet.element, iconFile, banner.element);
 
   function showState(state: ThreadState): void {
@@ -696,16 +698,20 @@ export function createChatScreen(me: Me): ChatScreen {
   const tabTitle = document.title;
   function announce(thread: ThreadSummary, post: Post): void {
     const hidden = document.visibilityState === "hidden";
-    if (open?.id === thread.id && !open.hasNewer && !page && !hidden) return;
+    const away = isAway();
+    if (open?.id === thread.id && !open.hasNewer && !page && !away) return;
     // PCのブラウザで別のタブを見ている間は、タブの題に印を付け、戻るまで残す。
     if (hidden) document.title = `● ${tabTitle}`;
     haptic("tick");
-    banner.show(thread, post, () => {
+    chime();
+    const openPost = () => {
       removePage(false);
       closeOpenSheets();
       if (sidebar.isOpen()) sidebar.close();
       leaveEdit(() => go({ view: "thread", id: thread.id, seq: post.seq }));
-    });
+    };
+    if (away) toast({ title: titleOf(thread), body: `${displayName(post.author)}: ${plainText(post.body)}`, tag: thread.id }, openPost);
+    banner.show(thread, post, openPost);
   }
   const clearTabMark = () => {
     if (document.visibilityState === "visible") document.title = tabTitle;
@@ -775,7 +781,7 @@ export function createChatScreen(me: Me): ChatScreen {
       else if (sidebar.isOpen()) sidebar.close();
       else if (composer.editStatus() !== "none") leaveEdit(() => {});
       else if (view === "thread" || view === "new") backToList();
-      else if (canExitApp) askExit();
+      else if (inAndroidApp) askExit();
       else return false;
       return true;
     },
