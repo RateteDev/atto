@@ -90,18 +90,25 @@ export function setThreadIcon(db: Database, id: string, icon: string | null): vo
   db.query("UPDATE threads SET icon = ? WHERE id = ?").run(icon, id);
 }
 
-export function addPost(db: Database, threadId: string, author: string, body: string): Post {
+export type AddPostResult = { post: Post } | { conflict: number };
+
+export function addPost(db: Database, threadId: string, author: string, body: string, noSelfPostAfter?: number): AddPostResult {
   const now = Date.now();
-  const seq = db.transaction(() => {
+  return db.transaction((): AddPostResult => {
+    if (noSelfPostAfter !== undefined) {
+      const existing = db
+        .query<{ seq: number }, [string, string, number]>("SELECT seq FROM posts WHERE thread_id = ?1 AND author = ?2 AND seq > ?3 ORDER BY seq DESC LIMIT 1")
+        .get(threadId, author, noSelfPostAfter);
+      if (existing) return { conflict: existing.seq };
+    }
     const row = db
       .query<{ seq: number }, [string, string, string, number]>(
         "INSERT INTO posts (thread_id, seq, author, body, created_at) VALUES (?1, (SELECT coalesce(max(seq), 0) + 1 FROM posts WHERE thread_id = ?1), ?2, ?3, ?4) RETURNING seq",
       )
       .get(threadId, author, body, now);
     db.query("UPDATE threads SET updated_at = ? WHERE id = ?").run(now, threadId);
-    return row!.seq;
+    return { post: { thread_id: threadId, seq: row!.seq, author, body, created_at: now } };
   })();
-  return { thread_id: threadId, seq, author, body, created_at: now };
 }
 
 const AUTHOR_NAME = "(SELECT name FROM participants WHERE id = p.author) AS author_name, (SELECT kind FROM participants WHERE id = p.author) AS author_kind";
@@ -140,12 +147,14 @@ export function isRead(db: Database, threadId: string, seq: number): boolean {
   return db.query(`SELECT 1 AS n FROM post_reads WHERE post_id = ${POST_ID}`).get(threadId, seq) !== null;
 }
 
-export function readPage(db: Database, threadId: string, { before, after }: Cursor = {}): Page {
+export function readPage(db: Database, threadId: string, { before, after, limit }: Cursor = {}): Page {
+  const pageSize = limit ?? PAGE_SIZE;
   const forward = after !== undefined;
   const bound = forward ? "AND p.seq > ?2" : before !== undefined ? "AND p.seq < ?2" : "";
-  const args = [threadId, ...(forward ? [after] : before !== undefined ? [before] : [])] as [string, number];
+  const limitParam = forward || before !== undefined ? "?3" : "?2";
+  const args: (string | number)[] = [threadId, ...(forward ? [after] : before !== undefined ? [before] : []), pageSize];
   const posts = db
-    .query<Post, [string, number]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ?1 ${bound} ORDER BY p.seq ${forward ? "ASC" : "DESC"} LIMIT ${PAGE_SIZE}`)
+    .query<Post, (string | number)[]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ?1 ${bound} ORDER BY p.seq ${forward ? "ASC" : "DESC"} LIMIT ${limitParam}`)
     .all(...args);
   if (!forward) posts.reverse();
   const exists = (condition: string, seq: number) => db.query(`SELECT 1 AS n FROM posts WHERE thread_id = ? AND seq ${condition} ? LIMIT 1`).get(threadId, seq) !== null;
@@ -237,16 +246,35 @@ function searchTerm(term: string): { trigram: boolean; arg: string } {
   return { trigram, arg: trigram ? `"${term.replaceAll('"', '""')}"` : term };
 }
 
-export function searchPosts(db: Database, q: string, threadId: string, before?: number): { posts: Post[]; has_older: boolean } {
+export function searchPosts(
+  db: Database,
+  q: string,
+  threadId: string,
+  options: { before?: number; authorId?: string; limit?: number } = {},
+): { posts: Post[]; has_older: boolean } {
   const term = q.trim();
-  if (!term) return { posts: [], has_older: false };
-  const { trigram, arg } = searchTerm(term);
-  const matched = trigram ? "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?1)" : "p.body LIKE '%' || ?1 || '%'";
-  const bound = before === undefined ? "" : "AND p.seq < ?3";
+  if (!term && !options.authorId) return { posts: [], has_older: false };
+  const pageSize = options.limit ?? PAGE_SIZE;
+  const conditions: string[] = ["p.thread_id = ?"];
+  const args: (string | number)[] = [threadId];
+  if (options.authorId) {
+    conditions.push("p.author = ?");
+    args.push(options.authorId);
+  }
+  if (term) {
+    const { trigram, arg } = searchTerm(term);
+    conditions.push(trigram ? "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)" : "p.body LIKE '%' || ? || '%'");
+    args.push(arg);
+  }
+  if (options.before !== undefined) {
+    conditions.push("p.seq < ?");
+    args.push(options.before);
+  }
+  args.push(pageSize + 1);
   const rows = db
-    .query<Post, (string | number)[]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.thread_id = ?2 AND ${matched} ${bound} ORDER BY p.seq DESC LIMIT ${PAGE_SIZE + 1}`)
-    .all(...[arg, threadId, ...(before === undefined ? [] : [before])]);
-  return { posts: rows.slice(0, PAGE_SIZE).reverse(), has_older: rows.length > PAGE_SIZE };
+    .query<Post, (string | number)[]>(`SELECT ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE ${conditions.join(" AND ")} ORDER BY p.seq DESC LIMIT ?`)
+    .all(...args);
+  return { posts: rows.slice(0, pageSize).reverse(), has_older: rows.length > pageSize };
 }
 
 /**

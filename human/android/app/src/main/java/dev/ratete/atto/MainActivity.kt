@@ -97,9 +97,9 @@ class MainActivity : ComponentActivity() {
             // 画面の保存のボタンは、添付を attachment の指定で返すURLへ移る。WebViewは自分では保存しないので、端末の保存の仕組みに渡す。
             setDownloadListener { url, userAgent, disposition, mime, _ -> download(url, userAgent, disposition, mime) }
         }
-        // 画面は送信・コピー・選択の切り替えのときに、この窓口で指への反応を求める（apps/web/src/client/haptics.ts）。
+        // 画面は送信・コピー・選択の切り替えのときに、この窓口で指への反応を求める（human/web/src/client/haptics.ts）。
         web.addJavascriptInterface(Haptics(), "AttoHaptics")
-        // 画面は起動してキーが通るたびに、この窓口で発言の通知の登録を求める（apps/web/src/client/push.ts）。
+        // 画面は起動してキーが通るたびに、この窓口で発言の通知の登録を求める（human/web/src/client/push.ts）。
         web.addJavascriptInterface(PushBridge(), "AttoPush")
         web.addJavascriptInterface(AppBridge(), "AttoApp")
         Push.createChannel(this)

@@ -34,7 +34,7 @@ internal object Push {
     @Volatile
     var foreground = false
 
-    /** スレッドの発言を開くURL。通知を押したときの行き先で、画面の遷移の書き方（apps/web/src/client/router.ts）と同じ形である。 */
+    /** スレッドの発言を開くURL。通知を押したときの行き先で、画面の遷移の書き方（human/web/src/client/router.ts）と同じ形である。 */
     fun threadUrl(thread: String, seq: Int): Uri? =
         if (THREAD_ID.matches(thread) && seq > 0) Uri.parse("${BuildConfig.APP_URL}/#/t/$thread?seq=$seq") else null
 

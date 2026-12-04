@@ -1,5 +1,5 @@
 // 本文の ::image・::video・::file に書かれた手元のファイルのパスを見つけて書き換える。
-// 送る前の本文の読み書きだけを扱い、ファイルを読む・上げる処理は apps/mcp/local.ts が持つ。
+// 送る前の本文の読み書きだけを扱い、ファイルを読む・上げる処理は packages/client/attachments.ts が持つ。
 import { attachmentPath } from "@atto/shared/attachments";
 
 export type LocalReference = {

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@atto/client": "workspace:*",
     "@atto/shared": "workspace:*",
     "@modelcontextprotocol/server": "2.4.0",
     "zod": "^4.6.7"

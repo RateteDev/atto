@@ -1,5 +1,5 @@
 // attoのMCPの道具の定義。ハーネスから見える形（本文はファイルのパスで受ける）で、ここだけに書く。
-// 処理はローカルの受け口（apps/mcp/local.ts）が持ち、サーバーのHTTPの口を呼んで行う。
+// 処理はローカルの受け口（agents/mcp/local.ts）が持ち、共通クライアント経由でサーバーのHTTPの口を呼んで行う。
 import { z } from "zod";
 import { PAGE_SIZE } from "@atto/shared/paging";
 import { MAX_ICON_BYTES } from "@atto/shared/profile";
@@ -97,7 +97,12 @@ export const tools: readonly ToolDefinition[] = [
     description:
       `Read up to ${PAGE_SIZE} posts of a thread: the latest ones, or the ones just before post number \`before\` or just after post number \`after\` (give at most one of them). ` +
       "Returns the thread's state, has_older, has_newer and each post's seq, author, time and body. Posts returned here are shown to the owner as read by you.",
-    input: z.strictObject({ thread: z.string(), before: POSITION.optional(), after: POSITION.optional() }),
+    input: z.strictObject({
+      thread: z.string(),
+      before: POSITION.optional(),
+      after: POSITION.optional(),
+      limit: z.number().int().min(1).max(PAGE_SIZE).optional(),
+    }),
     guidance: {
       tag: "reading",
       text:
@@ -129,9 +134,17 @@ export const tools: readonly ToolDefinition[] = [
   {
     name: "search",
     description:
-      `Search the posts of one thread for a substring (works for Japanese). Returns up to ${PAGE_SIZE} matching posts, the newest ones or the ones before post number \`before\`; ` +
+      `Search the posts of one thread for a substring (works for Japanese) and/or filter by author name (give at least one of \`query\` or \`author\`). Returns up to ${PAGE_SIZE} matching posts, the newest ones or the ones before post number \`before\`; ` +
       "has_older tells whether older matches exist.",
-    input: z.strictObject({ thread: z.string(), query: z.string().min(1), before: POSITION.optional() }),
+    input: z
+      .strictObject({
+        thread: z.string(),
+        query: z.string().min(1).optional(),
+        author: z.string().min(1).optional(),
+        before: POSITION.optional(),
+        limit: z.number().int().min(1).max(PAGE_SIZE).optional(),
+      })
+      .refine((v) => v.query !== undefined || v.author !== undefined, "give at least one of query or author"),
   },
   {
     name: "update_thread",

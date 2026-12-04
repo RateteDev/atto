@@ -2,7 +2,7 @@
 import { join, normalize } from "node:path";
 import type { PreparedBody } from "@atto/article/prepare";
 import { sameMentions } from "@atto/shared/mentions";
-import type { Cursor } from "@atto/shared/paging";
+import { type Cursor, PAGE_SIZE } from "@atto/shared/paging";
 import { isTimeZone } from "@atto/shared/time";
 import { MAX_ICON_BYTES, MAX_PREFERENCES_LENGTH } from "@atto/shared/profile";
 import { MAX_TITLE_LENGTH } from "@atto/shared/title";
@@ -18,7 +18,7 @@ import { BodyRejected, prepareForSave, prepareUnprepared, savePrepared, withPrep
 import * as push from "./push";
 import { holdWait, waitUrl } from "./wait";
 
-const PUBLIC_DIR = join(import.meta.dir, "..", "..", "web", "public");
+const PUBLIC_DIR = join(import.meta.dir, "..", "..", "human", "web", "public");
 // 版は画像の中身のハッシュから導くので、同じ画像を送り直しても画面は読み込み直さず、替えたときだけ新しいURLになる。
 const iconUrl = (p: db.Participant) => (p.icon_sha256 ? `/api/participants/${p.id}/icon?v=${p.icon_sha256.slice(0, 8)}` : null);
 const participantView = (env: Env, p: db.Participant) => ({ id: p.id, kind: p.kind, name: p.name, icon_url: iconUrl(p), ...(p.kind === "owner" ? db.ownerProfile(env.DB) : {}) });
@@ -41,11 +41,21 @@ function positionOf(name: string, value: unknown): number | undefined {
   return position as number;
 }
 
-function cursorOf(rawBefore: unknown, rawAfter: unknown): Cursor {
+function limitOf(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  const limit = typeof value === "string" ? Number(value) : value;
+  if (!Number.isInteger(limit) || (limit as number) < 1 || (limit as number) > PAGE_SIZE || value === "") {
+    throw new RangeError(`limit must be an integer between 1 and ${PAGE_SIZE}`);
+  }
+  return limit as number;
+}
+
+function cursorOf(rawBefore: unknown, rawAfter: unknown, rawLimit?: unknown): Cursor {
   const before = positionOf("before", rawBefore);
   const after = positionOf("after", rawAfter);
+  const limit = limitOf(rawLimit);
   if (before !== undefined && after !== undefined) throw new RangeError("give either before or after, not both");
-  return { before, after };
+  return { before, after, limit };
 }
 
 function titleOf(value: unknown): string | null {
@@ -85,11 +95,12 @@ function preferencesOf(value: unknown): string {
  * 投稿を保存して配る。描画準備は知らせる前に残し、画面が読みに来たときにそろっているようにする。
  * 所有者の画面の投稿も、エージェントの投稿も、この1か所を通る。
  */
-function savePost(env: Env, author: string, threadId: string, body: string, prepared: PreparedBody | undefined): db.Post {
-  const post = db.addPost(env.DB, threadId, author, body);
-  if (prepared) savePrepared(env, post, prepared);
-  env.HUB.publish({ type: "post", seq: post.seq, thread_id: threadId, author });
-  return post;
+function savePost(env: Env, author: string, threadId: string, body: string, prepared: PreparedBody | undefined, noSelfPostAfter?: number): db.AddPostResult {
+  const result = db.addPost(env.DB, threadId, author, body, noSelfPostAfter);
+  if ("conflict" in result) return result;
+  if (prepared) savePrepared(env, result.post, prepared);
+  env.HUB.publish({ type: "post", seq: result.post.seq, thread_id: threadId, author });
+  return result;
 }
 
 function updateThread(env: Env, id: string, change: { state?: "open" | "archived"; tags?: string[]; title?: string | null; icon?: string | null }): db.Thread {
@@ -176,7 +187,19 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     const thread = url.searchParams.get("thread");
     if (!thread) return bad(400, "thread is required");
     if (!db.getThread(env.DB, thread)) return bad(404, "no such thread");
-    return Response.json(db.searchPosts(env.DB, url.searchParams.get("q") ?? "", thread, positionOf("before", url.searchParams.get("before"))));
+    const q = url.searchParams.get("q") ?? "";
+    const rawAuthor = url.searchParams.get("author");
+    const before = positionOf("before", url.searchParams.get("before"));
+    const limit = limitOf(url.searchParams.get("limit"));
+    if (rawAuthor !== null) {
+      const authorName = rawAuthor.trim();
+      if (!authorName) return bad(400, "author must not be empty");
+      const participant = authorName.toLowerCase() === "owner" ? db.getParticipant(env.DB, "owner") : db.participantNamed(env.DB, authorName);
+      if (!participant) return Response.json({ posts: [], has_older: false });
+      return Response.json(db.searchPosts(env.DB, q, thread, { before, authorId: participant.id, limit }));
+    }
+    if (!q.trim()) return bad(400, "q or author is required");
+    return Response.json(db.searchPosts(env.DB, q, thread, { before, limit }));
   }
   // 待つURLを発行する。待つ印はAPIキーに結び付くので、所有者は使えない。
   if (parts[0] === "waits" && parts.length === 1 && m === "POST") {
@@ -192,15 +215,16 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
       const prepared = await prepareForSave(env, me.id, body);
       const thread = db.createThread(env.DB, me.id, tagsOf(tags));
-      const post = savePost(env, me.id, thread.id, body, prepared);
-      return Response.json({ thread, post });
+      const saved = savePost(env, me.id, thread.id, body, prepared);
+      if ("conflict" in saved) return bad(500, "internal error");
+      return Response.json({ thread, post: saved.post });
     }
   }
   if (parts[0] === "threads" && parts[1]) {
     const thread = db.getThread(env.DB, parts[1]);
     if (!thread) return bad(404, "no such thread");
     if (parts.length === 2 && m === "GET") {
-      const page = db.readPage(env.DB, thread.id, cursorOf(url.searchParams.get("before"), url.searchParams.get("after")));
+      const page = db.readPage(env.DB, thread.id, cursorOf(url.searchParams.get("before"), url.searchParams.get("after"), url.searchParams.get("limit")));
       return Response.json({ thread, ...page, posts: await withPrepared(env, page.posts) });
     }
     if (parts.length === 2 && m === "PATCH") {
@@ -224,18 +248,23 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     if (parts[2] === "reads" && m === "GET") return Response.json(db.readsOf(env.DB, thread.id, positionOf("from", url.searchParams.get("from"))));
     // 読んだ記録を付けて、記録の後の本文を返す。所有者は読まれる前の投稿を直せるが、記録を付けた後は直せないので、読んだ本文と記録がずれないようにする。
     if (parts[2] === "reads" && m === "POST") {
-      const { before, after } = (await request.json().catch(() => ({}))) as { before?: unknown; after?: unknown };
-      const cursor = cursorOf(before, after);
+      const { before, after, limit } = (await request.json().catch(() => ({}))) as { before?: unknown; after?: unknown; limit?: unknown };
+      const cursor = cursorOf(before, after, limit);
       const page = db.readPage(env.DB, thread.id, cursor);
       if (db.markRead(env.DB, me.id, thread.id, page.posts)) env.HUB.publish({ type: "read", thread_id: thread.id });
       const posts = page.posts.map((p) => db.getPost(env.DB, thread.id, p.seq)!);
       return Response.json({ thread, ...page, posts });
     }
     if (parts[2] === "posts" && m === "POST") {
-      const { body } = (await request.json()) as { body: string };
-      if (!body?.trim()) return bad(400, "body is required");
-      const post = savePost(env, me.id, thread.id, body, await prepareForSave(env, me.id, body));
-      return Response.json(post);
+      const { body, no_self_post_after } = (await request.json().catch(() => ({}))) as { body?: unknown; no_self_post_after?: unknown };
+      if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
+      const guard = positionOf("no_self_post_after", no_self_post_after);
+      const prepared = await prepareForSave(env, me.id, body);
+      const saved = savePost(env, me.id, thread.id, body, prepared, guard);
+      if ("conflict" in saved) {
+        return Response.json({ error: `a newer post by you already exists after seq ${guard}`, seq: saved.conflict }, { status: 409 });
+      }
+      return Response.json(saved.post);
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
     if (Number.isInteger(seq) && m === "GET") {

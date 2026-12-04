@@ -1,0 +1,12 @@
+{
+  "name": "@atto/client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*.ts"
+  },
+  "dependencies": {
+    "@atto/shared": "workspace:*"
+  }
+}
