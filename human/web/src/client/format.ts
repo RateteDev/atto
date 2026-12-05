@@ -54,6 +54,8 @@ function refreshTimes(): void {
   }
 }
 
+export const currentTimeZone = () => timeZone;
+
 export function setTimeZone(next: string): void {
   if (next === timeZone) return;
   timeZone = next;

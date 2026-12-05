@@ -118,7 +118,7 @@
     background: var(--color-accent);
   }
 
-  .engine-code {
+  .code-block-body {
     margin: 0;
     padding: 0.625rem 1rem 1rem;
     overflow-x: auto;
@@ -130,12 +130,12 @@
     overflow-wrap: anywhere;
   }
 
-  [data-wrap="false"] .engine-code {
+  [data-wrap="false"] .code-block-body {
     white-space: pre;
     overflow-wrap: normal;
   }
 
-  .engine-code:focus-visible {
+  .code-block-body:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: -2px;
   }
@@ -171,7 +171,7 @@
 
 @layer structure {
   /* 長いコードは先頭の行だけを見せ、下端を薄くして続きがあることを示す。高さは行数と行の高さから決める。 */
-  .code-block-wrapper[data-folded="true"] > .engine-code {
+  .code-block-wrapper[data-folded="true"] > .code-block-body {
     max-height: calc(var(--code-fold-lines) * 1.4em + 0.5rem);
     overflow-y: hidden;
     mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
@@ -204,15 +204,15 @@
   }
 
   /* 横に送れるコードは、続きがある側の端を薄くして、送れることを伝える。 */
-  .engine-code[data-overflow="end"] {
+  .code-block-body[data-overflow="end"] {
     mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
   }
 
-  .engine-code[data-overflow="start"] {
+  .code-block-body[data-overflow="start"] {
     mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
   }
 
-  .engine-code[data-overflow="start end"] {
+  .code-block-body[data-overflow="start end"] {
     mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
   }
 }

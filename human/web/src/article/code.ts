@@ -77,7 +77,7 @@ export function enhancePlainCodeBlocks(root: HTMLElement): void {
         copyButton(() => pre.textContent?.replace(/\n$/, "") ?? ""),
       ),
     );
-    pre.classList.add("engine-code");
+    pre.classList.add("code-block-body");
     pre.dataset.language = language;
     pre.tabIndex = 0;
     pre.replaceWith(wrapper);
