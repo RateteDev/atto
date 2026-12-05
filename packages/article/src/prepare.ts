@@ -14,7 +14,7 @@ export async function prepareSegments(
     version,
     segments: await yomilo.prepare(segments, host),
     rejected: segments.flatMap((item) =>
-      item.content.kind === "rejected" ? [{ index: item.index, html: markdownToHtml(item.content.value.source) }] : [],
+      item.type === "rejected" ? [{ index: item.index, html: markdownToHtml(item.source) }] : [],
     ),
   };
 }

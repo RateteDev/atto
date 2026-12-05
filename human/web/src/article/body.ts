@@ -6,6 +6,7 @@ import { enhanceFigures, type ZoomTarget } from "./figures";
 import { enhanceFolds } from "./folds";
 import { replaceRejected } from "./rejected";
 import { renderArticle } from "@atto/article/render";
+import { currentTimeZone } from "../client/format";
 import "../components/MarkdownContent.css";
 import "../components/CodeBlock.css";
 import "../components/Callout.css";
@@ -51,7 +52,7 @@ function trackOverflow(root: HTMLElement): void {
       el.removeAttribute("aria-label");
     }
   };
-  for (const el of root.querySelectorAll<HTMLElement>(".table-wrap, pre.engine-code")) {
+  for (const el of root.querySelectorAll<HTMLElement>(".table-wrap, pre.code-block-body")) {
     const update = () => {
       const sides = [el.scrollLeft > 1 ? "start" : "", el.scrollLeft + el.clientWidth < el.scrollWidth - 1 ? "end" : ""];
       el.dataset.overflow = sides.filter(Boolean).join(" ");
@@ -111,7 +112,7 @@ function enhanceBlocks(root: HTMLElement): void {
 export function renderPreparedBody(prepared: PreparedBody, zoom: (target: ZoomTarget) => void): HTMLElement {
   const content = document.createElement("div");
   content.className = "markdown-content";
-  const { title, html } = renderArticle(prepared.segments);
+  const { title, html } = renderArticle(prepared.segments, currentTimeZone());
   const body = document.createElement("div");
   body.className = "article-body";
   body.innerHTML = html;

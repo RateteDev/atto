@@ -1,8 +1,7 @@
-// 本番の画面の束。yomiloの描画部はブラウザに無い Buffer を使うので、差し替えて束ねる。
+// 本番の画面の束。
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { appIconSvg } from "./tools/app-icon";
-import { yomiloRenderPlugin } from "./tools/yomilo-render-plugin";
 import { buildVersion } from "./tools/version";
 
 const outdir = join(import.meta.dir, "public");
@@ -15,7 +14,6 @@ const r = await Bun.build({
   splitting: true,
   target: "browser",
   define: { __VERSION__: JSON.stringify(await buildVersion()) },
-  plugins: [yomiloRenderPlugin],
 });
 if (!r.success) {
   console.error(r.logs);

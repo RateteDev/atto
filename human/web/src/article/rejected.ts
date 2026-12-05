@@ -17,7 +17,7 @@ export function replaceRejected(
 ): HTMLElement[] {
   const html = new Map(rejected.map((item) => [item.index, item.html]));
   const indexes = segments
-    .filter((segment) => segment.content.kind === "rejected")
+    .filter((segment) => segment.type === "rejected")
     .map((segment) => segment.index);
   const paragraphs = root.querySelectorAll("p[data-rejected]");
   if (paragraphs.length !== indexes.length) {

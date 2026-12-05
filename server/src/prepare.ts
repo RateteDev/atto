@@ -4,11 +4,12 @@ import { type Segment, spanText } from "@yomilo/core";
 import type { MediaDelivery } from "@yomilo/directives/media";
 import type { PageFetch } from "@yomilo/directives/url-card";
 import { interpretPageTitle } from "@yomilo/directives/url-card/fetch";
+import { highlight } from "@yomilo/highlight";
 import { scanMentions } from "@atto/shared/mentions";
 import { markdownToHtml } from "@atto/article/markdown";
 import { type PreparedBody, prepareSegments } from "@atto/article/prepare";
 import { createHtmlRenderer } from "@yomilo/html";
-import { renderers } from "@atto/article/render";
+import { createRenderers } from "@atto/article/render";
 import { PREPARATION_VERSION } from "./preparation-version";
 import { type ArticleHost, createArticleYomilo } from "@atto/article/yomilo";
 import * as db from "./db";
@@ -21,24 +22,24 @@ const URL_CARD_TIMEOUT_MS = 5000;
 /** スレッドを開いたときに、まだ準備していない古い投稿をいくつまで準備するか。1回の応答の計算を抑えるため、残りは次に開いたときに回す。 */
 export const BACKFILL_PER_REQUEST = 3;
 const yomilo = createArticleYomilo();
-const draw = createHtmlRenderer(yomilo, renderers);
+const draw = createHtmlRenderer(yomilo, createRenderers(new Intl.DateTimeFormat().resolvedOptions().timeZone));
 
 function attachmentDelivery(env: PrepareEnv, src: string): MediaDelivery | null {
   const id = /^attachments\/([\w]+)/.exec(src)?.[1];
   const a = id ? db.getAttachment(env.DB, id) : null;
-  return a && a.size !== null ? { kind: "reference", value: { reference: `/api/attachments/${a.id}` } } : null;
+  return a && a.size !== null ? { type: "reference", reference: `/api/attachments/${a.id}` } : null;
 }
 
-const UNFETCHED_PAGE: PageFetch = { title: { state: "missing" }, icon: { state: "not-requested" } };
+const UNFETCHED_PAGE: PageFetch = { title: { type: "missing" }, icon: { type: "not-requested" } };
 
 async function fetchPage(href: string): Promise<PageFetch> {
   try {
     const res = await fetch(href, { signal: AbortSignal.timeout(URL_CARD_TIMEOUT_MS), headers: { "User-Agent": "atto URL card" } });
-    if (!res.ok) return { title: { state: "failed", value: { message: `HTTP ${res.status}` } }, icon: { state: "not-requested" } };
+    if (!res.ok) return { title: { type: "failed", message: `HTTP ${res.status}` }, icon: { type: "not-requested" } };
     const title = interpretPageTitle(await res.text());
-    return { title: title ? { state: "available", value: title } : { state: "missing" }, icon: { state: "not-requested" } };
+    return { title: title ? { type: "available", value: title } : { type: "missing" }, icon: { type: "not-requested" } };
   } catch (error) {
-    return { title: { state: "failed", value: { message: String(error) } }, icon: { state: "not-requested" } };
+    return { title: { type: "failed", message: String(error) }, icon: { type: "not-requested" } };
   }
 }
 
@@ -48,7 +49,8 @@ function host(env: PrepareEnv, missing: (src: string) => MediaDelivery, page: (h
     image: media,
     video: media,
     page,
-    tweet: () => ({ state: "unavailable", value: { reason: { kind: "missing" } } }),
+    tweet: () => ({ type: "missing" }),
+    highlight,
   };
 }
 
@@ -93,13 +95,13 @@ async function checkBody(env: PrepareEnv, body: string): Promise<{ prepared: Pre
   const checked = syntaxProblems(body);
   const problems: Problem[] = [...mentionProblems(env, body), ...checked.problems];
   for (const item of checked.segments) {
-    if (item.content.kind === "rejected") continue;
+    if (item.type === "rejected") continue;
     const absent: string[] = [];
     const trial = host(
       env,
       (src) => {
         absent.push(src);
-        return { kind: "reference", value: { reference: src } };
+        return { type: "reference", reference: src };
       },
       async () => UNFETCHED_PAGE,
     );

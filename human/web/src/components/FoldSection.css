@@ -1,15 +1,22 @@
 @layer structure {
-  .markdown-content .fold-toggle {
+  .markdown-content .fold {
+    margin: 1.25rem 0 0.625rem;
+  }
+
+  .markdown-content .fold > summary {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    width: 100%;
     padding: 0.25rem 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
+    font-size: 1.125rem;
+    font-weight: bold;
+    line-height: 1.5;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .markdown-content .fold > summary::-webkit-details-marker {
+    display: none;
   }
 
   .fold-mark {
@@ -18,11 +25,11 @@
     flex-shrink: 0;
   }
 
-  .fold-toggle[aria-expanded="true"] .fold-mark {
+  .fold[open] > summary .fold-mark {
     rotate: 90deg;
   }
 
-  .fold-body > :last-child {
+  .fold > :last-child {
     margin-bottom: 0;
   }
 }
@@ -32,15 +39,14 @@
     transition: rotate var(--motion-base) var(--ease-out);
   }
 
-  .fold-toggle {
+  .fold > summary {
     transition: opacity var(--motion-quick) ease-out;
   }
 
-  .fold-toggle:active {
+  .fold > summary:active {
     opacity: 0.6;
   }
 
-  /* 開いた中身は、見出しの下から少し下がりながら現れる。 */
   @keyframes fold-open {
     from {
       opacity: 0;
@@ -48,7 +54,7 @@
     }
   }
 
-  .fold-body {
+  .fold[open] > :not(summary) {
     animation: fold-open var(--motion-base) var(--ease-out);
   }
 }

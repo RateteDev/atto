@@ -62,16 +62,18 @@
         "@atto/shared": "workspace:*",
         "@yomilo/core": "catalog:",
         "@yomilo/directives": "catalog:",
+        "@yomilo/highlight": "catalog:",
         "@yomilo/html": "catalog:",
         "pino": "^10.4.0",
       },
     },
   },
   "catalog": {
-    "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-core-0.5.0.tgz",
-    "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-directives-0.5.0.tgz",
-    "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-html-0.5.0.tgz",
-    "@yomilo/rules": "https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-rules-0.5.0.tgz",
+    "@yomilo/core": "https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-core-0.7.0.tgz",
+    "@yomilo/directives": "https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-directives-0.7.0.tgz",
+    "@yomilo/highlight": "https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-highlight-0.7.0.tgz",
+    "@yomilo/html": "https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-html-0.7.0.tgz",
+    "@yomilo/rules": "https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-rules-0.7.0.tgz",
     "marked": "16.4.1",
   },
   "packages": {
@@ -205,13 +207,15 @@
 
     "@upsetjs/venn.js": ["@upsetjs/venn.js@2.0.0", "", { "optionalDependencies": { "d3-selection": "^3.0.0", "d3-transition": "^3.0.1" } }, "sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw=="],
 
-    "@yomilo/core": ["@yomilo/core@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-core-0.5.0.tgz", { "dependencies": { "mdast-util-from-markdown": "2.0.2", "mdast-util-frontmatter": "2.0.1", "mdast-util-gfm": "3.1.0", "micromark-extension-frontmatter": "2.0.0", "micromark-extension-gfm": "3.0.0", "shiki": "3.13.0" } }, "sha512-2tX0domR1S/JEsvdwU/m4RRer2p6NAl6QlnUnF4TEpom44sWE8jNkqqMGsY5tVPPCYA93i/XL8CwuniUvNh0eg=="],
+    "@yomilo/core": ["@yomilo/core@https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-core-0.7.0.tgz", { "dependencies": { "@types/mdast": "4.0.4", "mdast-util-from-markdown": "2.0.2", "mdast-util-frontmatter": "2.0.1", "mdast-util-gfm": "3.1.0", "micromark-extension-frontmatter": "2.0.0", "micromark-extension-gfm": "3.0.0" } }, "sha512-Sga5o2hn66mDaese9ng8ZCXw4paBS/K2MUslpUyklcBWZ87f+IEOWWQs4o4VunZO+/mI/pPFgvZRPoKnJtW3VQ=="],
 
-    "@yomilo/directives": ["@yomilo/directives@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-directives-0.5.0.tgz", { "dependencies": { "saxes": "6.0.0" }, "peerDependencies": { "@yomilo/core": "0.5.0" } }, "sha512-N2+YokluHMBtxHEYtPq1TUwwcOyPyWjn2lq3y13JQ+87cD98Y/JA6vK8A8XwyQIUo97VuDDlCGHt+UUNX+ApLg=="],
+    "@yomilo/directives": ["@yomilo/directives@https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-directives-0.7.0.tgz", { "dependencies": { "saxes": "6.0.0" }, "peerDependencies": { "@yomilo/core": "0.7.0" } }, "sha512-oda09v/tNrHiQiQc4ooXna6XZ9265jXXYaZ1kgXIpTtH1GENFp8ms5XRguOYB0adOhsZwh5kdMVV9ge0UpjhLQ=="],
 
-    "@yomilo/html": ["@yomilo/html@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-html-0.5.0.tgz", { "dependencies": { "@types/hast": "^3.0.5", "budoux": "^0.9.0", "hast-util-from-html-isomorphic": "^2.0.0", "hast-util-to-html": "^9.0.5" }, "peerDependencies": { "@yomilo/core": "0.5.0", "@yomilo/directives": "0.5.0" } }, "sha512-AgGj9+ZtFhnTVIZ4fQkov56PEHe5A7tUcDN/wH/t7vlJ14LvJ2PZAj22e656hkiyd/5ZgjMqdAIGT1ZiNJC1Tw=="],
+    "@yomilo/highlight": ["@yomilo/highlight@https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-highlight-0.7.0.tgz", { "dependencies": { "shiki": "3.13.0" }, "peerDependencies": { "@yomilo/core": "0.7.0" } }, "sha512-3O1L8hf25OTHmC0NMXsuvcqLIp6hFJoHX1j69+gF8ofIijRMrqDA9dV6lBsRquSi0RV/0txYzrq8pPVxJlWeQg=="],
 
-    "@yomilo/rules": ["@yomilo/rules@https://github.com/RateteDev/yomilo/releases/download/v0.5.0/yomilo-rules-0.5.0.tgz", { "dependencies": { "hast-util-from-html-isomorphic": "^2.0.0" }, "peerDependencies": { "@yomilo/core": "0.5.0" } }, "sha512-goud+LIr2428J6QB+xzwyJquiybLftEojRAzCle6oa/B57InYtQn8eBVr405TVGSdh6v6wvSlWeabQdjozhqwQ=="],
+    "@yomilo/html": ["@yomilo/html@https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-html-0.7.0.tgz", { "dependencies": { "@types/hast": "^3.0.5", "budoux": "^0.9.0", "hast-util-to-html": "^9.0.5" }, "peerDependencies": { "@yomilo/core": "0.7.0", "@yomilo/directives": "0.7.0" } }, "sha512-Fb8IAaHo56DbVOTz2z1YOyxZv0JKvarWpv8GYclcWfd9QiO/41CmdvVp0DMwsDdTBiRGUsCXiuE0ZdC0AB3Mbg=="],
+
+    "@yomilo/rules": ["@yomilo/rules@https://github.com/RateteDev/yomilo/releases/download/v0.7.0/yomilo-rules-0.7.0.tgz", { "dependencies": { "saxes": "6.0.0" }, "peerDependencies": { "@yomilo/core": "0.7.0" } }, "sha512-52NruFskVYrqS+Rtbhaiu89Ps/LYNQgiAH5M/kcQyynWZ1oXVo+pw8gFxDN97rSPCo7RshIK5EwGF+leEJ9liQ=="],
 
     "atomic-sleep": ["atomic-sleep@1.0.0", "", {}, "sha512-kNOjDqAh7px0XWNI+4QbzoiR/nTkHAWNud2uvnJquD1/x5a7EQZMJT0AczqK0Qn67oY/TTQ1LbUKajZpp3I9tQ=="],
 
@@ -349,21 +353,9 @@
 
     "hachure-fill": ["hachure-fill@0.5.2", "", {}, "sha512-3GKBOn+m2LX9iq+JC1064cSFprJY4jL1jCXTcpnfER5HYE2l/4EfWSGzkPa/ZDBmYI0ZOEj5VHV/eKnPGkHuOg=="],
 
-    "hast-util-from-dom": ["hast-util-from-dom@5.0.1", "", { "dependencies": { "@types/hast": "^3.0.0", "hastscript": "^9.0.0", "web-namespaces": "^2.0.0" } }, "sha512-N+LqofjR2zuzTjCPzyDUdSshy4Ma6li7p/c3pA78uTwzFgENbgbUrm2ugwsOdcjI1muO+o6Dgzp9p8WHtn/39Q=="],
-
-    "hast-util-from-html": ["hast-util-from-html@2.1.0", "", { "dependencies": { "@types/hast": "^3.0.0", "devlop": "^1.1.0", "hast-util-from-parse5": "^8.0.0", "parse5": "^8.0.0", "vfile": "^6.0.0", "vfile-message": "^4.0.0" } }, "sha512-873p9AuH93gBnATbH8rU3YvjTKxyrIeWd/M9tiLMzn3G82Os0xhQurctfnbYUSrDXoyjbJGpJ2qmTpefMw7ZaQ=="],
-
-    "hast-util-from-html-isomorphic": ["hast-util-from-html-isomorphic@2.0.0", "", { "dependencies": { "@types/hast": "^3.0.0", "hast-util-from-dom": "^5.0.0", "hast-util-from-html": "^2.0.0", "unist-util-remove-position": "^5.0.0" } }, "sha512-zJfpXq44yff2hmE0XmwEOzdWin5xwH+QIhMLOScpX91e/NSGPsAzNCvLQDIEPyO2TXi+lBmU6hjLIhV8MwP2kw=="],
-
-    "hast-util-from-parse5": ["hast-util-from-parse5@8.0.4", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/unist": "^3.0.0", "devlop": "^1.0.0", "hastscript": "^9.0.0", "property-information": "^7.0.0", "vfile": "^6.0.0", "vfile-location": "^5.0.0", "web-namespaces": "^2.0.0" } }, "sha512-Yq7XlXor0Cpb71sI2E0zpv8QxQ5a6rfhDEETk4bcgrFX2SvJAY2PHocWwFtL6U9qyfiyByW3wZ6sZEfP2kW81g=="],
-
-    "hast-util-parse-selector": ["hast-util-parse-selector@4.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-wkQCkSYoOGCRKERFWcxMVMOcYE2K1AaNLU8DXS9arxnLOUEWbOXKXiJUNzEpqZ3JOKpnha3jkFrumEjVliDe7A=="],
-
     "hast-util-to-html": ["hast-util-to-html@9.0.7", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/unist": "^3.0.0", "ccount": "^2.0.0", "comma-separated-tokens": "^2.0.0", "hast-util-whitespace": "^3.0.0", "html-void-elements": "^3.0.0", "mdast-util-to-hast": "^13.0.0", "property-information": "^7.0.0", "space-separated-tokens": "^2.0.0", "stringify-entities": "^4.0.0", "zwitch": "^2.0.4" } }, "sha512-HYNDA3qdnzUPitY/LcQm1nWs8z0cWFNH1Nz09jdI/tXifAqF7h3+jrLl4S/b9Mi4VSjn0Dsn54ctuTV6zhBthA=="],
 
     "hast-util-whitespace": ["hast-util-whitespace@3.0.0", "", { "dependencies": { "@types/hast": "^3.0.0" } }, "sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw=="],
-
-    "hastscript": ["hastscript@9.0.3", "", { "dependencies": { "@types/hast": "^3.0.0", "comma-separated-tokens": "^2.0.0", "hast-util-parse-selector": "^4.0.0", "property-information": "^7.0.0", "space-separated-tokens": "^2.0.0" } }, "sha512-1ALZXSmCGmW3h8AMz4R4+QKSKFi7sNgXLVwmwB8FYVtl1CwQ3WDkSAEY/d5tp1g/vbQgq2s1WlHgfO3jbw1TsA=="],
 
     "html-escaper": ["html-escaper@3.0.3", "", {}, "sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ=="],
 
@@ -493,8 +485,6 @@
 
     "package-manager-detector": ["package-manager-detector@1.10.0", "", {}, "sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ=="],
 
-    "parse5": ["parse5@8.1.1", "", { "dependencies": { "entities": "^9.0.0" } }, "sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w=="],
-
     "path-data-parser": ["path-data-parser@0.1.0", "", {}, "sha512-NOnmBpt5Y2RWbuv0LMzsayp3lVylAHLPUTut412ZA3l+C4uw4ZVkQbjShYCQ8TCpUMdPapr4YjUqLYD6v68j+w=="],
 
     "pino": ["pino@10.4.0", "", { "dependencies": { "@pinojs/redact": "^0.4.0", "atomic-sleep": "^1.0.0", "on-exit-leak-free": "^2.1.0", "pino-abstract-transport": "^3.0.0", "pino-std-serializers": "^7.0.0", "process-warning": "^5.0.0", "quick-format-unescaped": "^4.0.3", "real-require": "^1.0.0", "safe-stable-stringify": "^2.3.1", "sonic-boom": "^4.0.1", "thread-stream": "^4.0.0" }, "bin": { "pino": "bin.js" } }, "sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA=="],
@@ -565,8 +555,6 @@
 
     "unist-util-position": ["unist-util-position@5.0.0", "", { "dependencies": { "@types/unist": "^3.0.0" } }, "sha512-fucsC7HjXvkB5R3kTCO7kUjRdrS0BJt3M/FPxmHMBOm8JQi2BsHAHFsy27E0EolP8rp0NzXsJ+jNPyDWvOJZPA=="],
 
-    "unist-util-remove-position": ["unist-util-remove-position@5.0.0", "", { "dependencies": { "@types/unist": "^3.0.0", "unist-util-visit": "^5.0.0" } }, "sha512-Hp5Kh3wLxv0PHj9m2yZhhLt58KzPtEYKQQ4yxfYFEO7EvHwzyDYnduhHnY1mDxoqr7VUwVuHXk9RXKIiYS1N8Q=="],
-
     "unist-util-stringify-position": ["unist-util-stringify-position@4.0.0", "", { "dependencies": { "@types/unist": "^3.0.0" } }, "sha512-0ASV06AAoKCDkS2+xw5RXJywruurpbC4JZSm7nr7MOt1ojAzvyyaO+UxZf18j8FCF6kmzCZKcAgN/yu2gm2XgQ=="],
 
     "unist-util-visit": ["unist-util-visit@5.2.0", "", { "dependencies": { "@types/unist": "^3.0.0", "unist-util-is": "^6.0.0", "unist-util-visit-parents": "^6.1.0" } }, "sha512-fpsYs/VVoZxfGY9/j3FQpZmN8wdLJaV1Pt38AaJNZu9uKIHcFU3halCdBveEq1HGKO1OEfJY65w1zvoFV1b3qQ=="],
@@ -577,11 +565,7 @@
 
     "vfile": ["vfile@6.0.3", "", { "dependencies": { "@types/unist": "^3.0.0", "vfile-message": "^4.0.0" } }, "sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q=="],
 
-    "vfile-location": ["vfile-location@5.0.4", "", { "dependencies": { "@types/unist": "^3.0.0", "vfile": "^6.0.0" } }, "sha512-vEvxatYZCIpNvzGk2UD+u4I/sZkSKoOsdRCbkOIsN73QpJbriJ1qvvBAL1PeI0y55Leoqf7pORbaSPpG/smmOg=="],
-
     "vfile-message": ["vfile-message@4.0.4", "", { "dependencies": { "@types/unist": "^3.0.0", "unist-util-stringify-position": "^4.0.0" } }, "sha512-66ycRswIkNmHH9PHku7ADtv5RVwgIrOcuv3J8Svz6h4qgGRrKVa+9/neuKyJZUXyOpYwLTvS+whZ4R2urHHgQg=="],
-
-    "web-namespaces": ["web-namespaces@2.0.1", "", {}, "sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ=="],
 
     "xmlchars": ["xmlchars@2.2.0", "", {}, "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw=="],
 
@@ -612,8 +596,6 @@
     "katex/commander": ["commander@8.3.0", "", {}, "sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww=="],
 
     "mermaid/dompurify": ["dompurify@3.5.1", "", { "optionalDependencies": { "@types/trusted-types": "^2.0.7" } }, "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg=="],
-
-    "parse5/entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
 
     "cytoscape-fcose/cose-base/layout-base": ["layout-base@2.0.1", "", {}, "sha512-dp3s92+uNI1hWIpPGH3jK2kxE2lMjdXdr+DH8ynZHpd6PUlH6x6cbuXnoMmiNumznqaNO31xu9e79F0uuZ0JFg=="],
 

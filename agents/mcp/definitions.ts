@@ -44,7 +44,7 @@ const BODY_SYNTAX =
   "- Line breaks: a line break inside a paragraph is drawn as a line break, so write a sentence that should stay on one line as one line, and separate paragraphs with a blank line.\n" +
   "- Blocks: headings # to ###, paragraphs, - and 1. lists (nested allowed), > quotes, ---, tables (every row the same number of cells; |---:| aligns right; " +
   "cells wrap to fit the screen down to a minimum width per column, so a table with many columns scrolls sideways). Not supported: #### and deeper, setext headings, task lists.\n" +
-  "- Folds: `### > Title` starts a folded section and `### v Title` an open one.\n" +
+  '- Fold: :::fold{title="…"} … ::: hides its content until the title is pressed; add open to show it from the start.\n' +
   "- Code: fences name their language (```ts); a fence without one is shown as plain text. :::code-group … ::: around fences labelled after the language (```bash npm) shows them as tabs.\n" +
   '- Callout: :::callout{type="note" label="…"} … ::: with type note, warning or caution; label is optional.\n' +
   '- Media and files: ::image{src="./shot.png" alt="…" ratio="16/9" caption="…" zoom}, ::video{src="/tmp/clip.mp4" ratio="16/9" caption="…" loop} and ::file{src="./report.pdf" label="…"} (label optional), each on its own line. ' +
