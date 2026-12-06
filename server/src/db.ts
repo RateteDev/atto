@@ -90,24 +90,16 @@ export function setThreadIcon(db: Database, id: string, icon: string | null): vo
   db.query("UPDATE threads SET icon = ? WHERE id = ?").run(icon, id);
 }
 
-export type AddPostResult = { post: Post } | { conflict: number };
-
-export function addPost(db: Database, threadId: string, author: string, body: string, noSelfPostAfter?: number): AddPostResult {
+export function addPost(db: Database, threadId: string, author: string, body: string): Post {
   const now = Date.now();
-  return db.transaction((): AddPostResult => {
-    if (noSelfPostAfter !== undefined) {
-      const existing = db
-        .query<{ seq: number }, [string, string, number]>("SELECT seq FROM posts WHERE thread_id = ?1 AND author = ?2 AND seq > ?3 ORDER BY seq DESC LIMIT 1")
-        .get(threadId, author, noSelfPostAfter);
-      if (existing) return { conflict: existing.seq };
-    }
+  return db.transaction((): Post => {
     const row = db
       .query<{ seq: number }, [string, string, string, number]>(
         "INSERT INTO posts (thread_id, seq, author, body, created_at) VALUES (?1, (SELECT coalesce(max(seq), 0) + 1 FROM posts WHERE thread_id = ?1), ?2, ?3, ?4) RETURNING seq",
       )
       .get(threadId, author, body, now);
     db.query("UPDATE threads SET updated_at = ? WHERE id = ?").run(now, threadId);
-    return { post: { thread_id: threadId, seq: row!.seq, author, body, created_at: now } };
+    return { thread_id: threadId, seq: row!.seq, author, body, created_at: now };
   })();
 }
 
@@ -314,7 +306,6 @@ export function getParticipant(db: Database, id: string): Participant | null {
   return db.query<Participant, [string]>(`SELECT ${PARTICIPANT_COLUMNS} FROM participants WHERE id = ?`).get(id);
 }
 
-/** 初めてその名前で繋いだエージェントを参加者にする。 */
 export function createAgent(db: Database, name: string): Participant {
   return db.query<Participant, [string, string, number]>(`INSERT INTO participants (id, kind, name, created_at) VALUES (?, 'agent', ?, ?) RETURNING ${PARTICIPANT_COLUMNS}`).get(newId("pt"), name, Date.now())!;
 }

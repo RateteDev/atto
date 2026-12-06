@@ -95,12 +95,11 @@ function preferencesOf(value: unknown): string {
  * 投稿を保存して配る。描画準備は知らせる前に残し、画面が読みに来たときにそろっているようにする。
  * 所有者の画面の投稿も、エージェントの投稿も、この1か所を通る。
  */
-function savePost(env: Env, author: string, threadId: string, body: string, prepared: PreparedBody | undefined, noSelfPostAfter?: number): db.AddPostResult {
-  const result = db.addPost(env.DB, threadId, author, body, noSelfPostAfter);
-  if ("conflict" in result) return result;
-  if (prepared) savePrepared(env, result.post, prepared);
-  env.HUB.publish({ type: "post", seq: result.post.seq, thread_id: threadId, author });
-  return result;
+function savePost(env: Env, author: string, threadId: string, body: string, prepared: PreparedBody | undefined): db.Post {
+  const post = db.addPost(env.DB, threadId, author, body);
+  if (prepared) savePrepared(env, post, prepared);
+  env.HUB.publish({ type: "post", seq: post.seq, thread_id: threadId, author });
+  return post;
 }
 
 function updateThread(env: Env, id: string, change: { state?: "open" | "archived"; tags?: string[]; title?: string | null; icon?: string | null }): db.Thread {
@@ -161,14 +160,21 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     env.HUB.publish({ type: "participants" });
     return Response.json({ ok: true });
   }
-  // アイコンの画像。エージェントのローカルの受け口は起動のたびに送るので、同じ画像なら何も変えずに返す。
-  if (parts[0] === "me" && parts[1] === "icon" && parts.length === 2 && m === "PUT") {
-    const changed = await saveIcon(env, me, request.headers.get("Content-Type") ?? "", await request.arrayBuffer());
+  if (parts[0] === "participants" && parts.length === 1 && m === "GET") return Response.json(db.listParticipants(env.DB).map((p) => participantView(env, p)));
+  if (parts[0] === "participants" && parts.length === 1 && m === "POST") {
+    const { name } = (await request.json().catch(() => ({}))) as { name?: unknown };
+    const { participant, created } = auth.registerAgent(env, name);
+    return Response.json({ ...participantView(env, participant), created });
+  }
+  if (parts[0] === "participants" && parts[1] && parts[2] === "icon" && parts.length === 3 && m === "PUT") {
+    const target = db.getParticipant(env.DB, parts[1]);
+    if (!target) return bad(404, "no such participant");
+    if (target.kind === "owner" && session.kind !== "owner") return bad(403, "only the owner changes the owner's icon");
+    const changed = await saveIcon(env, target, request.headers.get("Content-Type") ?? "", await request.arrayBuffer());
     return Response.json({ changed });
   }
-  if (parts[0] === "participants" && parts.length === 1) return Response.json(db.listParticipants(env.DB).map((p) => participantView(env, p)));
   if (parts[0] === "owner" && parts.length === 1 && m === "GET") return Response.json(db.ownerProfile(env.DB));
-  if (parts[0] === "participants" && parts[2] === "icon" && m === "GET") {
+  if (parts[0] === "participants" && parts[1] && parts[2] === "icon" && parts.length === 3 && m === "GET") {
     const file = await env.FILES.get("icons", parts[1]);
     if (!file) return bad(404, "no icon");
     // 画像はエージェントが上げた任意のファイルなので、SVGのスクリプトがURLを直接開いたときに動かないよう、添付と同じく隔離して返す。
@@ -215,9 +221,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
       const prepared = await prepareForSave(env, me.id, body);
       const thread = db.createThread(env.DB, me.id, tagsOf(tags));
-      const saved = savePost(env, me.id, thread.id, body, prepared);
-      if ("conflict" in saved) return bad(500, "internal error");
-      return Response.json({ thread, post: saved.post });
+      return Response.json({ thread, post: savePost(env, me.id, thread.id, body, prepared) });
     }
   }
   if (parts[0] === "threads" && parts[1]) {
@@ -256,15 +260,9 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       return Response.json({ thread, ...page, posts });
     }
     if (parts[2] === "posts" && m === "POST") {
-      const { body, no_self_post_after } = (await request.json().catch(() => ({}))) as { body?: unknown; no_self_post_after?: unknown };
+      const { body } = (await request.json().catch(() => ({}))) as { body?: unknown };
       if (typeof body !== "string" || !body.trim()) return bad(400, "body is required");
-      const guard = positionOf("no_self_post_after", no_self_post_after);
-      const prepared = await prepareForSave(env, me.id, body);
-      const saved = savePost(env, me.id, thread.id, body, prepared, guard);
-      if ("conflict" in saved) {
-        return Response.json({ error: `a newer post by you already exists after seq ${guard}`, seq: saved.conflict }, { status: 409 });
-      }
-      return Response.json(saved.post);
+      return Response.json(savePost(env, me.id, thread.id, body, await prepareForSave(env, me.id, body)));
     }
     const seq = parts[2] === "posts" && parts.length === 4 ? Number(parts[3]) : NaN;
     if (Number.isInteger(seq) && m === "GET") {

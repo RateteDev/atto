@@ -1,4 +1,3 @@
-// 参加者のアイコンを置く処理。所有者が画面から替える口と、エージェントのローカルの受け口が起動のときに送る口が、同じ書き方を使う。
 import { sha256 } from "@atto/shared/access-key";
 import { MAX_ICON_BYTES } from "@atto/shared/profile";
 import * as db from "./db";
