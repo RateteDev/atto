@@ -1,11 +1,9 @@
 // 画面のテーマ。標準の値は styles/tokens.css が、ほかのテーマの値と専用の見た目は themes/<名前>.css が持つ。
 // テーマのCSSは、部品のCSSより後に効くよう main.ts が最後に読み込む。
 // ここは選んだ名前を <html data-theme> に付けて端末に覚えさせ、テーマが持つ演出を始めたり止めたりする。
-import { startGameEffects } from "./game";
 import { startGame2Effects } from "./game2";
-import { startPixelEffects } from "./pixel";
 
-export type ThemeId = "default" | "game" | "game2" | "pixel";
+export type ThemeId = "game2";
 
 type Theme = {
   id: ThemeId;
@@ -17,40 +15,32 @@ type Theme = {
 };
 
 export const THEMES: readonly Theme[] = [
-  { id: "default", label: "標準" },
-  {
-    id: "game",
-    label: "ゲーム",
-    fonts: "https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap",
-    start: startGameEffects,
-  },
   {
     id: "game2",
     label: "ゲーム2",
     fonts: "https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap",
     start: startGame2Effects,
   },
-  { id: "pixel", label: "ドット", fonts: "https://fonts.googleapis.com/css2?family=DotGothic16&family=Pixelify+Sans:wght@500;700&display=swap", start: startPixelEffects },
 ];
+const INITIAL: ThemeId = "game2";
 
 // public/index.html は、描く前にこの名前で読んで data-theme を付ける。
 const STORAGE_KEY = "atto-theme";
 const listeners = new Set<() => void>();
 let stop: (() => void) | undefined;
 
-/** 端末に覚えさせたテーマ。保存を読めない場所（埋め込みの枠など）では標準にする。 */
 export function savedTheme(): ThemeId {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return THEMES.find((theme) => theme.id === saved)?.id ?? "default";
+    return THEMES.find((theme) => theme.id === saved)?.id ?? INITIAL;
   } catch {
-    return "default";
+    return INITIAL;
   }
 }
 
 export function currentTheme(): ThemeId {
   const applied = document.documentElement.dataset.theme;
-  return THEMES.find((theme) => theme.id === applied)?.id ?? "default";
+  return THEMES.find((theme) => theme.id === applied)?.id ?? INITIAL;
 }
 
 /** テーマの字体を読み込む。同じスタイルシートは1度だけ足す。 */
