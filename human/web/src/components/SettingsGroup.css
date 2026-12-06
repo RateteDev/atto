@@ -28,6 +28,8 @@
     font-size: 0.875rem;
     line-height: 1.5;
     overflow-wrap: anywhere;
+    white-space: pre-line;
+    word-break: auto-phrase;
   }
 
   .settings-group-note[data-tone="error"] {

@@ -1,10 +1,13 @@
 import { call, errorText } from "../client/api";
 import { haptic } from "../client/haptics";
 import { play } from "../client/motion";
-import { onProfilesChange, profileOf } from "../client/profiles";
+import { agentProfiles, loadProfiles, onProfilesChange, profileOf } from "../client/profiles";
 import type { ApiKey } from "../client/types";
 import type { ConfirmRequest } from "../components/ConfirmDialog";
 import { createPageHeader } from "../components/PageHeader";
+import { type AgentDetailScreen, createAgentDetailScreen } from "./settings/AgentDetailScreen";
+import { createAgentRegisterScreen } from "./settings/AgentRegisterScreen";
+import { createAgentsScreen } from "./settings/AgentsScreen";
 import { createApiKeyDetailScreen } from "./settings/ApiKeyDetailScreen";
 import { createApiKeyScreen } from "./settings/ApiKeyScreen";
 import { createApiKeysScreen } from "./settings/ApiKeysScreen";
@@ -57,13 +60,19 @@ export function createSettingsPage(callbacks: {
   let selfPage: SelfScreen | null = null;
   let preferencesPage: PreferencesScreen | null = null;
   let keyPage: { id: string; screen: SettingsScreen } | null = null;
+  let agentPage: AgentDetailScreen | null = null;
 
   const apiKeysScreen = createApiKeysScreen({
     openIssue: () => navigation.push(createApiKeyScreen({ onError: showError, onIssued: () => void showKeys().catch(showError) })),
     open: openKey,
   });
+  const agentsScreen = createAgentsScreen({
+    openRegister: () => navigation.push(createAgentRegisterScreen({ onError: showError, onRegistered: (id) => void showRegistered(id).catch(showError) })),
+    open: openAgent,
+  });
   const root = createRootScreen(profileOf(OWNER), {
     openSelf,
+    openAgents: () => navigation.push(agentsScreen),
     openApiKeys: () => navigation.push(apiKeysScreen),
     openPreferences,
     onError: showError,
@@ -79,6 +88,17 @@ export function createSettingsPage(callbacks: {
     const screen = createSelfScreen(profileOf(OWNER), showError);
     selfPage = screen;
     navigation.push(screen);
+  }
+
+  function openAgent(id: string): void {
+    agentPage = createAgentDetailScreen(profileOf(id), showError);
+    navigation.push(agentPage);
+  }
+
+  async function showRegistered(id: string): Promise<void> {
+    await loadProfiles();
+    navigation.back();
+    openAgent(id);
   }
 
   function openKey(id: string): void {
@@ -113,6 +133,8 @@ export function createSettingsPage(callbacks: {
     root.setProfile(profileOf(OWNER));
     selfPage?.setProfile(profileOf(OWNER));
     preferencesPage?.setProfile(profileOf(OWNER));
+    agentsScreen.setList(agentProfiles());
+    agentPage?.refresh();
   }
 
   /** 一覧へ戻ったときに、スクロールの位置を元へ戻す。 */

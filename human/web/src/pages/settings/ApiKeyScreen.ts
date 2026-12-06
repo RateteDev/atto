@@ -17,7 +17,7 @@ export function createApiKeyScreen(callbacks: { onError: (e: unknown) => void; o
   label.input.maxLength = MAX_NAME_LENGTH;
   const form = createSettingsGroup({
     rows: [label.element],
-    note: "札は、一覧でキーを見分けるためのものです。エージェントの名前とアイコンは、エージェントが繋ぐときに自分で決めます。",
+    note: "札は、一覧でキーを見分けるためのものです。",
   });
   const issued = createSettingsGroup({ title: "発行したキー" });
   issued.element.hidden = true;
