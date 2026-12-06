@@ -31,7 +31,7 @@ typecheck:
 
 # ─── Agents ───
 
-# ローカルの受け口（MCP）を標準入出力で起こす。ATTO_URL・ATTO_API_KEY・ATTO_NAME・ATTO_ICON が要る（AGENTS.md）
+# ローカルの受け口（MCP）を標準入出力で起こす。ATTO_URL・ATTO_API_KEY・ATTO_NAME が要る（AGENTS.md）
 [group('Agents')]
 mcp-local:
     bun agents/mcp/local.ts

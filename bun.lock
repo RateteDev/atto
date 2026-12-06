@@ -13,16 +13,13 @@
       "name": "@atto/cli",
       "dependencies": {
         "@atto/client": "workspace:*",
-        "@atto/shared": "workspace:*",
       },
     },
     "agents/mcp": {
       "name": "@atto/mcp",
       "dependencies": {
         "@atto/client": "workspace:*",
-        "@atto/shared": "workspace:*",
         "@modelcontextprotocol/server": "2.4.0",
-        "zod": "^4.6.7",
       },
     },
     "human/web": {
@@ -50,6 +47,7 @@
       "name": "@atto/client",
       "dependencies": {
         "@atto/shared": "workspace:*",
+        "zod": "^4.6.7",
       },
     },
     "packages/shared": {
