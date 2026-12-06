@@ -6,7 +6,6 @@
     ".": "./index.ts"
   },
   "dependencies": {
-    "@atto/client": "workspace:*",
-    "@atto/shared": "workspace:*"
+    "@atto/client": "workspace:*"
   }
 }

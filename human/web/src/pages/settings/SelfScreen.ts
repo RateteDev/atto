@@ -1,11 +1,10 @@
 import { MAX_NAME_LENGTH } from "@atto/shared/profile";
 import { call } from "../../client/api";
-import { createAvatar } from "../../client/profiles";
 import type { Profile } from "../../client/types";
 import { createSettingsButton } from "../../components/SettingsButton";
 import { createSettingsTextField } from "../../components/SettingsField";
 import { createSettingsGroup } from "../../components/SettingsGroup";
-import { createSettingsRow } from "../../components/SettingsRow";
+import { createIconRow } from "./IconRow";
 import { createScreenBody, type SettingsScreen } from "./types";
 
 export type SelfScreen = SettingsScreen & {
@@ -13,41 +12,10 @@ export type SelfScreen = SettingsScreen & {
   setProfile: (profile: Profile) => void;
 };
 
-/** アイコンは長辺256pxのPNGに縮めてから送り、スマートフォンの写真をそのまま置かない。 */
-async function shrinkIcon(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("画像を変換できませんでした"))), "image/png"));
-}
-
 export function createSelfScreen(initial: Profile, onError: (e: unknown) => void): SelfScreen {
   let profile = initial;
-  const picker = document.createElement("input");
-  picker.type = "file";
-  picker.accept = "image/*";
-  picker.hidden = true;
-  const iconRow = createSettingsRow({ kind: "action", label: "アイコンを変える" }, () => picker.click());
-  iconRow.element.classList.add("settings-avatar-row");
-  const showAvatar = () => {
-    iconRow.element.querySelector(".avatar")?.remove();
-    iconRow.element.prepend(createAvatar(profile.id));
-  };
-  showAvatar();
-  picker.addEventListener("change", async () => {
-    const file = picker.files?.[0];
-    picker.value = "";
-    if (!file) return;
-    try {
-      await call("/api/me/icon", { method: "PUT", headers: { "Content-Type": "image/png" }, body: await shrinkIcon(file) });
-    } catch (e) {
-      onError(e);
-    }
-  });
-  const icon = createSettingsGroup({ rows: [iconRow.element] });
+  const iconRow = createIconRow(profile.id, onError);
+  const icon = createSettingsGroup({ rows: [iconRow.row] });
 
   const name = createSettingsTextField({ label: "名前", placeholder: "名前" });
   name.input.value = profile.name;
@@ -66,7 +34,7 @@ export function createSelfScreen(initial: Profile, onError: (e: unknown) => void
     }
   });
   const body = createScreenBody(icon.element, nameGroup.element, save);
-  body.append(picker);
+  body.append(iconRow.picker);
   return {
     title: profile.name,
     element: body,
@@ -74,7 +42,7 @@ export function createSelfScreen(initial: Profile, onError: (e: unknown) => void
       const edited = name.input.value !== profile.name;
       profile = next;
       if (!edited) name.input.value = next.name;
-      showAvatar();
+      iconRow.refresh();
     },
   };
 }

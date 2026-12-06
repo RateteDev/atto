@@ -75,11 +75,14 @@ export function requireFreeName(env: AuthEnv, name: string, self?: string): void
   if (holder && holder.id !== self) throw new HttpError(409, `name is already used by another participant: ${holder.name}`);
 }
 
-/**
- * 要求の書き手になる参加者。所有者はアクセスキーの1人で、エージェントは名前の見出しで引き、いなければ作る。
- * 同じ名前は同じ参加者なので、別のセッションや別のAPIキーで繋いでも、呼びかけの宛先と過去の発言が1人のまま続く。
- * 所有者と同じ名前は、呼びかけの宛先を所有者と取り違えるので断る。
- */
+function agentNamed(env: AuthEnv, rawName: unknown): { name: string; agent: db.Participant | null } {
+  const name = cleanName(rawName);
+  if (name.toLowerCase() === OWNER_ALIAS) throw new HttpError(409, `"${OWNER_ALIAS}" is reserved for mentioning the owner; an agent takes another name`);
+  const holder = db.participantNamed(env.DB, name);
+  if (holder?.kind === "owner") throw new HttpError(409, `name is already used by the owner: ${holder.name}`);
+  return { name, agent: holder };
+}
+
 export function participantOf(env: AuthEnv, session: Session, request: Request): db.Participant {
   if (session.kind === "owner") return db.getParticipant(env.DB, OWNER)!;
   const raw = request.headers.get(NAME_HEADER);
@@ -90,14 +93,17 @@ export function participantOf(env: AuthEnv, session: Session, request: Request):
   } catch {
     throw new HttpError(400, `${NAME_HEADER} must be percent-encoded UTF-8`);
   }
-  const name = cleanName(decoded);
-  if (name.toLowerCase() === OWNER_ALIAS) throw new HttpError(409, `"${OWNER_ALIAS}" is reserved for mentioning the owner; connect with another name`);
-  const holder = db.participantNamed(env.DB, name);
-  if (holder?.kind === "owner") throw new HttpError(409, `name is already used by the owner: ${holder.name}`);
-  if (holder) return holder;
-  const created = db.createAgent(env.DB, name);
+  const { name, agent } = agentNamed(env, decoded);
+  if (!agent) throw new HttpError(403, `no agent is registered as "${name}"; agents are registered in the owner's settings or with register_agent`);
+  return agent;
+}
+
+export function registerAgent(env: AuthEnv, rawName: unknown): { participant: db.Participant; created: boolean } {
+  const { name, agent } = agentNamed(env, rawName);
+  if (agent) return { participant: agent, created: false };
+  const participant = db.createAgent(env.DB, name);
   env.HUB.publish({ type: "participants" });
-  return created;
+  return { participant, created: true };
 }
 
 // ---- エージェントのAPIキー ----

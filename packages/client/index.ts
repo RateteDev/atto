@@ -17,7 +17,6 @@ export { resolveTokenProvider, type TokenProvider } from "./token";
 export {
   createDownloadDir,
   DEFAULT_DOWNLOADS_PREFIX,
-  readIconFile,
   removeAbandonedDownloads,
   type SavedAttachment,
 } from "./attachments";
@@ -32,26 +31,26 @@ export type ThreadListItem = {
   state: "open" | "archived";
   tags: string[];
   updated_at: string;
-  posts: number;
+  messages: number;
 };
 
-export type FormattedPost = {
+export type Message = {
   seq: number;
   author: string;
   at: string;
   body: string;
 };
 
-export type ReadThreadResult = {
+export type ReadMessagesResult = {
   state: "open" | "archived";
   has_older: boolean;
   has_newer: boolean;
-  posts: FormattedPost[];
+  messages: Message[];
 };
 
-export type SearchPostsResult = {
+export type SearchMessagesResult = {
   has_older: boolean;
-  posts: FormattedPost[];
+  messages: Message[];
 };
 
 export type UpdateThreadResult = {
@@ -130,7 +129,7 @@ export function createClient(options: ClientOptions) {
     return owner;
   }
 
-  async function formatPosts(posts: readonly RawPost[]): Promise<FormattedPost[]> {
+  async function messagesOf(posts: readonly RawPost[]): Promise<Message[]> {
     const { time_zone } = await readOwner();
     return posts.map((p) => ({
       seq: p.seq,
@@ -140,26 +139,20 @@ export function createClient(options: ClientOptions) {
     }));
   }
 
-  async function resolveBody(input: { body?: string; bodyFile?: string; baseDir?: string }): Promise<string> {
-    if (input.body !== undefined && input.bodyFile !== undefined) {
-      throw new Error("give either body or bodyFile, not both");
+  async function bodyOf(bodyFile: string): Promise<string> {
+    const fullPath = resolve(bodyFile);
+    return attachLocalFiles(await readFile(fullPath, "utf8"), dirname(fullPath), uploadAttachment);
+  }
+
+  async function readImage(path: string, label: string): Promise<{ name: string; mime: string; bytes: Buffer }> {
+    if (path.startsWith(".")) {
+      throw new Error(`${label}: give the image as an absolute path, not ${path}`);
     }
-    if (input.bodyFile !== undefined) {
-      const fullPath = resolve(input.bodyFile);
-      const raw = await readFile(fullPath, "utf8");
-      return attachLocalFiles(raw, dirname(fullPath), uploadAttachment);
-    }
-    if (input.body !== undefined) {
-      return attachLocalFiles(input.body, input.baseDir ?? process.cwd(), uploadAttachment);
-    }
-    throw new Error("body or bodyFile is required");
+    return readIconFile(path, label);
   }
 
   async function uploadThreadIcon(path: string): Promise<string> {
-    if (path.startsWith(".")) {
-      throw new Error(`Not changed: give the image as an absolute path, not ${path}`);
-    }
-    const { name: fileName, mime, bytes } = await readIconFile(path, "Not changed");
+    const { name: fileName, mime, bytes } = await readImage(path, "Not changed");
     const info = await uploadAttachment(fileName, mime, bytes);
     return attachmentPath(info.id, info.name);
   }
@@ -169,10 +162,6 @@ export function createClient(options: ClientOptions) {
     name,
     userAgent,
     readOwner,
-    async setIcon(iconPath: string): Promise<{ changed: boolean }> {
-      const { mime, bytes } = await readIconFile(iconPath, "ATTO_ICON");
-      return api("/api/me/icon", { method: "PUT", headers: { "Content-Type": mime }, body: bytes });
-    },
     async listThreads(state: "open" | "archived" | "all" = "open"): Promise<ThreadListItem[]> {
       const [threads, { time_zone }] = await Promise.all([api(`/api/threads?state=${encodeURIComponent(state)}`), readOwner()]);
       return (threads as any[]).map((t) => ({
@@ -181,15 +170,14 @@ export function createClient(options: ClientOptions) {
         state: t.state,
         tags: t.tags,
         updated_at: zonedTime(t.updated_at, time_zone),
-        posts: t.post_count,
+        messages: t.post_count,
       }));
     },
-    async createThread(input: { body?: string; bodyFile?: string; baseDir?: string; tags?: string[] }): Promise<{ thread: string; seq: number }> {
-      const body = await resolveBody(input);
-      const r = await send("/api/threads", "POST", { body, tags: input.tags ?? [] });
+    async createThread(input: { bodyFile: string; tags?: string[] }): Promise<{ thread: string; seq: number }> {
+      const r = await send("/api/threads", "POST", { body: await bodyOf(input.bodyFile), tags: input.tags ?? [] });
       return { thread: r.thread.id, seq: r.post.seq };
     },
-    async readThread(input: { thread: string; before?: number; after?: number; limit?: number }): Promise<ReadThreadResult> {
+    async readMessages(input: { thread: string; before?: number; after?: number; limit?: number }): Promise<ReadMessagesResult> {
       const r = await send(`${threadPath(input.thread)}/reads`, "POST", {
         before: input.before,
         after: input.after,
@@ -199,24 +187,21 @@ export function createClient(options: ClientOptions) {
         state: r.thread.state,
         has_older: r.has_older,
         has_newer: r.has_newer,
-        posts: await formatPosts(r.posts),
+        messages: await messagesOf(r.posts),
       };
     },
-    async postMessage(input: { thread: string; body?: string; bodyFile?: string; baseDir?: string; noSelfPostAfter?: number }): Promise<{ seq: number }> {
-      const body = await resolveBody(input);
-      const payload: Record<string, unknown> = { body };
-      if (input.noSelfPostAfter !== undefined) payload.no_self_post_after = input.noSelfPostAfter;
-      const r = await send(`${threadPath(input.thread)}/posts`, "POST", payload);
+    async postMessage(input: { thread: string; bodyFile: string }): Promise<{ seq: number }> {
+      const r = await send(`${threadPath(input.thread)}/posts`, "POST", { body: await bodyOf(input.bodyFile) });
       return { seq: r.seq };
     },
-    async search(input: { thread: string; query?: string; author?: string; before?: number; limit?: number }): Promise<SearchPostsResult> {
+    async searchMessages(input: { thread: string; query?: string; author?: string; before?: number; limit?: number }): Promise<SearchMessagesResult> {
       const params = new URLSearchParams({ thread: input.thread });
       if (input.query !== undefined) params.set("q", input.query);
       if (input.author !== undefined) params.set("author", input.author);
       if (input.before !== undefined) params.set("before", String(input.before));
       if (input.limit !== undefined) params.set("limit", String(input.limit));
       const r = await api(`/api/search/posts?${params}`);
-      return { has_older: r.has_older, posts: await formatPosts(r.posts) };
+      return { has_older: r.has_older, messages: await messagesOf(r.posts) };
     },
     async updateThread(input: { thread: string; state?: "open" | "archived"; tags?: string[]; icon?: string | null }): Promise<UpdateThreadResult> {
       const icon = typeof input.icon === "string" && LOCAL_PATH_PATTERN.test(input.icon) ? await uploadThreadIcon(input.icon) : input.icon;
@@ -238,6 +223,17 @@ export function createClient(options: ClientOptions) {
         (id) => fetchApi(`/api/attachments/${encodeURIComponent(id)}`),
       );
       return { dir, files };
+    },
+    async registerAgent(input: { name: string; icon?: string }): Promise<{ created: boolean; icon_changed: boolean }> {
+      const image = input.icon === undefined ? undefined : await readImage(input.icon, "Not registered");
+      const agent = await send("/api/participants", "POST", { name: input.name });
+      if (!image) return { created: agent.created, icon_changed: false };
+      const { changed } = await api(`/api/participants/${encodeURIComponent(agent.id)}/icon`, {
+        method: "PUT",
+        headers: { "Content-Type": image.mime },
+        body: image.bytes,
+      });
+      return { created: agent.created, icon_changed: changed };
     },
   };
 }
