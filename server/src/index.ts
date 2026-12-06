@@ -381,8 +381,7 @@ env.HUB.subscribe((frame) => {
   if (frame.type === "post") push.posted(env, frame.thread_id, frame.seq).catch((e) => log.error({ err: e }, "push failed"));
 });
 const server = Bun.serve({
-  // 外へ出すのはトンネルの役目で、同じホストの外からは平文のポートへ届かないようにする。
-  hostname: "127.0.0.1",
+  hostname: env.LISTEN_ADDRESS,
   port: env.PORT,
   // 待つURLは20秒ごとに空行を送り、添付の受け渡しや描画準備は10秒を超えることがある。既定の10秒で切られないようにする。
   idleTimeout: 120,

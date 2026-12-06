@@ -1,6 +1,7 @@
 // サーバーの設定と、プロセスに1つずつ置く部品。設定は環境変数から読み、必須の値が欠けていたら起動のときに失敗させる。
 import type { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
+import { isIP } from "node:net";
 import { join } from "node:path";
 import { Files } from "./files";
 import { Hub } from "./hub";
@@ -10,6 +11,7 @@ import { applySchema, openDatabase } from "./sqlite";
 
 export type Env = {
   PORT: number;
+  LISTEN_ADDRESS: string;
   DB: Database;
   FILES: Files;
   HUB: Hub;
@@ -30,6 +32,8 @@ export function loadEnv(): Env {
   const value = Object.fromEntries(REQUIRED.map((name) => [name, process.env[name]!.trim()])) as Record<(typeof REQUIRED)[number], string>;
   const port = Number(value.PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`PORT must be a port number, got ${value.PORT}`);
+  const listenAddress = process.env.ATTO_LISTEN_ADDRESS?.trim() || "127.0.0.1";
+  if (isIP(listenAddress) === 0) throw new Error(`ATTO_LISTEN_ADDRESS must be an IP address, got ${listenAddress}`);
   if (!/^[0-9a-f]{64}$/.test(value.ATTO_ACCESS_KEY_HASH)) throw new Error("ATTO_ACCESS_KEY_HASH must be 64 lowercase hex characters (the SHA-256 of the access key)");
 
   const url = new URL(value.ATTO_URL);
@@ -41,5 +45,5 @@ export function loadEnv(): Env {
   applySchema(db, join(ROOT, "schema.sql"));
   const fcmFile = process.env.FCM_SERVICE_ACCOUNT_FILE?.trim();
   if (!fcmFile) log.warn("FCM_SERVICE_ACCOUNT_FILE is not set; push notifications are disabled");
-  return { FCM: fcmFile ? readServiceAccount(fcmFile) : undefined, PORT: port, DB: db, FILES: new Files(dir), HUB: new Hub(), ACCESS_KEY_HASH: value.ATTO_ACCESS_KEY_HASH, ORIGIN: url.origin };
+  return { FCM: fcmFile ? readServiceAccount(fcmFile) : undefined, PORT: port, LISTEN_ADDRESS: listenAddress, DB: db, FILES: new Files(dir), HUB: new Hub(), ACCESS_KEY_HASH: value.ATTO_ACCESS_KEY_HASH, ORIGIN: url.origin };
 }
