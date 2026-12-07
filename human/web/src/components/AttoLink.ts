@@ -49,7 +49,10 @@ export function createAttoLink(href: string, route: ThreadRoute, titleOf: (page:
       a.className = "atto-link";
       a.title = label;
       a.setAttribute("aria-label", label);
-      const parts: Node[] = [createThreadIcon(route.id, r.icon)];
+      const title = document.createElement("span");
+      title.className = "atto-link-title";
+      title.textContent = r.title;
+      const parts: Node[] = [createThreadIcon(route.id, r.icon), title];
       if (route.seq !== undefined) {
         const seq = document.createElement("span");
         seq.className = "atto-link-seq";
