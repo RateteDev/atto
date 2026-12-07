@@ -12,7 +12,7 @@ import { MAX_ICON_BYTES } from "@atto/shared/profile";
 import { characterProblem } from "@atto/shared/thread-icon";
 import { setAttachmentOpeners } from "../client/attachments";
 import { derivedTitle, joinHumanBody, plainText, splitHumanBody, titleOf, uploadAll, uploadAttachment } from "../client/posts";
-import { displayName, knowsProfile, loadProfiles, mentions, sameMentions } from "../client/profiles";
+import { displayName, knowsProfile, loadProfiles, mentions, onProfilesChange, sameMentions } from "../client/profiles";
 import { backToList, currentRoute, go, onRouteChange, openOverList, type Route, settle } from "../client/router";
 import { inAndroidApp, exitApp } from "../client/app";
 import { chime, isAway, prepareDesktopAlerts, toast } from "../client/desktop-alerts";
@@ -751,6 +751,10 @@ export function createChatScreen(me: Me): ChatScreen {
     catchUp().catch(quiet);
     if (open) refreshReads(open).catch(quiet);
   });
+  const stopProfiles = onProfilesChange(() => {
+    conversation.redraw();
+    renderBoard();
+  });
 
   sidebar.bindSwipe(screen, () => !page && !hasOpenSheet() && !confirm.isOpen() && !viewer.isOpen() && !documentViewer.isOpen());
   onRouteChange(() => void show(currentRoute()));
@@ -788,6 +792,7 @@ export function createChatScreen(me: Me): ChatScreen {
     dispose() {
       stop();
       stopSync();
+      stopProfiles();
       banner.hide();
       document.removeEventListener("visibilitychange", clearTabMark);
       document.removeEventListener("visibilitychange", markSeenOnReturn);

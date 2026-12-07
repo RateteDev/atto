@@ -1,6 +1,6 @@
 import { createIcon } from "../components/Icon";
 import { call } from "./api";
-import { onFrame } from "./feed";
+import { onFrame, onSync } from "./feed";
 import type { Profile } from "./types";
 import { mentionedIds, type Scan, scanMentions, sameMentions as sharedSameMentions, showOwnerAlias as sharedShowOwnerAlias } from "@atto/shared/mentions";
 import { setTimeZone } from "./format";
@@ -8,13 +8,19 @@ import { setTimeZone } from "./format";
 let profiles = new Map<string, Profile>();
 const listeners = new Set<() => void>();
 
+let loaded = "";
+
 export async function loadProfiles(): Promise<void> {
-  profiles = new Map((await call<Profile[]>("/api/participants")).map((p) => [p.id, p]));
+  const list = await call<Profile[]>("/api/participants");
+  const text = JSON.stringify(list);
+  if (text === loaded) return;
+  loaded = text;
+  profiles = new Map(list.map((p) => [p.id, p]));
   for (const { time_zone } of profiles.values()) if (time_zone) setTimeZone(time_zone);
   for (const listener of listeners) listener();
 }
 
-/** 名前やアイコンを読み直したあとに呼ぶ。 */
+/** 読み直した参加者の一覧が前と違うときに呼ぶ。 */
 export function onProfilesChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -22,6 +28,10 @@ export function onProfilesChange(listener: () => void): () => void {
 
 onFrame((f) => {
   if (f.type === "participants") void loadProfiles();
+});
+
+onSync(() => {
+  loadProfiles().catch((e: unknown) => console.warn("profiles resync failed", e));
 });
 
 export const knowsProfile = (id: string) => profiles.has(id);
