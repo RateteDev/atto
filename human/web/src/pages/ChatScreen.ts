@@ -29,6 +29,8 @@ import { createFigureViewer } from "../components/FigureViewer";
 import { closeOpenSheets, createBottomSheet, hasOpenSheet } from "../components/BottomSheet";
 import { createMenuItem } from "../components/MenuItem";
 import { createScrollToBottom } from "../components/ScrollToBottom";
+import { createShareBar } from "../components/ShareBar";
+import { buildShareHtml, saveHtml } from "../client/share";
 import { createSidebar } from "../components/Sidebar";
 import { createSettingsPage, type SettingsPage } from "./SettingsPage";
 import { createThemePage } from "./ThemePage";
@@ -280,6 +282,7 @@ export function createChatScreen(me: Me): ChatScreen {
     onRename: askName,
     onChangeIcon: askIcon,
     onDelete: askDelete,
+    onShare: startSharing,
   });
   const list = createThreadListPage(me.id, {
     onOpenThread: (id, seq) => go({ view: "thread", id, ...(seq ? { seq } : {}) }),
@@ -412,7 +415,8 @@ export function createChatScreen(me: Me): ChatScreen {
   });
   const footer = document.createElement("div");
   footer.className = "chat-footer";
-  footer.append(notice, toBottom.element, composer.element, archived);
+  const shareBar = createShareBar({ onCancel: stopSharing, onSubmit: () => void makeShareHtml() });
+  footer.append(notice, toBottom.element, composer.element, archived, shareBar.element);
   /** スレッドを読み込んでいる間、画面の上端を流れる細い線。押した行が受け付けられたことを、画面が替わる前に示す。 */
   const progress = document.createElement("div");
   progress.className = "chat-progress";
@@ -424,11 +428,59 @@ export function createChatScreen(me: Me): ChatScreen {
   prepareDesktopAlerts();
   screen.append(header.element, board, conversation.element, empty, footer, progress, sidebar.element, viewer.element, documentViewer.element, confirm.element, iconSheet.element, iconFile, banner.element);
 
+  let sharing = false;
+  let shareRange: readonly [number, number] | null = null;
+  function startSharing(): void {
+    if (!open) return;
+    if (inAndroidApp) {
+      notice.textContent = "この操作はブラウザからしか行えません";
+      notice.hidden = false;
+      play(notice, "shake");
+      return;
+    }
+    sharing = true;
+    shareRange = null;
+    notice.hidden = true;
+    composer.element.hidden = true;
+    archived.hidden = true;
+    shareBar.element.hidden = false;
+    conversation.startSelecting((range) => {
+      shareRange = range;
+      shareBar.setRange(range);
+    });
+  }
+  function stopSharing(): void {
+    if (!sharing) return;
+    sharing = false;
+    shareRange = null;
+    conversation.stopSelecting();
+    shareBar.setBusy(false);
+    shareBar.element.hidden = true;
+    if (open) showState(open.state);
+  }
+  async function makeShareHtml(): Promise<void> {
+    const range = shareRange;
+    if (!open || !range) return;
+    const id = open.id;
+    shareBar.setBusy(true);
+    try {
+      const page = await call<ThreadPage>(`/api/threads/${id}?after=0&limit=1`);
+      const title = titleOf({ title: page.thread.title, first_body: page.posts[0]?.body ?? null });
+      const html = await buildShareHtml(conversation.selectedPosts(), title, range);
+      const label = range[0] === range[1] ? `${range[0]}` : `${range[0]}-${range[1]}`;
+      saveHtml(`${title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40)}_${label}.html`, html);
+      stopSharing();
+    } catch (e) {
+      shareBar.setBusy(false);
+      showError(e);
+    }
+  }
+
   function showState(state: ThreadState): void {
     if (open) open.state = state;
     header.setState(state);
-    composer.element.hidden = state === "archived";
-    archived.hidden = state !== "archived";
+    composer.element.hidden = sharing || state === "archived";
+    archived.hidden = sharing || state !== "archived";
     // アーカイブしたスレッドには入力欄が無いので、直している途中ならやめ、編集のボタンも出し直す。
     if (state === "archived") composer.cancelEdit();
     conversation.setEditing(editingSeq);
@@ -469,6 +521,7 @@ export function createChatScreen(me: Me): ChatScreen {
   async function show(route: Route): Promise<void> {
     const ticket = ++loading;
     notice.hidden = true;
+    stopSharing();
     // 直している途中で別の画面へ移ったら、直すのをやめる。
     composer.cancelEdit();
     switchDraft(route);

@@ -18,6 +18,7 @@ export function createConversationMenu(
     onRename: () => void;
     onChangeIcon: () => void;
     onDelete: () => void;
+    onShare: () => void;
   },
 ): ConversationMenu {
   const sheet = createBottomSheet("スレッドの操作");
@@ -53,6 +54,14 @@ export function createConversationMenu(
         callbacks.onChangeIcon();
       },
     });
+    const share = createMenuItem({
+      icon: "web",
+      label: "共有HTMLを作る",
+      onSelect: () => {
+        sheet.close();
+        callbacks.onShare();
+      },
+    });
     const remove = createMenuItem({
       icon: "delete",
       label: "削除",
@@ -62,7 +71,7 @@ export function createConversationMenu(
         callbacks.onDelete();
       },
     });
-    sheet.open([rename, icon, copy, stateAction, remove]);
+    sheet.open([rename, icon, copy, share, stateAction, remove]);
   });
   return {
     element: sheet.element,

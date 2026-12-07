@@ -42,6 +42,11 @@ export type Conversation = {
   setEditing: (seq: number | null) => void;
   /** 参加者の名前・顔・呼びかけが変わったときに、出している投稿をすべて描き直す。 */
   redraw: () => void;
+  /** 投稿を押して範囲を選ぶ状態にする。最初に押した投稿が始め、あとで押した投稿が終わりになる。 */
+  startSelecting: (onChange: (range: readonly [number, number] | null) => void) => void;
+  stopSelecting: () => void;
+  /** 選んだ範囲の投稿の要素。並びの順に返す。 */
+  selectedPosts: () => HTMLElement[];
 };
 
 /** 所有者が自分の投稿を直す操作。渡さなければ、どの投稿にも編集のボタンを出さない。直すのは下の入力欄で行う。 */
@@ -76,6 +81,48 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
   let continued = new Set<number>();
   let visibleReads = new Map<number, Reader[]>();
   let editingSeq: number | null = null;
+  let selecting: ((range: readonly [number, number] | null) => void) | null = null;
+  let picked: { start: number; end: number } | null = null;
+  const selectedRange = (): readonly [number, number] | null => (picked ? [Math.min(picked.start, picked.end), Math.max(picked.start, picked.end)] : null);
+  function markSelection(): void {
+    const range = selectedRange();
+    for (const post of list.querySelectorAll<HTMLElement>(":scope > .post")) {
+      const seq = Number(post.id.slice(1));
+      post.dataset.selected = String(range !== null && seq >= range[0] && seq <= range[1]);
+      if (selecting) post.tabIndex = 0;
+      else post.removeAttribute("tabindex");
+    }
+    list.dataset.selecting = String(selecting !== null);
+  }
+  function pick(post: HTMLElement): void {
+    const seq = Number(post.id.slice(1));
+    picked = picked ? { start: picked.start, end: seq } : { start: seq, end: seq };
+    markSelection();
+    selecting?.(selectedRange());
+  }
+  list.addEventListener(
+    "click",
+    (e) => {
+      if (!selecting) return;
+      const post = (e.target as Element).closest<HTMLElement>(".posts > .post");
+      if (!post) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pick(post);
+    },
+    true,
+  );
+  list.addEventListener(
+    "keydown",
+    (e) => {
+      if (!selecting || (e.key !== "Enter" && e.key !== " ")) return;
+      const post = e.target instanceof HTMLElement && e.target.matches(".posts > .post") ? e.target : null;
+      if (!post) return;
+      e.preventDefault();
+      pick(post);
+    },
+    true,
+  );
 
   function layout(): void {
     const seqs = [...shown.keys()].sort((a, b) => a - b);
@@ -208,6 +255,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
         authors = [p.author, ...authors.filter((a) => a !== p.author)];
       }
       layout();
+      if (selecting) markSelection();
       if (place === "bottom") {
         anchor = null;
         scroller.scrollTop = scroller.scrollHeight;
@@ -223,6 +271,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       const top = scroller.scrollTop;
       list.prepend(...older.map(renderPost));
       layout();
+      if (selecting) markSelection();
       first = older[0]!.seq;
       for (const p of [...older].reverse()) if (!authors.includes(p.author)) authors.push(p.author);
       scroller.scrollTop = top + scroller.scrollHeight - height;
@@ -248,6 +297,25 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       for (const [seq, entry] of [...shown]) list.querySelector(`#p${seq}`)?.replaceWith(renderPost(entry.post()));
       layout();
       scroller.scrollTop = atBottom ? scroller.scrollHeight : top;
+    },
+    startSelecting(onChange) {
+      selecting = onChange;
+      picked = null;
+      markSelection();
+      onChange(null);
+    },
+    stopSelecting() {
+      selecting = null;
+      picked = null;
+      markSelection();
+    },
+    selectedPosts() {
+      const range = selectedRange();
+      if (!range) return [];
+      return [...list.querySelectorAll<HTMLElement>(":scope > .post")].filter((post) => {
+        const seq = Number(post.id.slice(1));
+        return seq >= range[0] && seq <= range[1];
+      });
     },
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;

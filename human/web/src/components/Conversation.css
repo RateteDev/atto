@@ -181,3 +181,30 @@
     opacity: 0.55;
   }
 }
+
+@layer structure {
+  .posts[data-selecting="true"] > .post {
+    cursor: pointer;
+  }
+
+  .posts[data-selecting="true"] > .post .post-foot {
+    visibility: hidden;
+  }
+
+  .posts[data-selecting="true"] > .post:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 4px;
+  }
+}
+
+@layer design {
+  .posts[data-selecting="true"] > .post {
+    border-radius: var(--radius-block);
+    transition: background-color var(--motion-base) ease-out;
+  }
+
+  .posts[data-selecting="true"] > .post[data-selected="true"] {
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+}
