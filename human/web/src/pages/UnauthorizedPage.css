@@ -25,6 +25,12 @@
     font-weight: 600;
   }
 
+  .unauthorized-page-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
   .unauthorized-page-note {
     margin-block: 0;
     color: var(--color-muted);

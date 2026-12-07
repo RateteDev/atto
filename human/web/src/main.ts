@@ -38,7 +38,7 @@ function showUnauthorized(): void {
   screen?.dispose();
   screen = null;
   closeFeed();
-  root.replaceChildren(createUnauthorizedPage());
+  root.replaceChildren(createUnauthorizedPage(() => void start()));
 }
 
 async function start(): Promise<void> {

@@ -359,6 +359,10 @@ async function handle(request: Request, env: Env, upgrade: () => boolean): Promi
   if (!url.pathname.startsWith("/api/")) return page(request, url);
 
   try {
+    if (url.pathname === "/api/session" && request.method === "POST") {
+      const { key } = (await request.json().catch(() => ({}))) as { key?: unknown };
+      return new Response(null, { status: 204, headers: { "Set-Cookie": auth.signIn(env, key) } });
+    }
     const session = auth.sessionOf(env, request);
     if (!session) return bad(401, "unauthorized");
     const me = auth.participantOf(env, session, request);

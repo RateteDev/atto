@@ -24,7 +24,7 @@ export const randomToken = () => randomBytes(32).toString("base64url");
 
 // ---- 鍵の確かめ ----
 
-/** 見出しの `Authorization: Bearer` か、Cookieに載った鍵。Cookieは所有者のアプリが焼き込んだ鍵で、サーバーは発行しない。 */
+/** 見出しの `Authorization: Bearer` か、Cookieに載った鍵。 */
 export function tokenOf(request: Request): string | undefined {
   const bearer = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (bearer) return bearer.trim();
@@ -42,6 +42,24 @@ function isOwnerKey(env: AuthEnv, key: string): boolean {
   const given = Buffer.from(sha256(key), "hex");
   const expected = Buffer.from(env.ACCESS_KEY_HASH, "hex");
   return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+const SIGN_IN_WINDOW_MS = 10 * 60 * 1000;
+const SIGN_IN_FAILURES = 5;
+const COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+const failures: number[] = [];
+
+export function signIn(env: AuthEnv, key: unknown): string {
+  if (typeof key !== "string" || !key.trim()) throw new HttpError(400, "key is required");
+  const now = Date.now();
+  while (failures.length > 0 && (failures[0] ?? 0) <= now - SIGN_IN_WINDOW_MS) failures.shift();
+  if (failures.length >= SIGN_IN_FAILURES) throw new HttpError(429, "too many wrong keys; try again later");
+  if (!isOwnerKey(env, key.trim())) {
+    failures.push(now);
+    throw new HttpError(401, "wrong key");
+  }
+  failures.length = 0;
+  return `${COOKIE}=${key.trim()}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${COOKIE_MAX_AGE_SECONDS}`;
 }
 
 export function sessionOf(env: AuthEnv, request: Request): Session | undefined {
