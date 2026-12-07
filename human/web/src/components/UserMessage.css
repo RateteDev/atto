@@ -70,7 +70,7 @@
 }
 
 @layer structure {
-  .user-message-bubble a {
+  .user-message-bubble a:not(.atto-link) {
     color: inherit;
     text-decoration: underline;
     text-underline-offset: 0.2em;
