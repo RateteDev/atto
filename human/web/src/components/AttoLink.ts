@@ -1,12 +1,12 @@
+import { firstCharacter } from "@atto/shared/thread-icon";
 import { call } from "../client/api";
-import { createAvatar, displayName } from "../client/profiles";
 import { go, type Route, routeOf } from "../client/router";
-import type { Post, ThreadPage } from "../client/types";
-import { createIcon } from "./Icon";
+import type { ThreadPage } from "../client/types";
 import "./AttoLink.css";
+import { createThreadIcon } from "./ThreadIcon";
 
 type ThreadRoute = Extract<Route, { view: "thread" }>;
-type Resolved = { kind: "post"; author: string; seq: number } | { kind: "thread"; title: string };
+type Resolved = { title: string; icon: string };
 
 const resolved = new Map<string, Promise<Resolved>>();
 
@@ -22,16 +22,15 @@ export function attoRouteOf(href: string): ThreadRoute | null {
   return route.view === "thread" ? route : null;
 }
 
-function resolve(route: ThreadRoute, titleOf: (page: ThreadPage) => string): Promise<Resolved> {
-  const key = `${route.id}:${route.seq ?? ""}`;
-  let found = resolved.get(key);
+function resolve(id: string, titleOf: (page: ThreadPage) => string): Promise<Resolved> {
+  let found = resolved.get(id);
   if (!found) {
-    found =
-      route.seq === undefined
-        ? call<ThreadPage>(`/api/threads/${route.id}?after=0&limit=1`).then((page) => ({ kind: "thread", title: titleOf(page) }))
-        : call<Post>(`/api/threads/${route.id}/posts/${route.seq}`).then((post) => ({ kind: "post", author: post.author, seq: post.seq }));
-    found.catch(() => resolved.delete(key));
-    resolved.set(key, found);
+    found = call<ThreadPage>(`/api/threads/${id}?after=0&limit=1`).then((page) => {
+      const title = titleOf(page);
+      return { title, icon: page.thread.icon ?? firstCharacter(title) };
+    });
+    found.catch(() => resolved.delete(id));
+    resolved.set(id, found);
   }
   return found;
 }
@@ -44,24 +43,20 @@ export function createAttoLink(href: string, route: ThreadRoute, titleOf: (page:
     e.preventDefault();
     go(route);
   });
-  resolve(route, titleOf)
+  resolve(route.id, titleOf)
     .then((r) => {
+      const label = route.seq === undefined ? r.title : `${r.title} #${route.seq}`;
       a.className = "atto-link";
-      a.title = href;
-      if (r.kind === "post") {
-        const name = document.createElement("span");
-        name.className = "atto-link-name";
-        name.textContent = displayName(r.author);
+      a.title = label;
+      a.setAttribute("aria-label", label);
+      const parts: Node[] = [createThreadIcon(route.id, r.icon)];
+      if (route.seq !== undefined) {
         const seq = document.createElement("span");
         seq.className = "atto-link-seq";
-        seq.textContent = `#${r.seq}`;
-        a.replaceChildren(createAvatar(r.author), name, seq);
-      } else {
-        const name = document.createElement("span");
-        name.className = "atto-link-name";
-        name.textContent = r.title;
-        a.replaceChildren(createIcon("chat"), name);
+        seq.textContent = `#${route.seq}`;
+        parts.push(seq);
       }
+      a.replaceChildren(...parts);
     })
     .catch((e: unknown) => console.warn("atto link unresolved", href, e));
   return a;

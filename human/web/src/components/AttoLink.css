@@ -3,8 +3,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    max-width: 100%;
-    padding: 0.125rem 0.625rem 0.125rem 0.25rem;
+    padding: 0.125rem;
     border-radius: 999px;
     background: color-mix(in srgb, currentColor 14%, transparent);
     color: inherit;
@@ -13,30 +12,12 @@
     white-space: nowrap;
   }
 
-  .atto-link > .avatar {
+  .atto-link:has(.atto-link-seq) {
+    padding-right: 0.625rem;
+  }
+
+  .atto-link > .thread-icon {
+    --thread-icon-size: 26px;
     flex-shrink: 0;
-    width: 1.375em;
-    height: 1.375em;
-  }
-
-  .atto-link > svg,
-  .atto-link > .avatar > svg {
-    flex-shrink: 0;
-    width: 1em;
-    height: 1em;
-  }
-
-  .atto-link > svg {
-    margin-left: 0.25rem;
-  }
-
-  .atto-link-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .atto-link-seq {
-    opacity: 0.7;
   }
 }
