@@ -4,7 +4,8 @@
     align-items: center;
     gap: 0.375rem;
     max-width: 100%;
-    padding: 3px 0.5rem 3px 3px;
+    padding: 1px 0.5rem 1px 1px;
+    line-height: 1.25;
     border-radius: var(--radius-tile);
     background: color-mix(in srgb, currentColor 14%, transparent);
     color: inherit;
@@ -14,7 +15,7 @@
   }
 
   .atto-link > .thread-icon {
-    --thread-icon-size: 24px;
+    --thread-icon-size: 22px;
     flex-shrink: 0;
   }
 
