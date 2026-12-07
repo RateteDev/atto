@@ -138,6 +138,7 @@ function mountBackdrop(host: HTMLElement, moving: boolean): () => void {
   ];
   const backdrop = document.createElement("div");
   backdrop.className = "game2-backdrop";
+  backdrop.dataset.themeBackdrop = "";
   backdrop.setAttribute("aria-hidden", "true");
   for (const stack of stacks) {
     if (!stack) continue;

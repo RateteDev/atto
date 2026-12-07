@@ -1,7 +1,9 @@
 import { dateTimeText } from "./format";
 const SHARE_STYLE = `
 html, body { height: auto; overflow: visible; }
-body { margin: 0; background: var(--fill-background, var(--color-background)); color: var(--color-text); }
+html { background: var(--fill-background, var(--color-background)); }
+body { margin: 0; background: none; color: var(--color-text); }
+.share-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 .share-page { box-sizing: border-box; max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 .share-page-head { margin: 0 0 1.5rem; }
 .share-page-title { margin: 0; font-size: 1.375rem; line-height: 1.4; overflow-wrap: anywhere; }
@@ -93,6 +95,7 @@ export async function buildShareHtml(posts: readonly HTMLElement[], title: strin
   const label = range[0] === range[1] ? `#${range[0]}` : `#${range[0]}〜#${range[1]}`;
   const theme = document.documentElement.dataset.theme;
   const { css, links } = stylesheets();
+  const backdrop = document.querySelector<HTMLElement>("[data-theme-backdrop]");
   return `<!doctype html>
 <html lang="ja"${theme ? ` data-theme="${escapeHtml(theme)}"` : ""}>
 <head>
@@ -104,6 +107,7 @@ ${links.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join
 <style>${SHARE_STYLE}</style>
 </head>
 <body>
+${backdrop ? `<div class="share-backdrop" aria-hidden="true">${backdrop.outerHTML}</div>` : ""}
 <main class="share-page">
 <header class="share-page-head"><h1 class="share-page-title">${escapeHtml(title)}</h1><p class="share-page-range">${label}</p></header>
 <div class="conversation"><div class="posts">${copies.map((c) => c.outerHTML).join("\n")}</div></div>
