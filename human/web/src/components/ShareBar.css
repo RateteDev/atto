@@ -1,0 +1,59 @@
+@layer structure {
+  .share-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: var(--line-surface) solid var(--color-border);
+    background: var(--color-composer);
+  }
+
+  .share-bar[hidden] {
+    display: none;
+  }
+
+  .share-bar-hint {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  .share-bar-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  .share-bar-actions > button {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .share-bar-cancel {
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  .share-bar-submit {
+    background: var(--fill-accent);
+    color: var(--color-on-accent);
+  }
+
+  .share-bar-submit:disabled {
+    opacity: 0.5;
+  }
+}
+
+@layer design {
+  .share-bar {
+    border-radius: var(--radius-field);
+    box-shadow: 0 6px 20px var(--color-card-shadow);
+  }
+
+  .share-bar-submit {
+    border-radius: var(--radius-round);
+  }
+}
