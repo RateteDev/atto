@@ -3,12 +3,19 @@
     display: flex;
     height: 100dvh;
     flex-direction: column;
-    justify-content: center;
     gap: 1rem;
-    padding: var(--inset-top) var(--inset-right) var(--inset-bottom)
+    padding: var(--inset-top) var(--inset-right) max(var(--inset-bottom), var(--inset-ime))
       var(--inset-left);
     overflow-y: auto;
     background: var(--fill-background);
+  }
+
+  .unauthorized-page > :first-child {
+    margin-top: auto;
+  }
+
+  .unauthorized-page > :last-child {
+    margin-bottom: auto;
   }
 
   .unauthorized-page > * {

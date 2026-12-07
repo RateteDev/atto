@@ -5,14 +5,13 @@ import { closeFeed, connectFeed } from "./client/feed";
 import { routeOf } from "./client/router";
 import { loadProfiles } from "./client/profiles";
 import { registerForPush } from "./client/push";
+import { followBrowserKeyboard } from "./client/keyboard";
 import { applyTheme, onThemeChange, savedTheme } from "./themes";
 import type { Me } from "./client/types";
 import { type ChatScreen, createChatScreen } from "./pages/ChatScreen";
 import { createUnauthorizedPage } from "./pages/UnauthorizedPage";
 // テーマのCSSは部品のCSSの後に読み込み、同じ強さの指定ではテーマが勝つようにする。
 import "./themes/game2.css";
-
-// 所有者のキーはアプリが焼き込んだCookieにあり、画面は持たない。
 
 // ブラウザの上の帯を画面の地と同じ色にする。色の正本は画面の色の定義なので、HTMLに値を書かずにここで読んで渡す。
 const themeColor = document.createElement("meta");
@@ -21,6 +20,7 @@ document.head.append(themeColor);
 const paintThemeColor = () => {
   themeColor.content = getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim();
 };
+followBrowserKeyboard();
 applyTheme(savedTheme());
 paintThemeColor();
 onThemeChange(paintThemeColor);

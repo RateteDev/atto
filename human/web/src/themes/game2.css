@@ -88,7 +88,7 @@
 @layer structure {
   [data-theme="game2"] .chat-screen {
     isolation: isolate;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .game2-backdrop {

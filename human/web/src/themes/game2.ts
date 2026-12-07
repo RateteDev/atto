@@ -189,7 +189,10 @@ function startBackdrop(): () => void {
     unmount?.();
     unmount = mountBackdrop(host, !reduced.matches);
   };
+  let builtWidth = window.innerWidth;
   const buildSoon = () => {
+    if (window.innerWidth === builtWidth) return;
+    builtWidth = window.innerWidth;
     window.clearTimeout(waiting);
     waiting = window.setTimeout(build, REBUILD_WAIT_MILLISECONDS);
   };

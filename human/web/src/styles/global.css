@@ -17,7 +17,7 @@
     font-family: var(--font-body);
     font-synthesis-weight: var(--font-synthesis-weight);
     color-scheme: dark;
-    background: var(--fill-background);
+    background: var(--color-background);
     color: var(--color-text);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
