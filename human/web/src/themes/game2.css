@@ -60,7 +60,7 @@
     --font-mono: ui-monospace, monospace;
     --font-synthesis-weight: auto;
     --radius-round: 12px;
-    --radius-avatar: 9px;
+    --radius-avatar: 28%;
     --radius-sheet: 20px;
     --radius-field: 16px;
     --radius-card: 16px;
@@ -151,6 +151,12 @@
   [data-theme="game2"] .post-head .avatar {
     width: 32px;
     height: 32px;
+  }
+
+  [data-theme="game2"] .avatar[data-kind="agent"] img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   [data-theme="game2"] .user-message-bubble {
@@ -382,10 +388,6 @@
   [data-theme="game2"] .thread-row-mark[data-mark="waiting"] {
     filter: drop-shadow(0 0 5px var(--color-accent));
     animation: game2-float 1.6s ease-in-out infinite;
-  }
-
-  [data-theme="game2"] .avatar:has(img) {
-    background: transparent;
   }
 
   [data-theme="game2"] .user-message-bubble {
