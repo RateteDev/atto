@@ -14,7 +14,7 @@ import "./UserMessage.css";
 
 const RUN_GAP_MILLISECONDS = 10 * 60_000;
 
-type Shown = { author: string; at: number; sync: () => void; update?: (post: Post) => void };
+type Shown = { post: () => Post; sync: () => void; update?: (post: Post) => void };
 
 export type Conversation = {
   element: HTMLElement;
@@ -40,6 +40,8 @@ export type Conversation = {
   update: (post: Post) => void;
   /** 入力欄で直している投稿に印を付ける。直し終えたらnullを渡す。 */
   setEditing: (seq: number | null) => void;
+  /** 参加者の名前・顔・呼びかけが変わったときに、出している投稿をすべて描き直す。 */
+  redraw: () => void;
 };
 
 /** 所有者が自分の投稿を直す操作。渡さなければ、どの投稿にも編集のボタンを出さない。直すのは下の入力欄で行う。 */
@@ -79,10 +81,10 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     const seqs = [...shown.keys()].sort((a, b) => a - b);
     const runs: number[][] = [];
     continued = new Set();
-    let previous: Shown | null = null;
+    let previous: Post | null = null;
     for (const seq of seqs) {
-      const current = shown.get(seq)!;
-      if (previous && isHuman(current.author) && previous.author === current.author && current.at - previous.at <= RUN_GAP_MILLISECONDS) {
+      const current = shown.get(seq)!.post();
+      if (previous && isHuman(current.author) && previous.author === current.author && current.created_at - previous.created_at <= RUN_GAP_MILLISECONDS) {
         continued.add(seq);
         runs.at(-1)!.push(seq);
       } else runs.push([seq]);
@@ -140,7 +142,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
       const share = createIconButton("link", "この投稿へのリンクをコピー", "post-action");
       share.addEventListener("click", () => void copyWithFeedback(linkOf(p), share));
       foot.append(copy, share);
-      shown.set(p.seq, { author: p.author, at: p.created_at, sync: () => {} });
+      shown.set(p.seq, { post: () => p, sync: () => {} });
       return post;
     }
 
@@ -163,8 +165,7 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     }
     sync();
     shown.set(p.seq, {
-      author: p.author,
-      at: p.created_at,
+      post: () => p,
       sync,
       update(next) {
         p = next;
@@ -240,6 +241,13 @@ export function createConversation(zoom: (target: ZoomTarget) => void, lead: HTM
     setEditing(seq) {
       editingSeq = seq;
       for (const post of shown.values()) post.sync();
+    },
+    redraw() {
+      const top = scroller.scrollTop;
+      const atBottom = nearBottom();
+      for (const [seq, entry] of [...shown]) list.querySelector(`#p${seq}`)?.replaceWith(renderPost(entry.post()));
+      layout();
+      scroller.scrollTop = atBottom ? scroller.scrollHeight : top;
     },
     reveal(seq) {
       const target = seq ? list.querySelector<HTMLElement>(`#p${seq}`) : null;

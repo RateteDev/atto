@@ -1,6 +1,7 @@
 import { call, errorText } from "../client/api";
 import { haptic } from "../client/haptics";
 import { play } from "../client/motion";
+import { onSync } from "../client/feed";
 import { agentProfiles, loadProfiles, onProfilesChange, profileOf } from "../client/profiles";
 import type { ApiKey } from "../client/types";
 import type { ConfirmRequest } from "../components/ConfirmDialog";
@@ -72,8 +73,14 @@ export function createSettingsPage(callbacks: {
   });
   const root = createRootScreen(profileOf(OWNER), {
     openSelf,
-    openAgents: () => navigation.push(agentsScreen),
-    openApiKeys: () => navigation.push(apiKeysScreen),
+    openAgents: () => {
+      navigation.push(agentsScreen);
+      void loadProfiles().catch(showError);
+    },
+    openApiKeys: () => {
+      navigation.push(apiKeysScreen);
+      void showKeys().catch(showError);
+    },
     openPreferences,
     onError: showError,
   });
@@ -153,13 +160,18 @@ export function createSettingsPage(callbacks: {
   const navigation = createNavigation<SettingsScreen>(root, show);
   scroll.append(root.element);
 
-  const stop = onProfilesChange(showProfiles);
+  const stopProfiles = onProfilesChange(showProfiles);
+  const stopSync = onSync(() => void showKeys().catch((e: unknown) => console.warn("keys resync failed", e)));
   showProfiles();
+  void loadProfiles().catch(showError);
   void showKeys().catch(showError);
 
   return {
     element: page,
     goBack: navigation.back,
-    dispose: stop,
+    dispose: () => {
+      stopProfiles();
+      stopSync();
+    },
   };
 }
