@@ -1,6 +1,5 @@
 import { calloutHtml } from "@yomilo/html/directives/callout";
 import { codeGroupHtml } from "@yomilo/html/directives/code-group";
-import { foldHtml } from "@yomilo/html/directives/fold";
 import { imageHtml } from "@yomilo/html/directives/image";
 import { svgHtml } from "@yomilo/html/directives/svg";
 import { tweetCardHtml } from "@yomilo/html/directives/tweet-card";
@@ -12,7 +11,6 @@ export function createRenderers(timeZone: string) {
   return {
     callout: calloutHtml,
     "code-group": codeGroupHtml,
-    fold: foldHtml,
     svg: svgHtml,
     image: imageHtml,
     video: videoHtml,

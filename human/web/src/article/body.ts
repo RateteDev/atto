@@ -3,7 +3,6 @@ import type { PreparedBody } from "@atto/article/prepare";
 import { enhanceCode, enhancePlainCodeBlocks } from "./code";
 import { enhanceDecorations } from "./decorations";
 import { enhanceFigures, type ZoomTarget } from "./figures";
-import { enhanceFolds } from "./folds";
 import { replaceRejected } from "./rejected";
 import { renderArticle } from "@atto/article/render";
 import { currentTimeZone } from "../client/format";
@@ -11,7 +10,6 @@ import "../components/MarkdownContent.css";
 import "../components/CodeBlock.css";
 import "../components/Callout.css";
 import "../components/ArticleMedia.css";
-import "../components/FoldSection.css";
 
 /**
  * 表を横に送れる枠で包み、列の数をCSSへ渡す。CSSは列の数に下限の幅を掛けた幅を表の最小の幅にするので、
@@ -117,7 +115,6 @@ export function renderPreparedBody(prepared: PreparedBody, zoom: (target: ZoomTa
   body.className = "article-body";
   body.innerHTML = html;
   enhanceTables(body);
-  enhanceFolds(body);
   enhanceCode(body);
   enhanceFigures(body, zoom);
   enhanceDecorations(body);
