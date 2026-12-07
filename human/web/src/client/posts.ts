@@ -5,13 +5,15 @@ import { enhanceMermaid } from "../article/mermaid";
 import type { ZoomTarget } from "../article/figures";
 import { embedMarkdown } from "@atto/article/markdown";
 import { createAttachmentPreview } from "../components/AttachmentPreview";
+import { attoRouteOf, createAttoLink } from "../components/AttoLink";
 import { type Attachment, createAttachmentTile } from "../components/AttachmentTray";
 import { createFileNameLabel } from "../components/FileNameLabel";
 import { call } from "./api";
 import { attachmentId, attachmentInfo, attachmentName, attachmentUrl, downloadAttachment, openAttachment } from "./attachments";
 import { firstLine } from "@atto/shared/title";
 import { ownerName, scan, showOwnerAlias } from "./profiles";
-import type { Post, ThreadSummary } from "./types";
+import { go } from "./router";
+import type { Post, ThreadPage, ThreadSummary } from "./types";
 
 /** 添付を上げ、本文に埋め込む行を返す。添付はスレッドに結び付かないので、スレッドを立てる最初の投稿より先にも上げられる。埋め込みの書き方はyomiloの規約に合わせ、画面が決める。 */
 export async function uploadAll(files: File[]): Promise<string[]> {
@@ -69,13 +71,18 @@ function linkify(text: string): (string | Node)[] {
   let last = 0;
   for (const m of text.matchAll(/https?:\/\/[^\s<>"'）」】]+/g)) {
     parts.push(text.slice(last, m.index));
+    last = m.index + m[0].length;
+    const route = attoRouteOf(m[0]);
+    if (route) {
+      parts.push(createAttoLink(m[0], route, pageTitle));
+      continue;
+    }
     const a = document.createElement("a");
     a.href = m[0];
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.textContent = m[0];
     parts.push(a);
-    last = m.index + m[0].length;
   }
   parts.push(text.slice(last));
   return parts;
@@ -228,6 +235,16 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
       a.setAttribute("role", "button");
       a.addEventListener("click", () => void openAttachment(id, name));
       placements.push({ ref: a, preview: createAttachmentPreview(id, name) });
+    } else if (href && attoRouteOf(href)) {
+      const route = attoRouteOf(href)!;
+      if (a.textContent?.trim() === href) a.replaceWith(createAttoLink(href, route, pageTitle));
+      else {
+        a.dataset.internal = "true";
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          go(route);
+        });
+      }
     } else if (/^https?:/.test(a.getAttribute("href") ?? "")) {
       a.target = "_blank";
       a.rel = "noopener noreferrer";
@@ -307,6 +324,8 @@ export function derivedTitle(firstBody: string | null): string {
   const line = firstLine(firstBody);
   return line && plainText(line);
 }
+
+const pageTitle = (page: ThreadPage): string => titleOf({ title: page.thread.title, first_body: page.posts[0]?.body ?? null });
 
 export function titleOf({ title, first_body }: Pick<ThreadSummary, "title" | "first_body">): string {
   return title || derivedTitle(first_body) || UNTITLED;

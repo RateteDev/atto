@@ -80,13 +80,13 @@
     font-size: inherit;
   }
 
-  .markdown-content a:not(.url-card, .tweet-card) {
+  .markdown-content a:not(.url-card, .tweet-card, .atto-link) {
     color: inherit;
     text-decoration: underline dotted;
     text-underline-offset: 0.2em;
   }
 
-  .markdown-content a:not(.url-card, .tweet-card)::after {
+  .markdown-content a:not(.url-card, .tweet-card, .atto-link, [data-internal])::after {
     content: "\2197";
     display: inline-block;
     margin-inline-start: 0.25em;
