@@ -196,7 +196,6 @@ export const tools: readonly Tool[] = [
         "When the user gives you a thread's URL and asks to talk there, hold the conversation in that thread: " +
         "read the thread, start long-polling that thread's wait URL in a background shell right away so you notice follow-ups even while working, " +
         "post your reply, ensure the background long-poll is running, and end your turn with a single short line in the terminal instead of repeating a summary. " +
-        "If replying takes more than about 10 seconds of work, post a brief note first (and outline your plan if it will take longer). " +
         "When the long-poll ends, read the new messages, restart the long-poll right after reading, reply, and keep going until the user says to stop.",
     },
     run: ({ client }, { thread }) => client.getWaitUrl(thread),
