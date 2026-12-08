@@ -33,6 +33,7 @@ import list from "../assets/icons/list.svg" with { type: "text" };
 import menu2 from "../assets/icons/menu-2.svg" with { type: "text" };
 import messageDots from "../assets/icons/message-dots.svg" with { type: "text" };
 import messageCircle from "../assets/icons/message-circle.svg" with { type: "text" };
+import microphone from "../assets/icons/microphone.svg" with { type: "text" };
 import palette from "../assets/icons/palette.svg" with { type: "text" };
 import photo from "../assets/icons/photo.svg" with { type: "text" };
 import playerPlay from "../assets/icons/player-play.svg" with { type: "text" };
@@ -106,6 +107,7 @@ const sources = {
   filter,
   tag,
   palette,
+  microphone,
   github: brandGithub,
 } as const;
 

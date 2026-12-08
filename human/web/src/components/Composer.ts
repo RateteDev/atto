@@ -1,7 +1,10 @@
+import { mergeVoiceDraft, voiceBarHeight } from "@atto/shared/voice";
+import { call } from "../client/api";
 import { haptic } from "../client/haptics";
 import { play } from "../client/motion";
 import { mentionParts } from "../client/posts";
 import { onProfilesChange } from "../client/profiles";
+import { canRecordVoice, startVoiceRecording, type VoiceRecording, VoiceStartError } from "../voice/recorder";
 import { type Attachment, createAttachmentTray } from "./AttachmentTray";
 import { createAutoGrowingTextarea } from "./AutoGrowingTextarea";
 import { createIcon, type IconName } from "./Icon";
@@ -72,6 +75,7 @@ export function createComposer(
   onSend: (text: string, files: File[]) => Promise<void>,
   recentAuthors: () => string[],
   openTextAttachment: (attach: (file: File) => void) => void,
+  voiceOptions: { enabled: boolean; threadId: () => string | null } = { enabled: false, threadId: () => null },
 ): Composer {
   const composer = document.createElement("section");
   composer.className = "composer";
@@ -335,11 +339,194 @@ export function createComposer(
   const textButton = createIconButton("clipboard", "テキスト添付", "composer-button composer-text");
   textButton.addEventListener("click", () => openTextAttachment((file) => addFiles([file])));
   tools.append(textButton);
+
+  // 音声入力（Meplyの1行波形UIを踏襲）。サーバーで有効かつブラウザが録音できるときだけマイクを出す。
+  const WAVE_BARS = 36;
+  const micButton = createIconButton("microphone", "音声で入力", "composer-button composer-mic");
+  micButton.hidden = !(voiceOptions.enabled && canRecordVoice());
+
+  const voiceRow = document.createElement("div");
+  voiceRow.className = "composer-voice";
+  voiceRow.hidden = true;
+  const voiceCancel = createIconButton("close", "録音を中止", "composer-button composer-voice-cancel");
+  const voiceWave = document.createElement("div");
+  voiceWave.className = "composer-voice-wave";
+  voiceWave.setAttribute("aria-hidden", "true");
+  const waveBars = Array.from({ length: WAVE_BARS }, () => {
+    const bar = document.createElement("span");
+    voiceWave.append(bar);
+    return bar;
+  });
+  const voiceTime = document.createElement("span");
+  voiceTime.className = "composer-voice-time";
+  voiceTime.textContent = "0:00";
+  const voiceStatus = document.createElement("span");
+  voiceStatus.className = "composer-voice-status";
+  voiceStatus.hidden = true;
+  const voiceRetry = createIconButton("refresh", "もう一度変換", "composer-button composer-voice-retry");
+  voiceRetry.hidden = true;
+  const voiceDone = createIconButton("check", "文字にする", "composer-button composer-voice-done");
+  voiceRow.append(voiceCancel, voiceWave, voiceTime, voiceStatus, voiceRetry, voiceDone);
+
+  let recording: VoiceRecording | null = null;
+  let lastPcm: Uint8Array<ArrayBuffer> | null = null;
+  let voicePhase: "idle" | "recording" | "transcribing" | "failed" = "idle";
+  let waveLevels: number[] = Array(WAVE_BARS).fill(0);
+  let voiceStartedAt = 0;
+  let voiceClock: number | undefined;
+
+  function renderWave(): void {
+    for (let i = 0; i < WAVE_BARS; i++) waveBars[i]!.style.setProperty("--level", String(waveLevels[i] ?? 0));
+  }
+
+  function formatSeconds(ms: number): string {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  function setVoicePhase(phase: typeof voicePhase, message?: string): void {
+    voicePhase = phase;
+    window.clearInterval(voiceClock);
+    voiceClock = undefined;
+    if (phase === "idle") {
+      delete composer.dataset.voicePhase;
+      voiceRow.hidden = true;
+      delete voiceDone.dataset.spinning;
+      voiceDone.disabled = false;
+      return;
+    }
+    composer.dataset.voicePhase = phase;
+    voiceRow.hidden = false;
+    voiceWave.hidden = phase !== "recording";
+    voiceTime.hidden = phase !== "recording";
+    voiceStatus.hidden = phase === "recording";
+    voiceRetry.hidden = phase !== "failed";
+    voiceDone.hidden = phase === "failed";
+    if (phase === "recording") {
+      voiceDone.disabled = false;
+      delete voiceDone.dataset.spinning;
+      voiceStartedAt = Date.now();
+      voiceTime.textContent = "0:00";
+      voiceClock = window.setInterval(() => {
+        voiceTime.textContent = formatSeconds(Date.now() - voiceStartedAt);
+      }, 250);
+    } else if (phase === "transcribing") {
+      voiceStatus.textContent = "文字に起こしています…";
+      voiceStatus.dataset.error = "false";
+      voiceDone.disabled = true;
+      voiceDone.dataset.spinning = "true";
+    } else if (phase === "failed") {
+      voiceStatus.textContent = message ?? "音声を文字にできませんでした";
+      voiceStatus.dataset.error = "true";
+      delete voiceDone.dataset.spinning;
+    }
+  }
+
+  async function transcribe(pcm: Uint8Array<ArrayBuffer>): Promise<void> {
+    lastPcm = pcm;
+    setVoicePhase("transcribing");
+    try {
+      const threadId = voiceOptions.threadId();
+      const endpoint = threadId ? `/api/voice/transcribe?thread=${encodeURIComponent(threadId)}` : "/api/voice/transcribe";
+      const headers: Record<string, string> = { "Content-Type": "application/octet-stream" };
+      const draftSnippet = [...input.value.trim()].slice(-200).join("");
+      if (draftSnippet) headers["X-Atto-Voice-Draft"] = encodeURIComponent(draftSnippet);
+      const result = await call<{ text: string; no_speech: boolean }>(endpoint, {
+        method: "POST",
+        headers,
+        body: pcm,
+      });
+      if (voicePhase !== "transcribing") return;
+      lastPcm = null;
+      if (!result.no_speech && result.text.trim()) {
+        input.value = mergeVoiceDraft(input.value, result.text.trim());
+        updateSubmit();
+        haptic("confirm");
+      } else {
+        haptic("tick");
+      }
+      setVoicePhase("idle");
+      input.focus({ preventScroll: true });
+    } catch (e) {
+      if (voicePhase !== "transcribing") return;
+      haptic("reject");
+      setVoicePhase("failed", e instanceof Error ? e.message : "音声を文字にできませんでした");
+    }
+  }
+
+  async function stopAndTranscribe(): Promise<void> {
+    const active = recording;
+    if (!active || voicePhase !== "recording") return;
+    recording = null;
+    try {
+      const pcm = await active.stop();
+      if (!pcm) {
+        haptic("tick");
+        setVoicePhase("idle");
+        return;
+      }
+      await transcribe(pcm);
+    } catch (e) {
+      haptic("reject");
+      setVoicePhase("failed", e instanceof Error ? e.message : "録音の変換に失敗しました");
+    }
+  }
+
+  micButton.addEventListener("click", async () => {
+    if (sending || voicePhase !== "idle") return;
+    haptic("tick");
+    waveLevels = Array(WAVE_BARS).fill(0);
+    renderWave();
+    try {
+      recording = await startVoiceRecording({
+        onLevel(peak) {
+          waveLevels.shift();
+          waveLevels.push(voiceBarHeight(peak));
+          renderWave();
+        },
+        onLimit() {
+          void stopAndTranscribe();
+        },
+      });
+      setVoicePhase("recording");
+    } catch (e) {
+      haptic("reject");
+      showProblem(e instanceof VoiceStartError ? e.message : "録音を始められません");
+    }
+  });
+
+  voiceCancel.addEventListener("click", () => {
+    recording?.cancel();
+    recording = null;
+    lastPcm = null;
+    haptic("tick");
+    setVoicePhase("idle");
+  });
+
+  voiceDone.addEventListener("click", () => {
+    void stopAndTranscribe();
+  });
+
+  voiceRetry.addEventListener("click", () => {
+    if (!lastPcm) {
+      setVoicePhase("idle");
+      return;
+    }
+    haptic("tick");
+    void transcribe(lastPcm);
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "composer-actions";
+  actions.append(micButton, submit);
+
   // 押下で文字の欄のフォーカスが外れるとキーボードが閉じ、画面の高さが変わってclickが届かないことがあるので、フォーカスを動かさない。
-  for (const button of [...tools.querySelectorAll("button"), submit, editCancel]) {
+  for (const button of [...tools.querySelectorAll("button"), ...actions.querySelectorAll("button"), ...voiceRow.querySelectorAll("button"), editCancel]) {
     button.addEventListener("pointerdown", (event) => event.preventDefault());
   }
-  composer.append(top, field, tools, submit, ...pickers);
+  composer.append(top, field, tools, actions, voiceRow, ...pickers);
   updateSubmit();
   return {
     element: composer,

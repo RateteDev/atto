@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -66,6 +67,12 @@ class MainActivity : ComponentActivity() {
     }
     /** 通知の許可を求めた結果は使わない。断られたら通知が出ないだけで、OSの設定からいつでも変えられる。 */
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var pendingAudioPermission: PermissionRequest? = null
+    private val askMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val req = pendingAudioPermission ?: return@registerForActivityResult
+        pendingAudioPermission = null
+        if (granted) req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else req.deny()
+    }
     private var photoUri: Uri? = null
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         deliver(photoUri?.takeIf { saved }?.let { arrayOf(it) })
@@ -265,6 +272,19 @@ class MainActivity : ComponentActivity() {
         override fun onShowCustomView(view: View, callback: CustomViewCallback) = enterFullscreen(view, callback)
 
         override fun onHideCustomView() = exitFullscreen()
+
+        /** Web画面の音声入力からマイクを求められたとき、この場のオリジンに限り端末の許可を取って渡す。 */
+        override fun onPermissionRequest(request: PermissionRequest) {
+            val reqOrigin = request.origin
+            val sameOrigin = reqOrigin.scheme == origin.scheme && reqOrigin.host == origin.host && reqOrigin.port == origin.port
+            if (!sameOrigin || !request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                request.deny()
+                return
+            }
+            pendingAudioPermission?.deny()
+            pendingAudioPermission = request
+            runOnUiThread { askMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
+        }
 
         /**
          * 動画に表紙の画像が無いと、WebViewは最初の場面の代わりに既定の灰色の再生アイコンを重ねる。

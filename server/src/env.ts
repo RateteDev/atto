@@ -8,6 +8,7 @@ import { Hub } from "./hub";
 import { log } from "./log";
 import { readServiceAccount, type ServiceAccount } from "./push";
 import { applySchema, openDatabase } from "./sqlite";
+import { readVoiceConfig, type VoiceConfig } from "./voice";
 
 export type Env = {
   PORT: number;
@@ -21,6 +22,8 @@ export type Env = {
   ORIGIN: string;
   /** 通知を送るFirebaseのサービスアカウント。設定が無ければ通知は送らず、画面の繋がりと待つ側への知らせだけが動く。 */
   FCM: ServiceAccount | undefined;
+  /** 音声入力の認識先。設定が無ければ画面にマイクを出さない。 */
+  VOICE: VoiceConfig | undefined;
 };
 
 const REQUIRED = ["PORT", "ATTO_DATA_DIR", "ATTO_ACCESS_KEY_HASH", "ATTO_URL"] as const;
@@ -45,5 +48,6 @@ export function loadEnv(): Env {
   applySchema(db, join(ROOT, "schema.sql"));
   const fcmFile = process.env.FCM_SERVICE_ACCOUNT_FILE?.trim();
   if (!fcmFile) log.warn("FCM_SERVICE_ACCOUNT_FILE is not set; push notifications are disabled");
-  return { FCM: fcmFile ? readServiceAccount(fcmFile) : undefined, PORT: port, LISTEN_ADDRESS: listenAddress, DB: db, FILES: new Files(dir), HUB: new Hub(), ACCESS_KEY_HASH: value.ATTO_ACCESS_KEY_HASH, ORIGIN: url.origin };
+  const voice = readVoiceConfig();
+  return { FCM: fcmFile ? readServiceAccount(fcmFile) : undefined, VOICE: voice, PORT: port, LISTEN_ADDRESS: listenAddress, DB: db, FILES: new Files(dir), HUB: new Hub(), ACCESS_KEY_HASH: value.ATTO_ACCESS_KEY_HASH, ORIGIN: url.origin };
 }

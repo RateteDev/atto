@@ -16,6 +16,7 @@ import { saveIcon } from "./icon";
 import { log } from "./log";
 import { BodyRejected, prepareForSave, prepareUnprepared, savePrepared, withPrepared } from "./prepare";
 import * as push from "./push";
+import { buildVoiceContext, transcribePcm } from "./voice";
 import { holdWait, waitUrl } from "./wait";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "..", "human", "web", "public");
@@ -112,8 +113,8 @@ function updateThread(env: Env, id: string, change: { state?: "open" | "archived
   return thread;
 }
 
-// 所有者だけが行える操作。APIキーの発行・一覧・取り消し。
-async function ownerApi(request: Request, env: Env, parts: string[]): Promise<Response | undefined> {
+// 所有者だけが行える操作。APIキーの発行・一覧・取り消しと、音声入力の文字起こし。
+async function ownerApi(request: Request, env: Env, parts: string[], url: URL): Promise<Response | undefined> {
   const m = request.method;
   if (parts[0] === "keys") {
     if (parts.length === 1 && m === "GET") return Response.json(auth.apiKeys(env));
@@ -126,6 +127,20 @@ async function ownerApi(request: Request, env: Env, parts: string[]): Promise<Re
       return Response.json({ ok: true });
     }
   }
+  if (parts[0] === "voice" && parts[1] === "transcribe" && parts.length === 2 && m === "POST") {
+    if (!env.VOICE) return bad(503, "voice input is disabled");
+    const pcm = new Uint8Array(await request.arrayBuffer());
+    const threadId = url.searchParams.get("thread")?.trim() || null;
+    const rawDraft = request.headers.get("X-Atto-Voice-Draft") ?? "";
+    let draft = "";
+    try {
+      draft = rawDraft ? decodeURIComponent(rawDraft) : "";
+    } catch {
+      draft = "";
+    }
+    const context = buildVoiceContext(env.DB, threadId, draft);
+    return Response.json(await transcribePcm(env.VOICE, pcm, context));
+  }
   return undefined;
 }
 
@@ -134,7 +149,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
   const m = request.method;
 
   if (session.kind === "owner") {
-    const r = await ownerApi(request, env, parts);
+    const r = await ownerApi(request, env, parts, url);
     if (r) return r;
   }
   // 所有者のアプリが、発言の通知を受け取る端末として自分を登録する。
@@ -143,7 +158,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     return push.registerDevice(env, ((await request.json().catch(() => ({}))) as { token?: unknown }).token) ? Response.json({ ok: true }) : bad(400, "token is not an FCM registration token");
   }
   // 繋いでいる参加者自身。所有者は名前を画面から替えられ、エージェントの名前は繋ぐたびの見出しで決まるので替えられない。
-  if (parts[0] === "me" && parts.length === 1 && m === "GET") return Response.json(participantView(env, me));
+  if (parts[0] === "me" && parts.length === 1 && m === "GET") return Response.json({ ...participantView(env, me), ...(session.kind === "owner" ? { voice_enabled: env.VOICE !== undefined } : {}) });
   if (parts[0] === "me" && parts.length === 1 && m === "PATCH") {
     if (session.kind !== "owner") return bad(403, "only the owner changes their profile; an agent's name is the one it connects with");
     const { name, time_zone, preferences } = (await request.json().catch(() => ({}))) as { name?: unknown; time_zone?: unknown; preferences?: unknown };

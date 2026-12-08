@@ -2,7 +2,7 @@
   /* 触っていないときも、文字の欄を上の行、ボタンを下の行に置く2行の形にする。上下の余白は、ChatGPTの実機の画面で測った文字と送信ボタンの位置に合わせる。 */
   .composer {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 36px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     /* 縮められるのは文字の欄の行だけにする。フッターが画面の残りより高くなると、文字の欄が縮んで中でスクロールする。 */
     grid-template-rows: minmax(0, 1fr) auto;
     align-items: center;
@@ -77,12 +77,21 @@
     display: none;
   }
 
-  .composer-submit {
+  .composer-actions {
+    display: flex;
     grid-column: 3;
     grid-row: 2;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .composer-mic[hidden] {
+    display: none;
+  }
+
+  .composer-submit {
     width: 32px;
     height: 32px;
-    justify-self: center;
     background: var(--fill-accent);
     color: var(--color-on-accent);
   }
@@ -103,8 +112,89 @@
   }
 
   .composer[data-top="true"] > .composer-tools,
-  .composer[data-top="true"] > button {
+  .composer[data-top="true"] > .composer-actions {
     grid-row: 3;
+  }
+
+  /* 音声入力の間は下の操作行を1行の録音バーへ置き換える。書きかけの本文は上に見えたまま残る。 */
+  .composer-voice {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .composer[data-top="true"] > .composer-voice {
+    grid-row: 3;
+  }
+
+  .composer-voice[hidden],
+  .composer-voice > [hidden],
+  .composer[data-voice-phase] > :is(.composer-tools, .composer-actions) {
+    display: none;
+  }
+
+  .composer-voice-wave {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    min-width: 0;
+    height: 24px;
+    overflow: hidden;
+  }
+
+  /* 無音でも点として見えるよう、棒は最大の2割より低くしない。 */
+  .composer-voice-wave > span {
+    flex-shrink: 0;
+    width: 3px;
+    height: max(20%, calc(var(--level, 0) * 100%));
+    background: var(--color-text);
+  }
+
+  .composer-voice-time {
+    flex: none;
+    color: var(--color-text-secondary);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .composer-voice-status {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .composer-voice-status[data-error="true"] {
+    color: var(--color-danger);
+  }
+
+  .composer-voice-done {
+    width: 32px;
+    height: 32px;
+    background: var(--fill-accent);
+    color: var(--color-on-accent);
+  }
+
+  .composer-voice-done[data-spinning="true"] > svg {
+    display: none;
+  }
+
+  .composer-voice-done[data-spinning="true"]::before {
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    content: "";
   }
 }
 
@@ -126,9 +216,19 @@
     border-color: color-mix(in srgb, var(--color-focus) 35%, transparent);
   }
 
-  .composer-submit[data-spinning="true"]::before {
+  .composer-submit[data-spinning="true"]::before,
+  .composer-voice-done[data-spinning="true"]::before {
     border-radius: 50%;
     animation: spin 0.9s linear infinite;
+  }
+
+  /* Meplyと同じく、古い側（左）ほど波形を薄くする。 */
+  .composer-voice-wave {
+    mask-image: linear-gradient(to right, transparent, var(--color-text) 30%);
+  }
+
+  .composer-voice-wave > span {
+    border-radius: 999px;
   }
 
   /* 送れるようになった矢印は、色が替わるのと一緒に少し弾ませる。 */

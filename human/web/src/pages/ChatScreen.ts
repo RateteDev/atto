@@ -405,6 +405,7 @@ export function createChatScreen(me: Me): ChatScreen {
         onBack: closePage,
       }),
     }),
+    { enabled: me.voice_enabled === true, threadId: () => open?.id ?? null },
   );
   const archived = document.createElement("p");
   archived.className = "chat-archived";

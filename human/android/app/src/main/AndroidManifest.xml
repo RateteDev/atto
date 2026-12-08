@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 発言の通知を出す。Android 13以降は、ログインしたあとに所有者へ許可を求める。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 音声入力でマイクを使う。マイクボタンを押したときに初めて許可を求める。 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
