@@ -164,6 +164,10 @@
     color: var(--color-syntax-property);
   }
 
+  [data-code-role="variable"] {
+    color: var(--color-syntax-variable);
+  }
+
   [data-code-role="punctuation"] {
     color: var(--color-muted);
   }
