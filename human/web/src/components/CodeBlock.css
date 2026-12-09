@@ -148,9 +148,24 @@
     color: var(--color-syntax-function);
   }
 
-  [data-code-role="string"],
-  [data-code-role="type"] {
+  [data-code-role="string"] {
     color: var(--color-syntax-string);
+  }
+
+  [data-code-role="constant"] {
+    color: var(--color-syntax-constant);
+  }
+
+  [data-code-role="type"] {
+    color: var(--color-syntax-type);
+  }
+
+  [data-code-role="property"] {
+    color: var(--color-syntax-property);
+  }
+
+  [data-code-role="punctuation"] {
+    color: var(--color-muted);
   }
 
   [data-code-role="comment"] {

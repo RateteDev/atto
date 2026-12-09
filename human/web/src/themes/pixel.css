@@ -49,6 +49,9 @@
     --color-syntax-keyword: #2ce8f5;
     --color-syntax-function: #fee761;
     --color-syntax-string: #63c74d;
+    --color-syntax-constant: #feae34;
+    --color-syntax-type: #e899dc;
+    --color-syntax-property: #68aed4;
     --color-syntax-comment: #8b9bb4;
     --color-media-button: rgb(24 20 37 / 70%);
     --color-media-button-border: #5a6988;
