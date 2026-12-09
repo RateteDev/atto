@@ -1,5 +1,6 @@
 import { createRelativeTime } from "../client/format";
 import { STATE_LABEL } from "../client/overview";
+import { highlightMentions } from "../client/posts";
 import { createIcon, type IconName } from "./Icon";
 import "./ThreadRow.css";
 
@@ -54,6 +55,7 @@ export function createThreadRow(
       excerpt.append(name);
     }
     excerpt.append(data.last.excerpt || "返信はまだありません");
+    if (data.last.excerpt) highlightMentions(excerpt);
   } else excerpt.textContent = "投稿はまだありません";
   excerpt.dataset.empty = String(!data.last?.excerpt);
   bottom.append(excerpt);
