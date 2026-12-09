@@ -15,8 +15,8 @@ const MARKS: Record<ThreadRowMark, { icon: IconName; label: string }> = {
 export type ThreadRowData = {
   title: string;
   icon: HTMLElement;
-  /** 最後に書いた人のアイコンと名前。投稿が無いスレッドはnull。検索で絞っている間は、語が当たった投稿を入れ、抜粋の語を強調する。 */
-  last: { avatar: HTMLElement; name: string | null; excerpt: string | Node } | null;
+  /** 最後に書いた人のアイコンと抜粋。投稿が無いスレッドはnull。検索で絞っている間は、語が当たった投稿を入れ、抜粋の語を強調する。 */
+  last: { avatar: HTMLElement; excerpt: string | Node } | null;
   /** 行に添える時刻。スレッドの更新、検索で絞っている間は当たった投稿の時刻。 */
   updated: number;
 };
@@ -48,12 +48,6 @@ export function createThreadRow(
   const excerpt = document.createElement("span");
   excerpt.className = "thread-row-excerpt";
   if (data.last) {
-    if (data.last.name !== null) {
-      const name = document.createElement("span");
-      name.className = "thread-row-author";
-      name.textContent = `${data.last.name}: `;
-      excerpt.append(name);
-    }
     excerpt.append(data.last.excerpt || "返信はまだありません");
     if (data.last.excerpt) highlightMentions(excerpt);
   } else excerpt.textContent = "投稿はまだありません";
