@@ -2,7 +2,7 @@ import { firstCharacter } from "@atto/shared/thread-icon";
 import { createThreadIcon } from "../components/ThreadIcon";
 import type { ThreadRowData, ThreadRowMark } from "../components/ThreadRow";
 import { plainText, titleOf } from "./posts";
-import { displayName, isHuman } from "./profiles";
+import { createAvatar, displayName, isHuman } from "./profiles";
 import type { Post, ThreadState, ThreadSummary } from "./types";
 
 /** スレッドの状態の呼び名。GitHubのIssueと同じ英語の方が、状態として一目で読める。 */
@@ -27,6 +27,7 @@ export function rowDataOf(thread: ThreadSummary): ThreadRowData {
       thread.last_author === null
         ? null
         : {
+            avatar: createAvatar(thread.last_author),
             // スレッドの画面と同じく、所有者の投稿には名前を添えない。
             name: isHuman(thread.last_author) ? null : displayName(thread.last_author),
             excerpt: excerptOf(thread),
@@ -56,7 +57,7 @@ export function postRowDataOf(thread: ThreadSummary, post: Post, excerpt: string
   return {
     title: titleOf(thread),
     icon: createThreadIcon(thread.id, iconOf(thread)),
-    last: { name: isHuman(post.author) ? null : displayName(post.author), excerpt },
+    last: { avatar: createAvatar(post.author), name: isHuman(post.author) ? null : displayName(post.author), excerpt },
     updated: post.created_at,
   };
 }
