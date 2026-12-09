@@ -69,6 +69,7 @@ export function deleteThread(db: Database, id: string): void {
     const posts = "SELECT id FROM posts WHERE thread_id = ?1";
     db.query(`DELETE FROM post_reads WHERE post_id IN (${posts})`).run(id);
     db.query(`DELETE FROM prepared_posts WHERE post_id IN (${posts})`).run(id);
+    db.query(`DELETE FROM post_embeddings WHERE post_id IN (${posts})`).run(id);
     db.query("DELETE FROM posts WHERE thread_id = ?").run(id);
     db.query("DELETE FROM waits WHERE thread_id = ?").run(id);
     db.query("DELETE FROM thread_seen WHERE thread_id = ?").run(id);
@@ -232,10 +233,22 @@ export function participantNamed(db: Database, name: string): Participant | null
   return listParticipants(db).find((p) => p.name.toLowerCase() === key) ?? null;
 }
 
-/** 語の探し方。3文字以上は trigram の索引（MATCH）で、2文字以下は索引を使わず部分一致で探す。 */
-function searchTerm(term: string): { trigram: boolean; arg: string } {
-  const trigram = [...term].length >= 3;
-  return { trigram, arg: trigram ? `"${term.replaceAll('"', '""')}"` : term };
+const MAX_SEARCH_TERMS = 8;
+
+/** 空白で区切った語ごとに条件を作る。3文字以上は trigram の索引（MATCH）で、2文字以下は部分一致で探し、すべてをANDで結ぶ。 */
+function splitSearchTerms(q: string): { trigram: boolean; arg: string }[] {
+  const words = [...new Set(q.trim().split(/[\s\u3000]+/).filter(Boolean))].slice(0, MAX_SEARCH_TERMS);
+  return words.map((term) => {
+    const trigram = [...term].length >= 3;
+    return { trigram, arg: trigram ? `"${term.replaceAll('"', '""')}"` : term };
+  });
+}
+
+function appendTermConditions(conditions: string[], args: (string | number)[], terms: readonly { trigram: boolean; arg: string }[]): void {
+  for (const { trigram, arg } of terms) {
+    conditions.push(trigram ? "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)" : "p.body LIKE '%' || ? || '%'");
+    args.push(arg);
+  }
 }
 
 export function searchPosts(
@@ -244,8 +257,8 @@ export function searchPosts(
   threadId: string,
   options: { before?: number; authorId?: string; limit?: number } = {},
 ): { posts: Post[]; has_older: boolean } {
-  const term = q.trim();
-  if (!term && !options.authorId) return { posts: [], has_older: false };
+  const terms = splitSearchTerms(q);
+  if (terms.length === 0 && !options.authorId) return { posts: [], has_older: false };
   const pageSize = options.limit ?? PAGE_SIZE;
   const conditions: string[] = ["p.thread_id = ?"];
   const args: (string | number)[] = [threadId];
@@ -253,11 +266,7 @@ export function searchPosts(
     conditions.push("p.author = ?");
     args.push(options.authorId);
   }
-  if (term) {
-    const { trigram, arg } = searchTerm(term);
-    conditions.push(trigram ? "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)" : "p.body LIKE '%' || ? || '%'");
-    args.push(arg);
-  }
+  appendTermConditions(conditions, args, terms);
   if (options.before !== undefined) {
     conditions.push("p.seq < ?");
     args.push(options.before);
@@ -273,13 +282,57 @@ export function searchPosts(
  * 本文に語を含むスレッドと、その中で一番新しく当たった投稿。画面の一覧はスレッドを単位に並べるので、投稿の当たりをスレッドごとにまとめる。
  */
 export function searchThreads(db: Database, q: string): Post[] {
-  const term = q.trim();
-  if (!term) return [];
-  const { trigram, arg } = searchTerm(term);
-  const matched = trigram
-    ? "SELECT p.thread_id, max(p.id) AS id FROM posts_fts f JOIN posts p ON p.id = f.rowid WHERE posts_fts MATCH ?1 GROUP BY p.thread_id"
-    : "SELECT thread_id, max(id) AS id FROM posts WHERE body LIKE '%' || ?1 || '%' GROUP BY thread_id";
-  return db.query<Post, [string]>(`SELECT ${POST_COLUMNS} FROM (${matched}) m JOIN posts p ON p.id = m.id ORDER BY p.id DESC LIMIT 200`).all(arg);
+  const terms = splitSearchTerms(q);
+  if (terms.length === 0) return [];
+  const conditions: string[] = [];
+  const args: (string | number)[] = [];
+  appendTermConditions(conditions, args, terms);
+  const matched = `SELECT p.thread_id, max(p.id) AS id FROM posts p WHERE ${conditions.join(" AND ")} GROUP BY p.thread_id`;
+  return db.query<Post, (string | number)[]>(`SELECT ${POST_COLUMNS} FROM (${matched}) m JOIN posts p ON p.id = m.id ORDER BY p.id DESC LIMIT 200`).all(...args);
+}
+
+export type StoredEmbedding = { post_id: number; thread_id: string; seq: number; author: string; model: string; dim: number; vec: Uint8Array };
+
+export function getPostWithId(db: Database, threadId: string, seq: number): { id: number; thread_id: string; seq: number; author: string; body: string } | null {
+  return db.query<{ id: number; thread_id: string; seq: number; author: string; body: string }, [string, number]>(
+    "SELECT id, thread_id, seq, author, body FROM posts WHERE thread_id = ? AND seq = ?",
+  ).get(threadId, seq);
+}
+
+export function getPostsByIds(db: Database, ids: readonly number[]): Map<number, Post> {
+  if (ids.length === 0) return new Map();
+  const rows = db
+    .query<Post & { id: number }, [string]>(
+      `SELECT p.id, ${POST_COLUMNS}, ${AUTHOR_NAME} FROM posts p WHERE p.id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(JSON.stringify(ids));
+  return new Map(rows.map(({ id, ...post }) => [id, post]));
+}
+
+export function saveEmbedding(db: Database, postId: number, model: string, dim: number, vec: Uint8Array): void {
+  db.query(
+    "INSERT INTO post_embeddings (post_id, model, dim, vec, embedded_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(post_id) DO UPDATE SET model = excluded.model, dim = excluded.dim, vec = excluded.vec, embedded_at = excluded.embedded_at",
+  ).run(postId, model, dim, vec, Date.now());
+}
+
+export function forgetEmbeddingsExcept(db: Database, model: string, dim: number): number {
+  return db.query("DELETE FROM post_embeddings WHERE model != ? OR dim != ?").run(model, dim).changes;
+}
+
+export function unembeddedPosts(db: Database): { id: number; thread_id: string; seq: number; author: string; body: string }[] {
+  return db
+    .query<{ id: number; thread_id: string; seq: number; author: string; body: string }, []>(
+      "SELECT p.id, p.thread_id, p.seq, p.author, p.body FROM posts p LEFT JOIN post_embeddings e ON e.post_id = p.id WHERE e.post_id IS NULL ORDER BY p.id DESC",
+    )
+    .all();
+}
+
+export function loadEmbeddings(db: Database, model: string, dim: number): StoredEmbedding[] {
+  return db
+    .query<StoredEmbedding, [string, number]>(
+      "SELECT e.post_id, p.thread_id, p.seq, p.author, e.model, e.dim, e.vec FROM post_embeddings e JOIN posts p ON p.id = e.post_id WHERE e.model = ? AND e.dim = ?",
+    )
+    .all(model, dim);
 }
 
 export function createAttachment(db: Database, uploader: string, name: string, mime: string): Attachment {

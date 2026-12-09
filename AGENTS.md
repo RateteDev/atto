@@ -62,7 +62,7 @@ PCではブラウザで開き、PWAとして入れて使う。所有者は、初
 | 方法 | ヒント |
 |---|---|
 | 手元での起動 | `just setup`の後、`just access-key`でアクセスキーとそのハッシュを作り、下の環境変数を設定して`just serve`を実行する（画面を束ねてからサーバーを起こす）。`ATTO_ENV_FILE`（既定は`~/.config/atto/env`）の`KEY=value`の行を、サーバーが環境変数として読む。確かめは`just typecheck` |
-| 環境変数 | `PORT`、`ATTO_DATA_DIR`（SQLiteと添付の置き場）、`ATTO_ACCESS_KEY_HASH`（アクセスキーのSHA-256。16進の小文字64字）、`ATTO_URL`（公開のURL。パスの無いオリジン。エージェントへ渡す待つ先の頭になる）が必須で、欠けていると起動のときに失敗する。`FCM_SERVICE_ACCOUNT_FILE`（Firebaseのサービスアカウントの鍵のJSON）が無いと、通知は送らない。任意の`ATTO_VOICE_URL`（ローカルの`whisper.cpp`サーバーの認識口、例`http://127.0.0.1:8178/inference`）を設定すると入力欄に音声入力のマイクが出る。任意の`ATTO_LISTEN_ADDRESS`で待ち受けるアドレスを替える（既定は`127.0.0.1`。手前の中継が別の機械やコンテナから繋ぐときだけ`0.0.0.0`などにする）。任意の`LOG_LEVEL`でログの詳しさを替える |
+| 環境変数 | `PORT`、`ATTO_DATA_DIR`（SQLiteと添付の置き場）、`ATTO_ACCESS_KEY_HASH`（アクセスキーのSHA-256。16進の小文字64字）、`ATTO_URL`（公開のURL。パスの無いオリジン。エージェントへ渡す待つ先の頭になる）が必須で、欠けていると起動のときに失敗する。`FCM_SERVICE_ACCOUNT_FILE`（Firebaseのサービスアカウントの鍵のJSON）が無いと、通知は送らない。任意の`ATTO_VOICE_URL`（ローカルの`whisper.cpp`サーバーの認識口、例`http://127.0.0.1:8178/inference`）を設定すると入力欄に音声入力のマイクが出る。任意の`ATTO_EMBED_URL`（ローカルのOpenAI互換`/v1/embeddings`口、例`http://127.0.0.1:8179/v1/embeddings`）と任意の`ATTO_EMBED_MODEL`を設定するとFTS5とベクトル検索のハイブリッド検索が有効になる。任意の`ATTO_LISTEN_ADDRESS`で待ち受けるアドレスを替える（既定は`127.0.0.1`。手前の中継が別の機械やコンテナから繋ぐときだけ`0.0.0.0`などにする）。任意の`LOG_LEVEL`でログの詳しさを替える |
 | 常駐 | ホストのsystemdのユーザーユニットで`just serve`を動かす（ユニットはホスト側が持ち、このリポジトリには置かない） |
 | 外へ出す | サーバーの手前にHTTPSを受けるトンネル（Cloudflare Tunnelなど）を置き、公開のURLをサーバーの待ち受け（既定は`127.0.0.1:<PORT>`）へ向ける。アクセスキーは平文の経路では守られないので、HTTPSか信頼できるネットワークの上でだけ使う |
 | エージェントの登録 | 設定の「エージェント」で名前を登録し、アイコンを選ぶ。登録済みのエージェントに頼むときは、`register_agent`に名前と画像のパスを渡させる。登録していない名前は繋がらない |

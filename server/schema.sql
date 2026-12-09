@@ -58,6 +58,14 @@ CREATE TABLE prepared_posts (
   attempted_at INTEGER NOT NULL
 );
 
+CREATE TABLE post_embeddings (
+  post_id INTEGER PRIMARY KEY REFERENCES posts(id),
+  model TEXT NOT NULL,
+  dim INTEGER NOT NULL,
+  vec BLOB NOT NULL,
+  embedded_at INTEGER NOT NULL
+);
+
 CREATE TABLE attachments (
   id TEXT PRIMARY KEY,
   uploader TEXT NOT NULL REFERENCES participants(id),

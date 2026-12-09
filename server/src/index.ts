@@ -10,6 +10,7 @@ import { MAX_TAG_LENGTH, MAX_TAGS } from "@atto/shared/tags";
 import { characterProblem, iconAttachmentId } from "@atto/shared/thread-icon";
 import * as auth from "./auth";
 import * as db from "./db";
+import { embedPost, embedUnembedded, searchPostsHybrid, searchThreadsHybrid } from "./embed";
 import { type Env, loadEnv } from "./env";
 import { HttpError } from "./http-error";
 import { saveIcon } from "./icon";
@@ -203,7 +204,7 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
     });
   }
   // 画面はスレッドを単位に並べるので当たりをスレッドごとにまとめ、エージェントは当たった投稿そのものを読む。
-  if (parts[0] === "search" && parts.length === 1) return Response.json(db.searchThreads(env.DB, url.searchParams.get("q") ?? ""));
+  if (parts[0] === "search" && parts.length === 1) return Response.json(await searchThreadsHybrid(env, url.searchParams.get("q") ?? ""));
   if (parts[0] === "search" && parts[1] === "posts") {
     const thread = url.searchParams.get("thread");
     if (!thread) return bad(400, "thread is required");
@@ -217,10 +218,10 @@ async function api(request: Request, env: Env, session: auth.Session, me: db.Par
       if (!authorName) return bad(400, "author must not be empty");
       const participant = authorName.toLowerCase() === "owner" ? db.getParticipant(env.DB, "owner") : db.participantNamed(env.DB, authorName);
       if (!participant) return Response.json({ posts: [], has_older: false });
-      return Response.json(db.searchPosts(env.DB, q, thread, { before, authorId: participant.id, limit }));
+      return Response.json(await searchPostsHybrid(env, q, thread, { before, authorId: participant.id, limit }));
     }
     if (!q.trim()) return bad(400, "q or author is required");
-    return Response.json(db.searchPosts(env.DB, q, thread, { before, limit }));
+    return Response.json(await searchPostsHybrid(env, q, thread, { before, limit }));
   }
   // 待つURLを発行する。待つ印はAPIキーに結び付くので、所有者は使えない。
   if (parts[0] === "waits" && parts.length === 1 && m === "POST") {
@@ -397,7 +398,14 @@ async function handle(request: Request, env: Env, upgrade: () => boolean): Promi
 const env = loadEnv();
 // どの経路で保存された発言でも、保存して配るこの1か所から、所有者の端末への通知を始める。失敗は発言を妨げず、記録だけ残す。
 env.HUB.subscribe((frame) => {
-  if (frame.type === "post") push.posted(env, frame.thread_id, frame.seq).catch((e) => log.error({ err: e }, "push failed"));
+  if (frame.type === "post") {
+    push.posted(env, frame.thread_id, frame.seq).catch((e) => log.error({ err: e }, "push failed"));
+    embedPost(env, frame.thread_id, frame.seq).catch((e) => log.error({ err: e }, "embed failed"));
+  } else if (frame.type === "edit") {
+    embedPost(env, frame.thread_id, frame.seq).catch((e) => log.error({ err: e }, "embed failed"));
+  } else if (frame.type === "deleted") {
+    env.EMBED_INDEX.deleteThread(frame.id);
+  }
 });
 const server = Bun.serve({
   hostname: env.LISTEN_ADDRESS,
@@ -409,3 +417,4 @@ const server = Bun.serve({
 });
 log.info(`listening on ${server.url}`);
 prepareUnprepared(env).catch((e) => log.error({ err: e }, "preparing posts failed"));
+embedUnembedded(env).catch((e) => log.error({ err: e }, "embedding posts failed"));

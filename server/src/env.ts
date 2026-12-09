@@ -3,6 +3,7 @@ import type { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { isIP } from "node:net";
 import { join } from "node:path";
+import { EmbeddingIndex, readEmbedConfig, type EmbedConfig } from "./embed";
 import { Files } from "./files";
 import { Hub } from "./hub";
 import { log } from "./log";
@@ -24,6 +25,9 @@ export type Env = {
   FCM: ServiceAccount | undefined;
   /** 音声入力の認識先。設定が無ければ画面にマイクを出さない。 */
   VOICE: VoiceConfig | undefined;
+  /** 埋め込み検索の推論先。設定が無ければ FTS5 のみで検索する。 */
+  EMBED: EmbedConfig | undefined;
+  EMBED_INDEX: EmbeddingIndex;
 };
 
 const REQUIRED = ["PORT", "ATTO_DATA_DIR", "ATTO_ACCESS_KEY_HASH", "ATTO_URL"] as const;
@@ -49,5 +53,6 @@ export function loadEnv(): Env {
   const fcmFile = process.env.FCM_SERVICE_ACCOUNT_FILE?.trim();
   if (!fcmFile) log.warn("FCM_SERVICE_ACCOUNT_FILE is not set; push notifications are disabled");
   const voice = readVoiceConfig();
-  return { FCM: fcmFile ? readServiceAccount(fcmFile) : undefined, VOICE: voice, PORT: port, LISTEN_ADDRESS: listenAddress, DB: db, FILES: new Files(dir), HUB: new Hub(), ACCESS_KEY_HASH: value.ATTO_ACCESS_KEY_HASH, ORIGIN: url.origin };
+  const embed = readEmbedConfig();
+  return { FCM: fcmFile ? readServiceAccount(fcmFile) : undefined, VOICE: voice, EMBED: embed, EMBED_INDEX: new EmbeddingIndex(), PORT: port, LISTEN_ADDRESS: listenAddress, DB: db, FILES: new Files(dir), HUB: new Hub(), ACCESS_KEY_HASH: value.ATTO_ACCESS_KEY_HASH, ORIGIN: url.origin };
 }
