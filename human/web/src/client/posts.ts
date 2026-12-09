@@ -46,6 +46,46 @@ export function highlightMentions(root: HTMLElement): void {
   }
 }
 
+const POST_REF = /(^|[^A-Za-z0-9_&/])#([1-9]\d{0,8})(?![A-Za-z0-9_])/g;
+
+/** 本文中の #123 表記を、同じスレッド内の該当発言へのリンクにする。コードや既存のリンクの中は触らない。 */
+export function linkifyPostRefs(root: HTMLElement, threadId: string): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const targets: Text[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.data.includes("#") && !node.parentElement?.closest("pre, code, a, .mention")) targets.push(node);
+  }
+  for (const node of targets) {
+    const text = node.data;
+    POST_REF.lastIndex = 0;
+    const parts: (string | Node)[] = [];
+    let last = 0;
+    for (const m of text.matchAll(POST_REF)) {
+      const lead = m[1]!;
+      const num = m[2]!;
+      const start = m.index + lead.length;
+      const end = m.index + m[0].length;
+      if (start > last) parts.push(text.slice(last, start));
+      const seq = Number(num);
+      const a = document.createElement("a");
+      a.className = "atto-seq-link";
+      a.href = `#/t/${threadId}?seq=${seq}`;
+      a.textContent = `#${num}`;
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        go({ view: "thread", id: threadId, seq });
+      });
+      parts.push(a);
+      last = end;
+    }
+    if (parts.length > 0) {
+      if (last < text.length) parts.push(text.slice(last));
+      node.replaceWith(...parts);
+    }
+  }
+}
+
 export function mentionParts(text: string, className: string, showAlias: boolean): (string | Node)[] | null {
   const found = scan(text);
   const hits = [...found.mentions.map((m) => ({ ...m, unknown: false })), ...found.unknown.map((m) => ({ ...m, alias: false, unknown: true }))].sort((a, b) => a.start - b.start);
@@ -171,6 +211,7 @@ export function renderHumanBody(post: Post, zoom: (target: ZoomTarget) => void):
     bubble.className = "user-message-bubble";
     bubble.append(...linkify(body));
     highlightMentions(bubble);
+    linkifyPostRefs(bubble, post.thread_id);
     wrap.append(bubble);
   }
   return wrap;
@@ -209,6 +250,7 @@ export function renderAgentBody(post: Post, zoom: (target: ZoomTarget) => void):
     input.disabled = true;
   }
   highlightMentions(div);
+  linkifyPostRefs(div, post.thread_id);
   labelFigureImages(div);
   const placements: Placement[] = [];
   for (const el of div.querySelectorAll<HTMLImageElement | HTMLVideoElement | HTMLSourceElement>(
